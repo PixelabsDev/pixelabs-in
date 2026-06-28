@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { Camera, Save, UserRound } from "lucide-react";
+import { Camera, KeyRound, Save, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({ meta: [{ title: "Your profile — Pixelabs.in" }] }),
@@ -227,6 +228,71 @@ function ProfilePage() {
           </Button>
         </section>
       </form>
+
+      <ChangePasswordSection />
     </main>
+  );
+}
+
+function ChangePasswordSection() {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (password.length < 8) return toast.error("Password must be at least 8 characters");
+    if (password !== confirm) return toast.error("Passwords do not match");
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    setPassword("");
+    setConfirm("");
+    toast.success("Password updated");
+  }
+
+  return (
+    <section className="mt-12 border-t border-border pt-10">
+      <div className="flex items-center gap-2">
+        <KeyRound className="h-4 w-4 text-primary" />
+        <h2 className="font-display text-xl font-semibold tracking-tight">Change password</h2>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Set a new password for email sign-in. Minimum 8 characters.
+      </p>
+
+      <form onSubmit={submit} className="mt-6 grid max-w-md gap-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="new_password">New password</Label>
+          <Input
+            id="new_password"
+            type="password"
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+            required
+            autoComplete="new-password"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="confirm_password">Confirm password</Label>
+          <Input
+            id="confirm_password"
+            type="password"
+            minLength={8}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            placeholder="••••••••"
+            required
+            autoComplete="new-password"
+          />
+        </div>
+        <Button type="submit" disabled={busy} className="w-fit gap-2">
+          <KeyRound className="h-4 w-4" /> {busy ? "Updating…" : "Update password"}
+        </Button>
+      </form>
+    </section>
   );
 }

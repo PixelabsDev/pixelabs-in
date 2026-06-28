@@ -1,0 +1,95 @@
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/reset-password")({
+  head: () => ({ meta: [{ title: "Reset password — Pixelabs.in" }] }),
+  component: ResetPasswordPage,
+});
+
+function ResetPasswordPage() {
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // Supabase places the recovery token in the URL hash and auto-creates a
+    // temporary session. Wait for it to land before allowing the form submit.
+    const sub = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
+    });
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) setReady(true);
+    });
+    return () => sub.data.subscription.unsubscribe();
+  }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (password.length < 8) return toast.error("Password must be at least 8 characters");
+    if (password !== confirm) return toast.error("Passwords do not match");
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      toast.success("Password updated. You're signed in.");
+      navigate({ to: "/", replace: true });
+    } catch (err: any) {
+      toast.error(err?.message ?? "Could not update password");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex max-w-md flex-col px-5 py-16">
+      <Link to="/auth" className="text-xs text-muted-foreground hover:text-foreground">← Back to sign in</Link>
+      <div className="mt-6">
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Set a new password</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {ready
+            ? "Choose a new password for your account."
+            : "Open this page from the reset link in your email."}
+        </p>
+      </div>
+
+      <form onSubmit={submit} className="mt-8 space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="password">New password</Label>
+          <Input
+            id="password"
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+            disabled={!ready}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="confirm">Confirm password</Label>
+          <Input
+            id="confirm"
+            type="password"
+            required
+            minLength={8}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            placeholder="••••••••"
+            disabled={!ready}
+          />
+        </div>
+        <Button type="submit" disabled={busy || !ready} className="h-11 w-full rounded-full">
+          {busy ? "Updating…" : "Update password"}
+        </Button>
+      </form>
+    </main>
+  );
+}
