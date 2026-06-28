@@ -55,7 +55,7 @@ export const verifyEmailOtp = createServerFn({ method: "POST" })
 
     const { data: alias, error: aliasError } = await supabase
       .from("auth_otp_aliases")
-      .select("id, full_token, attempt_count, expires_at")
+      .select("id, short_token, full_token, attempt_count, expires_at")
       .eq("email", normalizedEmail)
       .eq("action_type", "magiclink")
       .is("used_at", null)
