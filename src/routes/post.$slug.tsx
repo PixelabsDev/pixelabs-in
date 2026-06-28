@@ -8,6 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { ShareButton } from "@/components/ShareButton";
 import { Comments } from "@/components/Comments";
+import { ReportDialog } from "@/components/ReportDialog";
+import { PostOwnerActions } from "@/components/PostOwnerActions";
+import { Lock } from "lucide-react";
 
 export const Route = createFileRoute("/post/$slug")({
   component: PostPage,
