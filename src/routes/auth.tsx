@@ -99,7 +99,7 @@ function AuthPage() {
 
   async function verifyOtp(e?: React.FormEvent) {
     e?.preventDefault();
-    if (otpCode.length !== 8) return;
+    if (otpCode.length !== 6) return;
     setBusy(true);
     try {
       const { error } = await supabase.auth.verifyOtp({
@@ -197,7 +197,7 @@ function AuthPage() {
                     placeholder="you@example.com"
                   />
                   <p className="text-xs text-muted-foreground">
-                    We'll email you a sign-in code. Only existing accounts can sign in this way.
+                    We'll email you a 6-digit code. Only existing accounts can sign in this way.
                   </p>
                 </div>
                 <Button type="submit" disabled={busy || !email} className="h-11 w-full rounded-full">
@@ -207,26 +207,26 @@ function AuthPage() {
             ) : (
               <form onSubmit={verifyOtp} className="space-y-5">
                 <div className="space-y-2">
-                  <Label>Enter the 8-digit code sent to</Label>
+                  <Label>Enter the 6-digit code sent to</Label>
                   <p className="text-sm font-medium">{email}</p>
                 </div>
                 <div className="flex justify-center">
                   <InputOTP
-                    maxLength={8}
+                    maxLength={6}
                     value={otpCode}
                     onChange={setOtpCode}
                     autoFocus
                   >
                     <InputOTPGroup>
-                      {[0,1,2,3,4,5,6,7].map((i) => (
-                        <InputOTPSlot key={i} index={i} className="h-10 w-9 text-base" />
+                      {[0,1,2,3,4,5].map((i) => (
+                        <InputOTPSlot key={i} index={i} className="h-11 w-11 text-base" />
                       ))}
                     </InputOTPGroup>
                   </InputOTP>
                 </div>
                 <Button
                   type="submit"
-                  disabled={busy || otpCode.length !== 8}
+                  disabled={busy || otpCode.length !== 6}
                   className="h-11 w-full rounded-full"
                 >
                   {busy ? "Verifying…" : "Verify & sign in"}
