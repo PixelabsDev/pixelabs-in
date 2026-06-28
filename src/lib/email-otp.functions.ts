@@ -1,0 +1,79 @@
+import { createServerFn } from "@tanstack/react-start";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+const verifySchema = z.object({
+  email: z.string().email(),
+  token: z.string().regex(/^\d{6}$/),
+});
+
+function createAdminClient() {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !serviceKey) {
+    throw new Error("Backend auth is not configured");
+  }
+
+  return createClient(supabaseUrl, serviceKey, {
+    auth: {
+      storage: undefined,
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}
+
+export const verifyEmailOtp = createServerFn({ method: "POST" })
+  .inputValidator((data) => verifySchema.parse(data))
+  .handler(async ({ data }) => {
+    const supabase = createAdminClient();
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const now = new Date().toISOString();
+
+    const { data: alias, error: aliasError } = await supabase
+      .from("auth_otp_aliases")
+      .select("id, full_token, attempt_count, expires_at")
+      .eq("email", normalizedEmail)
+      .eq("short_token", data.token)
+      .eq("action_type", "magiclink")
+      .is("used_at", null)
+      .gt("expires_at", now)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (aliasError) throw aliasError;
+
+    if (!alias) {
+      throw new Error("Invalid or expired code");
+    }
+
+    if ((alias.attempt_count ?? 0) >= 5) {
+      throw new Error("Too many attempts. Please request a new code.");
+    }
+
+    const { error: verifyError, data: verified } = await supabase.auth.verifyOtp({
+      email: normalizedEmail,
+      token: alias.full_token,
+      type: "email",
+    });
+
+    if (verifyError || !verified.session) {
+      await supabase
+        .from("auth_otp_aliases")
+        .update({ attempt_count: (alias.attempt_count ?? 0) + 1 })
+        .eq("id", alias.id);
+      throw new Error(verifyError?.message ?? "Invalid or expired code");
+    }
+
+    await supabase
+      .from("auth_otp_aliases")
+      .update({ used_at: now })
+      .eq("id", alias.id);
+
+    return {
+      access_token: verified.session.access_token,
+      refresh_token: verified.session.refresh_token,
+    };
+  });

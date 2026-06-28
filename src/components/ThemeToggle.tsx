@@ -1,9 +1,29 @@
+import { useEffect, useState } from "react";
 import { Sun, Moon, Monitor } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
   const { theme, cycle } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
+  if (!mounted) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="Theme"
+        title="Theme"
+        className="h-9 w-9 px-0"
+        suppressHydrationWarning
+      >
+        <Monitor className="h-4 w-4" />
+      </Button>
+    );
+  }
+
   const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
   const label =
     theme === "light" ? "Light theme (click for dark)"

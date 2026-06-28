@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -7,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { verifyEmailOtp } from "@/lib/email-otp.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const verifyEmailOtpFn = useServerFn(verifyEmailOtp);
   const [method, setMethod] = useState<"password" | "otp">("password");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
@@ -102,11 +105,10 @@ function AuthPage() {
     if (otpCode.length !== 6) return;
     setBusy(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        email,
-        token: otpCode,
-        type: "email",
+      const session = await verifyEmailOtpFn({
+        data: { email, token: otpCode },
       });
+      const { error } = await supabase.auth.setSession(session);
       if (error) throw error;
       toast.success("Signed in.");
       navigate({ to: "/", replace: true });
