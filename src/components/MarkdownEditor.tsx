@@ -219,6 +219,10 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
           <p className="mt-1 text-xs text-muted-foreground">
             Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · &gt; quote · - list · ```code```
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            By publishing you agree to our{" "}
+            <a href="/guidelines" className="underline underline-offset-4 hover:text-foreground">Community Guidelines</a>.
+          </p>
         </TabsContent>
         <TabsContent value="preview" className="mt-2">
           <div className="rounded-md border border-border bg-background p-6">
