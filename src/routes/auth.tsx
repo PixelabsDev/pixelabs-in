@@ -99,7 +99,7 @@ function AuthPage() {
 
   async function verifyOtp(e?: React.FormEvent) {
     e?.preventDefault();
-    if (otpCode.length !== 6) return;
+    if (otpCode.length !== 8) return;
     setBusy(true);
     try {
       const { error } = await supabase.auth.verifyOtp({
@@ -207,26 +207,26 @@ function AuthPage() {
             ) : (
               <form onSubmit={verifyOtp} className="space-y-5">
                 <div className="space-y-2">
-                  <Label>Enter the 6-digit code sent to</Label>
+                  <Label>Enter the 8-digit code sent to</Label>
                   <p className="text-sm font-medium">{email}</p>
                 </div>
                 <div className="flex justify-center">
                   <InputOTP
-                    maxLength={6}
+                    maxLength={8}
                     value={otpCode}
                     onChange={setOtpCode}
                     autoFocus
                   >
                     <InputOTPGroup>
-                      {[0,1,2,3,4,5].map((i) => (
-                        <InputOTPSlot key={i} index={i} className="h-11 w-11 text-base" />
+                      {[0,1,2,3,4,5,6,7].map((i) => (
+                        <InputOTPSlot key={i} index={i} className="h-10 w-9 text-base" />
                       ))}
                     </InputOTPGroup>
                   </InputOTP>
                 </div>
                 <Button
                   type="submit"
-                  disabled={busy || otpCode.length !== 6}
+                  disabled={busy || otpCode.length !== 8}
                   className="h-11 w-full rounded-full"
                 >
                   {busy ? "Verifying…" : "Verify & sign in"}
