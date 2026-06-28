@@ -31,10 +31,10 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "your-sparkle-post"
-const SENDER_DOMAIN = "notify.pixelabs.in"
+const SITE_NAME = "Pixelabs.in"
+const SENDER_DOMAIN = "notify.www.pixelabs.in"
 const ROOT_DOMAIN = "pixelabs.in"
-const FROM_DOMAIN = "pixelabs.in"
+const FROM_DOMAIN = "www.pixelabs.in"
 
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
