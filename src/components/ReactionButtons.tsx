@@ -11,7 +11,9 @@ type Target = "post" | "comment";
 export function ReactionButtons({ target, id }: { target: Target; id: string }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const table = target === "post" ? "post_reactions" : "comment_reactions";
+  const table = (target === "post" ? "post_reactions" : "comment_reactions") as
+    | "post_reactions"
+    | "comment_reactions";
   const idCol = target === "post" ? "post_id" : "comment_id";
 
   const [up, setUp] = useState(0);
@@ -20,7 +22,9 @@ export function ReactionButtons({ target, id }: { target: Target; id: string }) 
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
-    const { data } = await supabase.from(table).select("value,user_id").eq(idCol, id);
+    const { data } = await (supabase.from(table) as any)
+      .select("value,user_id," + idCol)
+      .eq(idCol, id);
     if (!data) return;
     setUp(data.filter((r: any) => r.value === 1).length);
     setDown(data.filter((r: any) => r.value === -1).length);
@@ -45,11 +49,11 @@ export function ReactionButtons({ target, id }: { target: Target; id: string }) 
     setBusy(true);
     try {
       if (mine === value) {
-        await supabase.from(table).delete().eq(idCol, id).eq("user_id", user.id);
+        await (supabase.from(table) as any).delete().eq(idCol, id).eq("user_id", user.id);
       } else {
-        await supabase
-          .from(table)
-          .upsert({ [idCol]: id, user_id: user.id, value }, { onConflict: `${idCol},user_id` });
+        const row: Record<string, unknown> = { user_id: user.id, value };
+        row[idCol] = id;
+        await (supabase.from(table) as any).upsert(row, { onConflict: `${idCol},user_id` });
       }
       await refresh();
     } finally {
