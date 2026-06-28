@@ -1,0 +1,14 @@
+# Pixelabs.in
+
+> A modern minimal blog for builders and writers — publish, discuss, and react to ideas worth sharing.
+
+Pixelabs.in is a publishing platform where independent writers post essays, stories, and ideas. Readers can react, comment, and share posts.
+
+## Pages
+
+- [Home](/): Browse the latest published posts and filter by category.
+- [Sign in](/auth): Create an account or sign in to publish, comment, and react.
+
+## Content
+
+- [Post](/post/): Individual blog posts live at `/post/<slug>` and include the author, cover image, content, reactions, and comments.
