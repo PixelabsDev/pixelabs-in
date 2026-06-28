@@ -56,7 +56,6 @@ export function ReportDialog({ targetType, targetId, targetLabel }: Props) {
     }
     const { error } = await supabase.from("reports").insert({
       reporter_id: u.user.id,
-      reporter_email: u.user.email ?? null,
       target_type: targetType,
       target_id: targetId ?? null,
       reason,
