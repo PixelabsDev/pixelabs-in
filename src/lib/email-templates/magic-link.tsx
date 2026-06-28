@@ -36,7 +36,7 @@ export const MagicLinkEmail = ({
         <Section style={card}>
           <Heading style={h1}>Your sign-in code</Heading>
           <Text style={text}>
-            Enter this 6-digit code on the {siteName} sign-in page to finish
+            Enter this code on the {siteName} sign-in page to finish
             logging in. The code expires in 10 minutes and can only be used once.
           </Text>
 
