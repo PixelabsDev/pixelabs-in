@@ -57,22 +57,28 @@ export const verifyEmailOtp = createServerFn({ method: "POST" })
       .from("auth_otp_aliases")
       .select("id, full_token, attempt_count, expires_at")
       .eq("email", normalizedEmail)
-      .eq("short_token", data.token)
       .eq("action_type", "magiclink")
       .is("used_at", null)
-      .gt("expires_at", now)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     if (aliasError) throw aliasError;
 
-    if (!alias) {
+    if (!alias || alias.expires_at <= now) {
       throw new Error("Invalid or expired code");
     }
 
     if ((alias.attempt_count ?? 0) >= 5) {
       throw new Error("Too many attempts. Please request a new code.");
+    }
+
+    if (alias.short_token !== data.token) {
+      await supabase
+        .from("auth_otp_aliases")
+        .update({ attempt_count: (alias.attempt_count ?? 0) + 1 })
+        .eq("id", alias.id);
+      throw new Error("Invalid or expired code");
     }
 
     const { error: verifyError, data: verified } = await supabase.auth.verifyOtp({
