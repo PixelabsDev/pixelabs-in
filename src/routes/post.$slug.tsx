@@ -14,11 +14,14 @@ export const Route = createFileRoute("/post/$slug")({
       <Link to="/" className="mt-4 inline-block text-sm text-primary underline underline-offset-4">Back home</Link>
     </div>
   ),
-  errorComponent: ({ error }) => (
-    <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">
-      {error.message}
-    </div>
-  ),
+  errorComponent: ({ error }) => {
+    if (typeof console !== "undefined") console.error("Post page error:", error);
+    return (
+      <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">
+        Something went wrong loading this post. Please try again.
+      </div>
+    );
+  },
 });
 
 interface PostFull {
