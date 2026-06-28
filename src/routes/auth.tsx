@@ -85,30 +85,36 @@ function AuthPage() {
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
       <div className="mt-6">
         <h1 className="font-display text-3xl font-semibold tracking-tight">
-          {mode === "signin" ? "Welcome back" : "Create your account"}
+          {mode === "signin" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {mode === "signin"
             ? "Sign in to write, comment, and react."
-            : "Join Pixelabs.in and start publishing."}
+            : mode === "signup"
+              ? "Join Pixelabs.in and start publishing."
+              : "Enter your email and we'll send you a reset link."}
         </p>
       </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        onClick={google}
-        disabled={busy}
-        className="mt-8 h-11 gap-2 rounded-full"
-      >
-        <GoogleIcon /> Continue with Google
-      </Button>
+      {mode !== "forgot" && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={google}
+            disabled={busy}
+            className="mt-8 h-11 gap-2 rounded-full"
+          >
+            <GoogleIcon /> Continue with Google
+          </Button>
 
-      <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
-        <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
-      </div>
+          <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
+            <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
 
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className={`space-y-4 ${mode === "forgot" ? "mt-8" : ""}`}>
         {mode === "signup" && (
           <div className="space-y-1.5">
             <Label htmlFor="name">Display name</Label>
@@ -119,28 +125,54 @@ function AuthPage() {
           <Label htmlFor="email">Email</Label>
           <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
-          <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-        </div>
+        {mode !== "forgot" && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              {mode === "signin" && (
+                <button
+                  type="button"
+                  onClick={() => setMode("forgot")}
+                  className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
+            <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+          </div>
+        )}
         <Button type="submit" disabled={busy} className="h-11 w-full rounded-full">
-          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        {mode === "signin" ? "New here?" : "Already have an account?"}{" "}
-        <button
-          type="button"
-          onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-          className="font-medium text-foreground underline underline-offset-4"
-        >
-          {mode === "signin" ? "Create an account" : "Sign in"}
-        </button>
+        {mode === "forgot" ? (
+          <button
+            type="button"
+            onClick={() => setMode("signin")}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Back to sign in
+          </button>
+        ) : (
+          <>
+            {mode === "signin" ? "New here?" : "Already have an account?"}{" "}
+            <button
+              type="button"
+              onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              {mode === "signin" ? "Create an account" : "Sign in"}
+            </button>
+          </>
+        )}
       </p>
     </main>
   );
 }
+
 
 function GoogleIcon() {
   return (
