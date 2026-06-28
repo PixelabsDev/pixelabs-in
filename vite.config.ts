@@ -12,17 +12,27 @@ import { loadEnv } from "vite";
 const serverEnv = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
 Object.assign(process.env, serverEnv);
 
+// react-email's bundled htmlparser2 imports the legacy `entities/lib/*.js` paths
+// from entities v4. parse5 (also in the graph) imports the new `entities/decode`
+// / `entities/escape` paths from entities v6+. Keep the hoisted `entities` at v6
+// to satisfy parse5, and route only the legacy v4 deep imports to a separately
+// installed `entities-v4` (npm alias of entities@4.5.0).
 export default defineConfig({
   tanstackStart: {
     server: { entry: "server" },
   },
   vite: {
     resolve: {
-      alias: {
-        "entities/lib/decode.js": path.resolve(__dirname, "node_modules/entities/lib/decode.js"),
-        "entities/lib/encode.js": path.resolve(__dirname, "node_modules/entities/lib/encode.js"),
-        entities: path.resolve(__dirname, "node_modules/entities"),
-      },
+      alias: [
+        {
+          find: /^entities\/lib\/decode\.js$/,
+          replacement: path.resolve(__dirname, "node_modules/entities-v4/lib/decode.js"),
+        },
+        {
+          find: /^entities\/lib\/encode\.js$/,
+          replacement: path.resolve(__dirname, "node_modules/entities-v4/lib/encode.js"),
+        },
+      ],
     },
   },
 });
