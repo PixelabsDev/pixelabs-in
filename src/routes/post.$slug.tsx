@@ -166,8 +166,25 @@ function PostPage() {
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />
-        <ShareButton title={post.title} />
+        <div className="flex items-center gap-1">
+          {!isOwner && <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />}
+          <ShareButton title={post.title} />
+        </div>
       </div>
+
+      {isOwner && (
+        <div className="mt-6 rounded-lg border border-border bg-card p-4">
+          <div className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Author tools
+          </div>
+          <PostOwnerActions
+            postId={post.id}
+            slug={slug}
+            isPrivate={post.is_private}
+            onPrivacyChange={(next) => setPost((p) => (p ? { ...p, is_private: next } : p))}
+          />
+        </div>
+      )}
 
       <Comments postId={post.id} />
     </main>
