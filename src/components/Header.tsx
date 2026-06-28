@@ -17,10 +17,13 @@ export function Header() {
     <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
         <Link to="/" className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-md bg-foreground text-background">
-            <span className="font-display text-sm font-semibold">P</span>
-          </div>
-          <span className="font-display text-lg font-semibold tracking-tight">Paragraph</span>
+          <svg width="28" height="28" viewBox="0 0 16 16" className="text-foreground" aria-hidden="true">
+            <rect x="2" y="2" width="5" height="5" fill="currentColor" />
+            <rect x="9" y="2" width="5" height="5" fill="currentColor" opacity="0.35" />
+            <rect x="2" y="9" width="5" height="5" fill="currentColor" opacity="0.35" />
+            <rect x="9" y="9" width="5" height="5" fill="currentColor" />
+          </svg>
+          <span className="font-display text-lg font-semibold tracking-tight">Pixelabs<span className="text-muted-foreground">.in</span></span>
         </Link>
         <nav className="flex items-center gap-2">
           {user ? (
