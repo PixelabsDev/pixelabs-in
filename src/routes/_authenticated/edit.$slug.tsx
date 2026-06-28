@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { MarkdownEditor } from "@/components/MarkdownEditor";
 
 export const Route = createFileRoute("/_authenticated/edit/$slug")({
   head: () => ({ meta: [{ title: "Edit post — Pixelabs.in" }] }),
@@ -129,10 +130,7 @@ function EditPost() {
           <Textarea id="excerpt" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={2} maxLength={280} />
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="content">Content (Markdown)</Label>
-          <Textarea id="content" value={content} onChange={(e) => setContent(e.target.value)} rows={22} required className="font-mono text-[15px] leading-relaxed" />
-        </div>
+        <MarkdownEditor value={content} onChange={setContent} cover={cover} />
 
         <div className="flex items-center justify-between rounded-md border border-border bg-card p-4">
           <div>

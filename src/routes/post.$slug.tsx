@@ -167,7 +167,7 @@ function PostPage() {
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />
         <div className="flex items-center gap-1">
-          {!isOwner && <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />}
+          <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />
           <ShareButton title={post.title} />
         </div>
       </div>
