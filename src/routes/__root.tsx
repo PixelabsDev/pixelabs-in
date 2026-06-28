@@ -87,6 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:description", content: "Pixelabs.in — modern minimal blogging. Publish, discuss, and react to ideas worth sharing." },
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
+      { name: "google-site-verification", content: "S9S2vs1DL_OqJeRbvVDycnjYV4usmd-RRpN8EAtfjyI" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
