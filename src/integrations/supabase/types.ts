@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      auth_otp_aliases: {
+        Row: {
+          action_type: string
+          attempt_count: number
+          created_at: string
+          email: string
+          expires_at: string
+          full_token: string
+          id: string
+          short_token: string
+          used_at: string | null
+        }
+        Insert: {
+          action_type?: string
+          attempt_count?: number
+          created_at?: string
+          email: string
+          expires_at: string
+          full_token: string
+          id?: string
+          short_token: string
+          used_at?: string | null
+        }
+        Update: {
+          action_type?: string
+          attempt_count?: number
+          created_at?: string
+          email?: string
+          expires_at?: string
+          full_token?: string
+          id?: string
+          short_token?: string
+          used_at?: string | null
+        }
+        Relationships: []
+      }
       categories: {
         Row: {
           created_at: string

@@ -11,6 +11,8 @@ import { RecoveryEmail } from '@/lib/email-templates/recovery'
 import { EmailChangeEmail } from '@/lib/email-templates/email-change'
 import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
+const MAGIC_LINK_CODE_LENGTH = 6
+
 const EMAIL_SUBJECTS: Record<string, string> = {
   signup: 'Confirm your email',
   invite: "You've been invited",
@@ -36,11 +38,36 @@ const SENDER_DOMAIN = "notify.www.pixelabs.in"
 const ROOT_DOMAIN = "pixelabs.in"
 const FROM_DOMAIN = "www.pixelabs.in"
 
+function createBackendFetch(apiKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
+    )
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value))
+    }
+
+    if (apiKey.startsWith('sb_secret_') && headers.get('Authorization') === `Bearer ${apiKey}`) {
+      headers.delete('Authorization')
+    }
+
+    headers.set('apikey', apiKey)
+    return fetch(input, { ...init, headers })
+  }
+}
+
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
   const [localPart, domain] = email.split('@')
   if (!localPart || !domain) return '***'
   return `${localPart[0]}***@${domain}`
+}
+
+function generateShortCode(): string {
+  const bytes = new Uint32Array(1)
+  crypto.getRandomValues(bytes)
+  return String(bytes[0] % 1_000_000).padStart(MAGIC_LINK_CODE_LENGTH, '0')
 }
 
 export const Route = createFileRoute("/lovable/email/auth/webhook")({
@@ -131,23 +158,6 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           )
         }
 
-        // Build template props from payload.data (HookData structure)
-        const templateProps = {
-          siteName: SITE_NAME,
-          siteUrl: `https://${ROOT_DOMAIN}`,
-          recipient: payload.data.email,
-          confirmationUrl: payload.data.url,
-          token: payload.data.token,
-          email: payload.data.email,
-          oldEmail: payload.data.old_email,
-          newEmail: payload.data.new_email,
-        }
-
-        // Render React Email to HTML and plain text
-        const element = React.createElement(EmailTemplate, templateProps)
-        const html = await render(element)
-        const text = await render(element, { plainText: true })
-
         // Enqueue email for async processing by the dispatcher (process-email-queue).
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
         const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -160,7 +170,48 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           )
         }
 
-        const supabase = createClient(supabaseUrl, supabaseServiceKey)
+        const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+          global: { fetch: createBackendFetch(supabaseServiceKey) },
+        })
+        let displayToken = payload.data.token
+
+        if (emailType === 'magiclink' && typeof payload.data.token === 'string') {
+          displayToken = generateShortCode()
+          const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
+          const { error: aliasError } = await supabase.from('auth_otp_aliases').insert({
+            email: String(payload.data.email).trim().toLowerCase(),
+            short_token: displayToken,
+            full_token: payload.data.token,
+            action_type: emailType,
+            expires_at: expiresAt,
+          })
+
+          if (aliasError) {
+            console.error('Failed to store short OTP alias', { error: aliasError, run_id, emailType })
+            return Response.json(
+              { error: 'Failed to prepare sign-in code' },
+              { status: 500 }
+            )
+          }
+        }
+
+        // Build template props from payload.data (HookData structure)
+        const templateProps = {
+          siteName: SITE_NAME,
+          siteUrl: `https://${ROOT_DOMAIN}`,
+          recipient: payload.data.email,
+          confirmationUrl: payload.data.url,
+          token: displayToken,
+          email: payload.data.email,
+          oldEmail: payload.data.old_email,
+          newEmail: payload.data.new_email,
+        }
+
+        // Render React Email to HTML and plain text
+        const element = React.createElement(EmailTemplate, templateProps)
+        const html = await render(element)
+        const text = await render(element, { plainText: true })
+
         const messageId = crypto.randomUUID()
 
         // Log pending BEFORE enqueue so we have a record even if enqueue crashes
