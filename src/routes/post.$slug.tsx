@@ -44,6 +44,12 @@ function PostPage() {
   const [post, setPost] = useState<PostFull | null>(null);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
+  const contentForStats = post?.content ?? "";
+  const wordCount = useMemo(
+    () => contentForStats.trim().split(/\s+/).filter(Boolean).length,
+    [contentForStats],
+  );
+  const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
   useEffect(() => {
     let cancelled = false;
@@ -79,8 +85,6 @@ function PostPage() {
   if (!post) return null;
 
   const date = post.published_at ?? post.created_at;
-  const wordCount = useMemo(() => post.content.trim().split(/\s+/).filter(Boolean).length, [post.content]);
-  const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
   return (
     <main className="mx-auto max-w-2xl px-5 pb-24 pt-10">
