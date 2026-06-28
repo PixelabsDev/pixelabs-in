@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Sign in — Paragraph" }] }),
+  head: () => ({ meta: [{ title: "Sign in — Pixelabs.in" }] }),
   component: AuthPage,
 });
 
@@ -81,7 +81,7 @@ function AuthPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           {mode === "signin"
             ? "Sign in to write, comment, and react."
-            : "Join Paragraph and start publishing."}
+            : "Join Pixelabs.in and start publishing."}
         </p>
       </div>
 
