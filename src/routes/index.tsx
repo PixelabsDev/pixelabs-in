@@ -36,6 +36,7 @@ function Index() {
         .select(`id, slug, title, excerpt, cover_image_url, published_at, created_at, author_id,
                  category:categories(name, slug)`)
         .eq("published", true)
+        .eq("is_private", false)
         .order("published_at", { ascending: false })
         .limit(30);
       if (activeCat) q = q.eq("category_id", activeCat);
