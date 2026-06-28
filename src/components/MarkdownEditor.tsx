@@ -1,10 +1,12 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   Bold,
   Italic,
@@ -14,12 +16,14 @@ import {
   List,
   ListOrdered,
   Image as ImageIcon,
+  Upload,
   Link as LinkIcon,
   Code,
   Minus,
   Youtube,
   Info,
 } from "lucide-react";
+
 
 interface Props {
   value: string;
