@@ -197,7 +197,7 @@ function AuthPage() {
                     placeholder="you@example.com"
                   />
                   <p className="text-xs text-muted-foreground">
-                    We'll email you a 6-digit code. Only existing accounts can sign in this way.
+                    We'll email you a sign-in code. Only existing accounts can sign in this way.
                   </p>
                 </div>
                 <Button type="submit" disabled={busy || !email} className="h-11 w-full rounded-full">
