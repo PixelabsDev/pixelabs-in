@@ -8,6 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { ShareButton } from "@/components/ShareButton";
 import { Comments } from "@/components/Comments";
+import { ReportDialog } from "@/components/ReportDialog";
+import { PostOwnerActions } from "@/components/PostOwnerActions";
+import { Lock } from "lucide-react";
 
 export const Route = createFileRoute("/post/$slug")({
   component: PostPage,
@@ -35,6 +38,8 @@ interface PostFull {
   cover_image_url: string | null;
   published_at: string | null;
   created_at: string;
+  author_id: string;
+  is_private: boolean;
   category: { name: string; slug: string } | null;
   author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
 }
@@ -44,6 +49,7 @@ function PostPage() {
   const [post, setPost] = useState<PostFull | null>(null);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const contentForStats = post?.content ?? "";
   const wordCount = useMemo(
     () => contentForStats.trim().split(/\s+/).filter(Boolean).length,
@@ -52,12 +58,16 @@ function PostPage() {
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
   useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setCurrentUserId(data.user?.id ?? null));
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     (async () => {
       const { data, error } = await supabase
         .from("posts")
-        .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id,
+        .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private,
                  category:categories(name, slug)`)
         .eq("slug", slug)
         .maybeSingle();
@@ -84,6 +94,9 @@ function PostPage() {
   if (missing) throw notFound();
   if (!post) return null;
 
+  const isOwner = currentUserId === post.author_id;
+
+
   const date = post.published_at ?? post.created_at;
 
   return (
@@ -91,11 +104,18 @@ function PostPage() {
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
 
       <header className="mt-6">
-        {post.category && (
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
-            {post.category.name}
-          </p>
-        )}
+        <div className="flex items-center gap-2">
+          {post.category && (
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
+              {post.category.name}
+            </p>
+          )}
+          {post.is_private && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <Lock className="h-3 w-3" /> Private
+            </span>
+          )}
+        </div>
         <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
           {post.title}
         </h1>
@@ -146,8 +166,25 @@ function PostPage() {
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />
-        <ShareButton title={post.title} />
+        <div className="flex items-center gap-1">
+          {!isOwner && <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />}
+          <ShareButton title={post.title} />
+        </div>
       </div>
+
+      {isOwner && (
+        <div className="mt-6 rounded-lg border border-border bg-card p-4">
+          <div className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Author tools
+          </div>
+          <PostOwnerActions
+            postId={post.id}
+            slug={slug}
+            isPrivate={post.is_private}
+            onPrivacyChange={(next) => setPost((p) => (p ? { ...p, is_private: next } : p))}
+          />
+        </div>
+      )}
 
       <Comments postId={post.id} />
     </main>

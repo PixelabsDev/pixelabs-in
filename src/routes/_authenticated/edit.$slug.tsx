@@ -1,0 +1,152 @@
+import { createFileRoute, useNavigate, Link, notFound } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/edit/$slug")({
+  head: () => ({ meta: [{ title: "Edit post — Pixelabs.in" }] }),
+  component: EditPost,
+  notFoundComponent: () => (
+    <div className="mx-auto max-w-3xl px-5 py-24 text-center">
+      <h1 className="font-display text-2xl font-semibold">Post not found</h1>
+      <Link to="/" className="mt-4 inline-block text-sm text-primary underline underline-offset-4">Back home</Link>
+    </div>
+  ),
+});
+
+interface Category { id: string; name: string }
+
+function EditPost() {
+  const { slug } = Route.useParams();
+  const navigate = useNavigate();
+  const [postId, setPostId] = useState<string | null>(null);
+  const [authorId, setAuthorId] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [title, setTitle] = useState("");
+  const [excerpt, setExcerpt] = useState("");
+  const [content, setContent] = useState("");
+  const [cover, setCover] = useState("");
+  const [categoryId, setCategoryId] = useState<string | undefined>();
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [{ data: post }, { data: cats }, { data: u }] = await Promise.all([
+        supabase.from("posts")
+          .select("id, author_id, title, excerpt, content, cover_image_url, category_id, is_private")
+          .eq("slug", slug).maybeSingle(),
+        supabase.from("categories").select("id, name").order("name"),
+        supabase.auth.getUser(),
+      ]);
+      if (cancelled) return;
+      if (!post) { setMissing(true); setLoading(false); return; }
+      if (u.user && post.author_id !== u.user.id) {
+        toast.error("You can only edit your own posts");
+        navigate({ to: "/post/$slug", params: { slug } });
+        return;
+      }
+      setPostId(post.id);
+      setAuthorId(post.author_id);
+      setTitle(post.title);
+      setExcerpt(post.excerpt ?? "");
+      setContent(post.content);
+      setCover(post.cover_image_url ?? "");
+      setCategoryId(post.category_id ?? undefined);
+      setIsPrivate(post.is_private ?? false);
+      setCategories(cats ?? []);
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [slug, navigate]);
+
+  if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
+  if (missing) throw notFound();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!postId || !authorId) return;
+    if (!title.trim() || !content.trim()) return toast.error("Title and content are required");
+    setBusy(true);
+    const { error } = await supabase.from("posts").update({
+      title: title.trim(),
+      excerpt: excerpt.trim() || null,
+      content: content.trim(),
+      cover_image_url: cover.trim() || null,
+      category_id: categoryId || null,
+      is_private: isPrivate,
+    }).eq("id", postId);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Post updated");
+    navigate({ to: "/post/$slug", params: { slug } });
+  }
+
+  return (
+    <main className="mx-auto max-w-3xl px-5 pb-24 pt-10">
+      <Link to="/post/$slug" params={{ slug }} className="text-xs text-muted-foreground hover:text-foreground">← Back to post</Link>
+      <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">Edit post</h1>
+
+      <form onSubmit={submit} className="mt-8 space-y-6">
+        <div className="space-y-1.5">
+          <Label htmlFor="title">Title</Label>
+          <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} required className="h-12 text-lg" />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Select value={categoryId} onValueChange={setCategoryId}>
+              <SelectTrigger><SelectValue placeholder="Choose category" /></SelectTrigger>
+              <SelectContent>
+                {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cover">Cover image URL</Label>
+            <Input id="cover" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://…" />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="excerpt">Excerpt</Label>
+          <Textarea id="excerpt" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={2} maxLength={280} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="content">Content (Markdown)</Label>
+          <Textarea id="content" value={content} onChange={(e) => setContent(e.target.value)} rows={22} required className="font-mono text-[15px] leading-relaxed" />
+        </div>
+
+        <div className="flex items-center justify-between rounded-md border border-border bg-card p-4">
+          <div>
+            <div className="text-sm font-medium">Private post</div>
+            <div className="text-xs text-muted-foreground">Only you will see this post.</div>
+          </div>
+          <Switch checked={isPrivate} onCheckedChange={setIsPrivate} />
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={() => navigate({ to: "/post/$slug", params: { slug } })}>Cancel</Button>
+          <Button type="submit" disabled={busy} className="rounded-full">{busy ? "Saving…" : "Save changes"}</Button>
+        </div>
+      </form>
+    </main>
+  );
+}
