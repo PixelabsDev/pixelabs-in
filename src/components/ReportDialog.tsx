@@ -22,8 +22,6 @@ import {
 import { toast } from "sonner";
 import { Flag } from "lucide-react";
 
-const REPORT_EMAIL = "akhileshsingh65804@gmail.com";
-
 const REASONS = [
   "Spam or misleading",
   "Harassment or hate",
@@ -59,23 +57,14 @@ export function ReportDialog({ targetType, targetId, targetLabel }: Props) {
       target_type: targetType,
       target_id: targetId ?? null,
       reason,
-      details: details.trim() || null,
+      details: [
+        details.trim(),
+        targetLabel ? `Ref: ${targetLabel}` : null,
+        typeof window !== "undefined" ? `URL: ${window.location.href}` : null,
+      ].filter(Boolean).join("\n\n") || null,
     });
     setBusy(false);
     if (error) return toast.error(error.message);
-
-    // Open mail draft to the report inbox as a backup notification.
-    const subject = encodeURIComponent(`[Report] ${targetType}: ${reason}`);
-    const body = encodeURIComponent(
-      `Reporter: ${u.user.email ?? u.user.id}\n` +
-        `Type: ${targetType}\n` +
-        `Target ID: ${targetId ?? "—"}\n` +
-        `Reference: ${targetLabel ?? (typeof window !== "undefined" ? window.location.href : "")}\n` +
-        `Reason: ${reason}\n\nDetails:\n${details || "—"}\n`,
-    );
-    if (typeof window !== "undefined") {
-      window.open(`mailto:${REPORT_EMAIL}?subject=${subject}&body=${body}`, "_blank");
-    }
     toast.success("Report submitted. Thank you.");
     setOpen(false);
     setDetails("");
