@@ -27,31 +27,29 @@ export function Comments({ postId }: { postId: string }) {
     setLoading(true);
     const { data, error } = await supabase
       .from("comments")
-      .select("id, content, created_at, author_id, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)")
+      .select("id, content, created_at, author_id")
       .eq("post_id", postId)
       .order("created_at", { ascending: false });
     if (error) {
-      // fallback without join if FK alias differs
-      const { data: d2 } = await supabase
-        .from("comments")
-        .select("id, content, created_at, author_id")
-        .eq("post_id", postId)
-        .order("created_at", { ascending: false });
-      const rows = (d2 ?? []).map((c) => ({ ...c, author: null })) as CommentRow[];
-      const ids = Array.from(new Set(rows.map((r) => r.author_id)));
-      if (ids.length) {
-        const { data: profs } = await supabase
-          .from("profiles").select("id, display_name, username, avatar_url").in("id", ids);
-        const map = new Map((profs ?? []).map((p) => [p.id, p]));
-        rows.forEach((r) => {
-          const p = map.get(r.author_id);
-          r.author = p ? { display_name: p.display_name, username: p.username, avatar_url: p.avatar_url } : null;
-        });
-      }
-      setComments(rows);
-    } else {
-      setComments((data ?? []) as unknown as CommentRow[]);
+      toast.error(error.message);
+      setComments([]);
+      setLoading(false);
+      return;
     }
+    const rows = (data ?? []).map((c) => ({ ...c, author: null })) as CommentRow[];
+    const ids = Array.from(new Set(rows.map((r) => r.author_id)));
+    if (ids.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name, username, avatar_url")
+        .in("id", ids);
+      const map = new Map((profs ?? []).map((p) => [p.id, p]));
+      rows.forEach((r) => {
+        const p = map.get(r.author_id);
+        r.author = p ? { display_name: p.display_name, username: p.username, avatar_url: p.avatar_url } : null;
+      });
+    }
+    setComments(rows);
     setLoading(false);
   }
 

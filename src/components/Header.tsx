@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { PenLine, LogOut, LogIn } from "lucide-react";
+import { PenLine, LogOut, LogIn, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,9 @@ export function Header() {
         <nav className="flex items-center gap-2">
           {user ? (
             <>
+              <Button asChild variant="ghost" size="sm" className="gap-2">
+                <Link to="/profile"><UserRound className="h-4 w-4" /> Profile</Link>
+              </Button>
               <Button asChild variant="ghost" size="sm" className="gap-2">
                 <Link to="/new"><PenLine className="h-4 w-4" /> Write</Link>
               </Button>
