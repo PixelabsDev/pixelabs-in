@@ -180,6 +180,7 @@ export type Database = {
           created_at: string
           excerpt: string | null
           id: string
+          is_private: boolean
           published: boolean
           published_at: string | null
           slug: string
@@ -194,6 +195,7 @@ export type Database = {
           created_at?: string
           excerpt?: string | null
           id?: string
+          is_private?: boolean
           published?: boolean
           published_at?: string | null
           slug: string
@@ -208,6 +210,7 @@ export type Database = {
           created_at?: string
           excerpt?: string | null
           id?: string
+          is_private?: boolean
           published?: boolean
           published_at?: string | null
           slug?: string
@@ -251,6 +254,45 @@ export type Database = {
           id?: string
           updated_at?: string
           username?: string | null
+        }
+        Relationships: []
+      }
+      reports: {
+        Row: {
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reporter_email: string | null
+          reporter_id: string
+          status: string
+          target_id: string | null
+          target_type: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason: string
+          reporter_email?: string | null
+          reporter_id: string
+          status?: string
+          target_id?: string | null
+          target_type: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          reporter_email?: string | null
+          reporter_id?: string
+          status?: string
+          target_id?: string | null
+          target_type?: string
+          updated_at?: string
         }
         Relationships: []
       }
