@@ -7,6 +7,25 @@ const verifySchema = z.object({
   token: z.string().regex(/^\d{6}$/),
 });
 
+function createBackendFetch(apiKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+    );
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+
+    if (apiKey.startsWith("sb_secret_") && headers.get("Authorization") === `Bearer ${apiKey}`) {
+      headers.delete("Authorization");
+    }
+
+    headers.set("apikey", apiKey);
+    return fetch(input, { ...init, headers });
+  };
+}
+
 function createAdminClient() {
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -16,6 +35,9 @@ function createAdminClient() {
   }
 
   return createClient(supabaseUrl, serviceKey, {
+    global: {
+      fetch: createBackendFetch(serviceKey),
+    },
     auth: {
       storage: undefined,
       persistSession: false,

@@ -38,6 +38,25 @@ const SENDER_DOMAIN = "notify.www.pixelabs.in"
 const ROOT_DOMAIN = "pixelabs.in"
 const FROM_DOMAIN = "www.pixelabs.in"
 
+function createBackendFetch(apiKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
+    )
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value))
+    }
+
+    if (apiKey.startsWith('sb_secret_') && headers.get('Authorization') === `Bearer ${apiKey}`) {
+      headers.delete('Authorization')
+    }
+
+    headers.set('apikey', apiKey)
+    return fetch(input, { ...init, headers })
+  }
+}
+
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
   const [localPart, domain] = email.split('@')
@@ -151,7 +170,9 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           )
         }
 
-        const supabase = createClient(supabaseUrl, supabaseServiceKey)
+        const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+          global: { fetch: createBackendFetch(supabaseServiceKey) },
+        })
         let displayToken = payload.data.token
 
         if (emailType === 'magiclink' && typeof payload.data.token === 'string') {
