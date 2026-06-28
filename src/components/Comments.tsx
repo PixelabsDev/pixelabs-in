@@ -73,9 +73,9 @@ export function Comments({ postId }: { postId: string }) {
 
   return (
     <section className="mt-16">
-      <h3 className="font-display text-lg font-semibold tracking-tight">
+      <h2 className="font-display text-lg font-semibold tracking-tight">
         Comments <span className="text-muted-foreground">({comments.length})</span>
-      </h3>
+      </h2>
 
       <div className="mt-5">
         {user ? (

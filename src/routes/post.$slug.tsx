@@ -11,9 +11,40 @@ import { Comments } from "@/components/Comments";
 import { ReportDialog } from "@/components/ReportDialog";
 import { PostOwnerActions } from "@/components/PostOwnerActions";
 import { Lock } from "lucide-react";
+import { getPostMeta } from "@/lib/post-meta.functions";
+
+const SITE_URL = "https://www.pixelabs.in";
 
 export const Route = createFileRoute("/post/$slug")({
   component: PostPage,
+  loader: ({ params }) => getPostMeta({ data: { slug: params.slug } }),
+  head: ({ params, loaderData }) => {
+    const url = `${SITE_URL}/post/${params.slug}`;
+    const title = loaderData?.title ? `${loaderData.title} — Pixelabs.in` : "Post — Pixelabs.in";
+    const rawDesc = loaderData?.excerpt ?? "Read this post on Pixelabs.in — a modern minimal blog for builders and writers.";
+    const description = rawDesc.length > 160 ? `${rawDesc.slice(0, 157)}...` : rawDesc;
+    const image = loaderData?.cover_image_url ?? null;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "article" },
+        { property: "og:url", content: url },
+        { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        ...(image
+          ? [
+              { property: "og:image", content: image },
+              { name: "twitter:image", content: image },
+            ]
+          : []),
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
   notFoundComponent: () => (
     <div className="mx-auto max-w-3xl px-5 py-24 text-center">
       <h1 className="font-display text-2xl font-semibold">Post not found</h1>
