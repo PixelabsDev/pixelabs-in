@@ -104,11 +104,18 @@ function PostPage() {
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
 
       <header className="mt-6">
-        {post.category && (
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
-            {post.category.name}
-          </p>
-        )}
+        <div className="flex items-center gap-2">
+          {post.category && (
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
+              {post.category.name}
+            </p>
+          )}
+          {post.is_private && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <Lock className="h-3 w-3" /> Private
+            </span>
+          )}
+        </div>
         <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
           {post.title}
         </h1>
