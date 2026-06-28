@@ -35,6 +35,9 @@ interface Props {
 
 export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
 
   const wordCount = useMemo(
     () => value.trim().split(/\s+/).filter(Boolean).length,
