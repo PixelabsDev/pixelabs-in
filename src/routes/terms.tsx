@@ -1,0 +1,110 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { LegalLayout } from "@/components/LegalLayout";
+
+export const Route = createFileRoute("/terms")({
+  head: () => ({
+    meta: [
+      { title: "Terms of Service — Pixelabs.in" },
+      { name: "description", content: "The terms that govern your use of Pixelabs.in — what you can post, how accounts work, and the limits of our service." },
+      { name: "robots", content: "index,follow" },
+    ],
+  }),
+  component: TermsPage,
+});
+
+function TermsPage() {
+  return (
+    <LegalLayout title="Terms of Service" updated="June 28, 2026">
+      <h2>1. Agreement</h2>
+      <p>
+        By creating an account or using Pixelabs.in ("the Service"), you agree
+        to these Terms of Service and our <a href="/privacy">Privacy Policy</a>.
+        If you do not agree, please do not use the Service.
+      </p>
+
+      <h2>2. Who can use Pixelabs.in</h2>
+      <p>
+        You must be at least 13 years old to use Pixelabs.in. By using the
+        Service, you confirm that the information you provide is accurate and
+        that you are legally permitted to use it where you live.
+      </p>
+
+      <h2>3. Your account</h2>
+      <p>
+        You are responsible for the activity on your account and for keeping
+        your password and sign-in code secure. Notify us promptly if you
+        suspect unauthorised access.
+      </p>
+
+      <h2>4. Your content</h2>
+      <p>
+        You own the posts, comments, images and other content you publish on
+        Pixelabs.in ("Your Content"). By posting, you grant Pixelabs.in a
+        worldwide, non-exclusive, royalty-free licence to host, store, display,
+        and distribute Your Content for the purpose of operating and promoting
+        the Service.
+      </p>
+      <p>
+        You are solely responsible for Your Content. You confirm you have the
+        rights to publish it and that it does not violate any law, third-party
+        right, or our <a href="/guidelines">Community Guidelines</a>.
+      </p>
+
+      <h2>5. Acceptable use</h2>
+      <p>
+        Don't use Pixelabs.in to publish illegal content, harass others,
+        impersonate someone, spam, distribute malware, scrape the Service at
+        scale, or undermine the integrity of the platform. We may remove
+        content or suspend accounts that violate these terms or our
+        Community Guidelines.
+      </p>
+
+      <h2>6. Reporting and moderation</h2>
+      <p>
+        Anyone can report content that appears to violate our rules using the
+        in-app Report button. We review reports and may remove content, warn
+        users, or suspend accounts at our discretion.
+      </p>
+
+      <h2>7. Termination</h2>
+      <p>
+        You can delete your account at any time from your profile. We may
+        suspend or terminate your access to Pixelabs.in if you breach these
+        terms or our Community Guidelines.
+      </p>
+
+      <h2>8. Disclaimers</h2>
+      <p>
+        Pixelabs.in is provided "as is" and "as available", without warranty
+        of any kind. We do not guarantee that the Service will be uninterrupted,
+        error-free, or that any specific content will remain available.
+      </p>
+
+      <h2>9. Limitation of liability</h2>
+      <p>
+        To the maximum extent permitted by law, Pixelabs.in and its operators
+        are not liable for any indirect, incidental, special, consequential,
+        or punitive damages arising out of or related to your use of the
+        Service.
+      </p>
+
+      <h2>10. Changes to these terms</h2>
+      <p>
+        We may update these terms from time to time. If we make material
+        changes, we will let you know in-app or by email. Continued use of the
+        Service after the changes take effect constitutes acceptance.
+      </p>
+
+      <h2>11. Governing law</h2>
+      <p>
+        These terms are governed by the laws of India. Any disputes will be
+        subject to the exclusive jurisdiction of the competent courts in India.
+      </p>
+
+      <h2>12. Contact</h2>
+      <p>
+        Questions about these terms? Reach out at <strong>hello@pixelabs.in</strong>.
+      </p>
+    </LegalLayout>
+  );
+}
