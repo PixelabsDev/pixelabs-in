@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { MarkdownEditor } from "@/components/MarkdownEditor";
 
 export const Route = createFileRoute("/_authenticated/edit/$slug")({
   head: () => ({ meta: [{ title: "Edit post — Pixelabs.in" }] }),
