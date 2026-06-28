@@ -69,6 +69,8 @@ function PostPage() {
   if (!post) return null;
 
   const date = post.published_at ?? post.created_at;
+  const wordCount = useMemo(() => post.content.trim().split(/\s+/).filter(Boolean).length, [post.content]);
+  const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
   return (
     <main className="mx-auto max-w-2xl px-5 pb-24 pt-10">
@@ -93,7 +95,9 @@ function PostPage() {
             </div>
             <div>
               <div className="font-medium">{post.author?.display_name ?? "Anonymous"}</div>
-              <div className="text-xs text-muted-foreground">{format(new Date(date), "MMM d, yyyy")}</div>
+              <div className="text-xs text-muted-foreground">
+                {format(new Date(date), "MMM d, yyyy")} · {readMinutes} min read · {wordCount.toLocaleString()} words
+              </div>
             </div>
           </div>
           <ShareButton title={post.title} />
@@ -109,10 +113,22 @@ function PostPage() {
       )}
 
       <div className="prose-post mt-10">
-        {post.content.split(/\n{2,}/).map((para, i) => (
-          <p key={i}>{para}</p>
-        ))}
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          rehypePlugins={[rehypeRaw]}
+          components={{
+            img: ({ node, ...props }) => (
+              <img {...props} loading="lazy" alt={props.alt ?? ""} />
+            ),
+            a: ({ node, ...props }) => (
+              <a {...props} target={props.href?.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
+            ),
+          }}
+        >
+          {post.content}
+        </ReactMarkdown>
       </div>
+
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />
