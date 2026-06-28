@@ -1,29 +1,122 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { PostCard, type PostCardData } from "@/components/PostCard";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Paragraph — Read & write what matters" },
+      { name: "description", content: "Discover essays, stories, and ideas from independent writers." },
     ],
   }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+interface Category { id: string; name: string; slug: string }
+
 function Index() {
+  const [posts, setPosts] = useState<PostCardData[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [activeCat, setActiveCat] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.from("categories").select("id, name, slug").order("name").then(({ data }) => {
+      setCategories(data ?? []);
+    });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    (async () => {
+      let q = supabase
+        .from("posts")
+        .select(`id, slug, title, excerpt, cover_image_url, published_at, created_at,
+                 category:categories(name, slug),
+                 author:profiles!posts_author_id_fkey(display_name, username, avatar_url)`)
+        .eq("published", true)
+        .order("published_at", { ascending: false })
+        .limit(30);
+      if (activeCat) q = q.eq("category_id", activeCat);
+      const { data } = await q;
+      if (!cancelled) {
+        // attach comment counts
+        const rows = (data ?? []) as unknown as PostCardData[];
+        if (rows.length) {
+          const ids = rows.map((r) => r.id);
+          const { data: cc } = await supabase.from("comments").select("post_id").in("post_id", ids);
+          const counts = new Map<string, number>();
+          (cc ?? []).forEach((r: any) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
+          rows.forEach((r) => (r.comment_count = counts.get(r.id) ?? 0));
+        }
+        setPosts(rows);
+        setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeCat]);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
+    <main className="mx-auto max-w-3xl px-5 pb-24">
+      <section className="border-b border-border py-12 sm:py-16">
+        <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">A blog for builders & writers</p>
+        <h1 className="mt-3 font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
+          Ideas worth your<br />undivided attention.
+        </h1>
+        <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
+          Publish essays, discuss in the comments, and react to the work you love. No noise — just writing.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link to="/new" className="inline-flex items-center rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90">
+            Start writing
+          </Link>
+          <a href="#feed" className="inline-flex items-center rounded-full border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted">
+            Browse posts
+          </a>
+        </div>
+      </section>
+
+      <div id="feed" className="sticky top-[57px] z-20 -mx-5 flex gap-2 overflow-x-auto border-b border-border bg-background/85 px-5 py-3 backdrop-blur-md">
+        <FilterChip active={activeCat === null} onClick={() => setActiveCat(null)}>All</FilterChip>
+        {categories.map((c) => (
+          <FilterChip key={c.id} active={activeCat === c.id} onClick={() => setActiveCat(c.id)}>
+            {c.name}
+          </FilterChip>
+        ))}
+      </div>
+
+      <div className="pt-2">
+        {loading && (
+          <div className="py-16 text-center text-sm text-muted-foreground">Loading posts…</div>
+        )}
+        {!loading && posts.length === 0 && (
+          <div className="py-16 text-center">
+            <p className="text-sm text-muted-foreground">No posts yet in this category.</p>
+            <Link to="/new" className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-4">
+              Write the first one →
+            </Link>
+          </div>
+        )}
+        {posts.map((p) => <PostCard key={p.id} post={p} />)}
+      </div>
+    </main>
+  );
+}
+
+function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={
+        "whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm transition-colors " +
+        (active
+          ? "border-foreground bg-foreground text-background"
+          : "border-border bg-card text-foreground hover:bg-muted")
+      }
     >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+      {children}
+    </button>
   );
 }

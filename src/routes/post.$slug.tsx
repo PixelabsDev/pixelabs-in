@@ -1,0 +1,119 @@
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { format } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
+import { ReactionButtons } from "@/components/ReactionButtons";
+import { ShareButton } from "@/components/ShareButton";
+import { Comments } from "@/components/Comments";
+
+export const Route = createFileRoute("/post/$slug")({
+  component: PostPage,
+  notFoundComponent: () => (
+    <div className="mx-auto max-w-3xl px-5 py-24 text-center">
+      <h1 className="font-display text-2xl font-semibold">Post not found</h1>
+      <Link to="/" className="mt-4 inline-block text-sm text-primary underline underline-offset-4">Back home</Link>
+    </div>
+  ),
+  errorComponent: ({ error }) => (
+    <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">
+      {error.message}
+    </div>
+  ),
+});
+
+interface PostFull {
+  id: string;
+  title: string;
+  excerpt: string | null;
+  content: string;
+  cover_image_url: string | null;
+  published_at: string | null;
+  created_at: string;
+  category: { name: string; slug: string } | null;
+  author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
+}
+
+function PostPage() {
+  const { slug } = Route.useParams();
+  const [post, setPost] = useState<PostFull | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    supabase
+      .from("posts")
+      .select(`id, title, excerpt, content, cover_image_url, published_at, created_at,
+               category:categories(name, slug),
+               author:profiles!posts_author_id_fkey(display_name, username, avatar_url, bio)`)
+      .eq("slug", slug)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled) return;
+        if (!data) setMissing(true);
+        else setPost(data as unknown as PostFull);
+        setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [slug]);
+
+  if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
+  if (missing) throw notFound();
+  if (!post) return null;
+
+  const date = post.published_at ?? post.created_at;
+
+  return (
+    <main className="mx-auto max-w-2xl px-5 pb-24 pt-10">
+      <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
+
+      <header className="mt-6">
+        {post.category && (
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
+            {post.category.name}
+          </p>
+        )}
+        <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+          {post.title}
+        </h1>
+        {post.excerpt && (
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{post.excerpt}</p>
+        )}
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-sm">
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-muted font-medium">
+              {(post.author?.display_name ?? "A").slice(0, 1).toUpperCase()}
+            </div>
+            <div>
+              <div className="font-medium">{post.author?.display_name ?? "Anonymous"}</div>
+              <div className="text-xs text-muted-foreground">{format(new Date(date), "MMM d, yyyy")}</div>
+            </div>
+          </div>
+          <ShareButton title={post.title} />
+        </div>
+      </header>
+
+      {post.cover_image_url && (
+        <img
+          src={post.cover_image_url}
+          alt=""
+          className="mt-8 aspect-[16/9] w-full rounded-lg object-cover"
+        />
+      )}
+
+      <div className="prose-post mt-10">
+        {post.content.split(/\n{2,}/).map((para, i) => (
+          <p key={i}>{para}</p>
+        ))}
+      </div>
+
+      <div className="mt-12 flex items-center justify-between border-y border-border py-4">
+        <ReactionButtons target="post" id={post.id} />
+        <ShareButton title={post.title} />
+      </div>
+
+      <Comments postId={post.id} />
+    </main>
+  );
+}
