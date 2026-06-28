@@ -177,8 +177,19 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         <ToolBtn onClick={() => insertLine("- Item")} title="Bulleted list"><List className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("1. Item")} title="Numbered list"><ListOrdered className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertLink} title="Link"><LinkIcon className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertImage} title="Image"><ImageIcon className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertImage} title="Image by URL"><ImageIcon className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={triggerUpload} title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}>
+          <Upload className={`h-4 w-4 ${uploading ? "animate-pulse" : ""}`} />
+        </ToolBtn>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/svg+xml"
+          className="hidden"
+          onChange={onFilePicked}
+        />
         <ToolBtn onClick={insertEmbed} title="Embed video"><Youtube className="h-4 w-4" /></ToolBtn>
+
         <ToolBtn onClick={() => wrap("`", "`", "code")} title="Inline code"><Code className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("---")} title="Divider"><Minus className="h-4 w-4" /></ToolBtn>
         <ToolBtn
