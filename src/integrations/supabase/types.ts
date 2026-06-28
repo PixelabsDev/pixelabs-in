@@ -263,7 +263,6 @@ export type Database = {
           details: string | null
           id: string
           reason: string
-          reporter_email: string | null
           reporter_id: string
           status: string
           target_id: string | null
@@ -275,7 +274,6 @@ export type Database = {
           details?: string | null
           id?: string
           reason: string
-          reporter_email?: string | null
           reporter_id: string
           status?: string
           target_id?: string | null
@@ -287,7 +285,6 @@ export type Database = {
           details?: string | null
           id?: string
           reason?: string
-          reporter_email?: string | null
           reporter_id?: string
           status?: string
           target_id?: string | null
