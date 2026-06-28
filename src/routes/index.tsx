@@ -33,27 +33,35 @@ function Index() {
     (async () => {
       let q = supabase
         .from("posts")
-        .select(`id, slug, title, excerpt, cover_image_url, published_at, created_at,
-                 category:categories(name, slug),
-                 author:profiles!posts_author_id_fkey(display_name, username, avatar_url)`)
+        .select(`id, slug, title, excerpt, cover_image_url, published_at, created_at, author_id,
+                 category:categories(name, slug)`)
         .eq("published", true)
         .order("published_at", { ascending: false })
         .limit(30);
       if (activeCat) q = q.eq("category_id", activeCat);
-      const { data } = await q;
-      if (!cancelled) {
-        // attach comment counts
-        const rows = (data ?? []) as unknown as PostCardData[];
-        if (rows.length) {
-          const ids = rows.map((r) => r.id);
-          const { data: cc } = await supabase.from("comments").select("post_id").in("post_id", ids);
-          const counts = new Map<string, number>();
-          (cc ?? []).forEach((r: any) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
-          rows.forEach((r) => (r.comment_count = counts.get(r.id) ?? 0));
-        }
-        setPosts(rows);
-        setLoading(false);
+      const { data, error } = await q;
+      if (error) console.error("posts fetch error:", error);
+      if (cancelled) return;
+      const rows = (data ?? []) as unknown as (PostCardData & { author_id?: string })[];
+      if (rows.length) {
+        const authorIds = Array.from(new Set(rows.map((r) => r.author_id).filter(Boolean) as string[]));
+        const postIds = rows.map((r) => r.id);
+        const [{ data: profs }, { data: cc }] = await Promise.all([
+          authorIds.length
+            ? supabase.from("profiles").select("id, display_name, username, avatar_url").in("id", authorIds)
+            : Promise.resolve({ data: [] as any[] }),
+          supabase.from("comments").select("post_id").in("post_id", postIds),
+        ]);
+        const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+        const counts = new Map<string, number>();
+        (cc ?? []).forEach((r: any) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
+        rows.forEach((r) => {
+          (r as any).author = r.author_id ? pmap.get(r.author_id) ?? null : null;
+          r.comment_count = counts.get(r.id) ?? 0;
+        });
       }
+      setPosts(rows);
+      setLoading(false);
     })();
     return () => { cancelled = true; };
   }, [activeCat]);
