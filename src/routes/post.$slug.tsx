@@ -48,19 +48,29 @@ function PostPage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    supabase
-      .from("posts")
-      .select(`id, title, excerpt, content, cover_image_url, published_at, created_at,
-               category:categories(name, slug),
-               author:profiles!posts_author_id_fkey(display_name, username, avatar_url, bio)`)
-      .eq("slug", slug)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled) return;
-        if (!data) setMissing(true);
-        else setPost(data as unknown as PostFull);
-        setLoading(false);
-      });
+    (async () => {
+      const { data, error } = await supabase
+        .from("posts")
+        .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id,
+                 category:categories(name, slug)`)
+        .eq("slug", slug)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error) console.error("post fetch error:", error);
+      if (!data) { setMissing(true); setLoading(false); return; }
+      let author: PostFull["author"] = null;
+      const authorId = (data as { author_id?: string }).author_id;
+      if (authorId) {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("display_name, username, avatar_url, bio")
+          .eq("id", authorId)
+          .maybeSingle();
+        author = prof ?? null;
+      }
+      setPost({ ...(data as unknown as PostFull), author });
+      setLoading(false);
+    })();
     return () => { cancelled = true; };
   }, [slug]);
 
