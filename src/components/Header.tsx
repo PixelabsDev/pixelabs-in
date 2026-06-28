@@ -3,6 +3,7 @@ import { PenLine, LogOut, LogIn, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function Header() {
   const { user } = useAuth();
@@ -25,7 +26,7 @@ export function Header() {
           </svg>
           <span className="font-display text-lg font-semibold tracking-tight">Pixelabs<span className="text-muted-foreground">.in</span></span>
         </Link>
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1">
           {user ? (
             <>
               <Button asChild variant="ghost" size="sm" className="gap-2">
@@ -34,14 +35,18 @@ export function Header() {
               <Button asChild variant="ghost" size="sm" className="gap-2">
                 <Link to="/new"><PenLine className="h-4 w-4" /> Write</Link>
               </Button>
+              <ThemeToggle />
               <Button variant="ghost" size="sm" className="gap-2" onClick={signOut}>
                 <LogOut className="h-4 w-4" /> Sign out
               </Button>
             </>
           ) : (
-            <Button asChild size="sm" className="gap-2">
-              <Link to="/auth"><LogIn className="h-4 w-4" /> Sign in</Link>
-            </Button>
+            <>
+              <ThemeToggle />
+              <Button asChild size="sm" className="gap-2">
+                <Link to="/auth"><LogIn className="h-4 w-4" /> Sign in</Link>
+              </Button>
+            </>
           )}
         </nav>
       </div>

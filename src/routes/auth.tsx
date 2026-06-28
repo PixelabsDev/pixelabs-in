@@ -1,10 +1,12 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -14,18 +16,30 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const [method, setMethod] = useState<"password" | "otp">("password");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // OTP-specific
+  const [otpStep, setOtpStep] = useState<"email" | "code">("email");
+  const [otpCode, setOtpCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) navigate({ to: "/", replace: true });
     });
   }, [navigate]);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    timerRef.current = window.setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => { if (timerRef.current) window.clearTimeout(timerRef.current); };
+  }, [resendIn]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,6 +76,46 @@ function AuthPage() {
     }
   }
 
+  async function sendOtp(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!email) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false },
+      });
+      if (error) throw error;
+      toast.success("Code sent. Check your inbox.");
+      setOtpStep("code");
+      setOtpCode("");
+      setResendIn(30);
+    } catch (err: any) {
+      toast.error(err?.message ?? "Couldn't send code");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyOtp(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (otpCode.length !== 6) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: otpCode,
+        type: "email",
+      });
+      if (error) throw error;
+      toast.success("Signed in.");
+      navigate({ to: "/", replace: true });
+    } catch (err: any) {
+      toast.error(err?.message ?? "Invalid or expired code");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function google() {
     setBusy(true);
@@ -80,72 +134,144 @@ function AuthPage() {
     }
   }
 
+  const title =
+    mode === "forgot"
+      ? "Reset your password"
+      : mode === "signup"
+        ? "Create your account"
+        : "Welcome back";
+
+  const subtitle =
+    mode === "forgot"
+      ? "Enter your email and we'll send you a reset link."
+      : mode === "signup"
+        ? "Join Pixelabs.in and start publishing."
+        : "Sign in to write, comment, and react.";
+
   return (
     <main className="mx-auto flex max-w-md flex-col px-5 py-16">
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
       <div className="mt-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">
-          {mode === "signin" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password"}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {mode === "signin"
-            ? "Sign in to write, comment, and react."
-            : mode === "signup"
-              ? "Join Pixelabs.in and start publishing."
-              : "Enter your email and we'll send you a reset link."}
-        </p>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
       </div>
 
-      {mode !== "forgot" && (
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={google}
-            disabled={busy}
-            className="mt-8 h-11 gap-2 rounded-full"
-          >
-            <GoogleIcon /> Continue with Google
-          </Button>
-
-          <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
-            <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
-          </div>
-        </>
+      {/* Sign-in only: method tabs (password vs OTP). Signup & forgot stay password-only. */}
+      {mode === "signin" && (
+        <Tabs
+          value={method}
+          onValueChange={(v) => {
+            setMethod(v as "password" | "otp");
+            setOtpStep("email");
+            setOtpCode("");
+          }}
+          className="mt-6"
+        >
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="password">Password</TabsTrigger>
+            <TabsTrigger value="otp">Email code</TabsTrigger>
+          </TabsList>
+          <TabsContent value="password" className="mt-6">
+            <PasswordSection
+              busy={busy}
+              email={email}
+              setEmail={setEmail}
+              password={password}
+              setPassword={setPassword}
+              onSubmit={submit}
+              onGoogle={google}
+              onForgot={() => setMode("forgot")}
+            />
+          </TabsContent>
+          <TabsContent value="otp" className="mt-6">
+            {otpStep === "email" ? (
+              <form onSubmit={sendOtp} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="otp-email">Email</Label>
+                  <Input
+                    id="otp-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    We'll email you a 6-digit code. Only existing accounts can sign in this way.
+                  </p>
+                </div>
+                <Button type="submit" disabled={busy || !email} className="h-11 w-full rounded-full">
+                  {busy ? "Sending…" : "Send code"}
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={verifyOtp} className="space-y-5">
+                <div className="space-y-2">
+                  <Label>Enter the 6-digit code sent to</Label>
+                  <p className="text-sm font-medium">{email}</p>
+                </div>
+                <div className="flex justify-center">
+                  <InputOTP
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={setOtpCode}
+                    autoFocus
+                  >
+                    <InputOTPGroup>
+                      {[0,1,2,3,4,5].map((i) => (
+                        <InputOTPSlot key={i} index={i} className="h-11 w-11 text-base" />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={busy || otpCode.length !== 6}
+                  className="h-11 w-full rounded-full"
+                >
+                  {busy ? "Verifying…" : "Verify & sign in"}
+                </Button>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => { setOtpStep("email"); setOtpCode(""); }}
+                    className="underline underline-offset-4 hover:text-foreground"
+                  >
+                    Use a different email
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendOtp()}
+                    disabled={busy || resendIn > 0}
+                    className="underline underline-offset-4 hover:text-foreground disabled:cursor-not-allowed disabled:no-underline"
+                  >
+                    {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </TabsContent>
+        </Tabs>
       )}
 
-      <form onSubmit={submit} className={`space-y-4 ${mode === "forgot" ? "mt-8" : ""}`}>
-        {mode === "signup" && (
-          <div className="space-y-1.5">
-            <Label htmlFor="name">Display name</Label>
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Writer" />
-          </div>
-        )}
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+      {/* Signup & forgot: simple password forms */}
+      {mode !== "signin" && (
+        <div className="mt-6">
+          <PasswordSection
+            busy={busy}
+            email={email}
+            setEmail={setEmail}
+            password={password}
+            setPassword={setPassword}
+            onSubmit={submit}
+            onGoogle={google}
+            onForgot={() => setMode("forgot")}
+            mode={mode}
+            name={name}
+            setName={setName}
+          />
         </div>
-        {mode !== "forgot" && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Password</Label>
-              {mode === "signin" && (
-                <button
-                  type="button"
-                  onClick={() => setMode("forgot")}
-                  className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                >
-                  Forgot password?
-                </button>
-              )}
-            </div>
-            <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-          </div>
-        )}
-        <Button type="submit" disabled={busy} className="h-11 w-full rounded-full">
-          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
-        </Button>
-      </form>
+      )}
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {mode === "forgot" ? (
@@ -169,10 +295,91 @@ function AuthPage() {
           </>
         )}
       </p>
+
+      <p className="mt-8 text-center text-xs text-muted-foreground">
+        By continuing you agree to our{" "}
+        <Link to="/terms" className="underline underline-offset-4 hover:text-foreground">Terms</Link>{" "}
+        and{" "}
+        <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">Privacy Policy</Link>.
+      </p>
     </main>
   );
 }
 
+interface PasswordSectionProps {
+  busy: boolean;
+  email: string;
+  setEmail: (v: string) => void;
+  password: string;
+  setPassword: (v: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  onGoogle: () => void;
+  onForgot: () => void;
+  mode?: "signin" | "signup" | "forgot";
+  name?: string;
+  setName?: (v: string) => void;
+}
+
+function PasswordSection({
+  busy, email, setEmail, password, setPassword,
+  onSubmit, onGoogle, onForgot,
+  mode = "signin", name = "", setName,
+}: PasswordSectionProps) {
+  return (
+    <>
+      {mode !== "forgot" && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onGoogle}
+            disabled={busy}
+            className="h-11 w-full gap-2 rounded-full"
+          >
+            <GoogleIcon /> Continue with Google
+          </Button>
+
+          <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
+            <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
+
+      <form onSubmit={onSubmit} className="space-y-4">
+        {mode === "signup" && setName && (
+          <div className="space-y-1.5">
+            <Label htmlFor="name">Display name</Label>
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Writer" />
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+        </div>
+        {mode !== "forgot" && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              {mode === "signin" && (
+                <button
+                  type="button"
+                  onClick={onForgot}
+                  className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
+            <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+          </div>
+        )}
+        <Button type="submit" disabled={busy} className="h-11 w-full rounded-full">
+          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
+        </Button>
+      </form>
+    </>
+  );
+}
 
 function GoogleIcon() {
   return (

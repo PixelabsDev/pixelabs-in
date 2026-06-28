@@ -88,7 +88,11 @@ export function Comments({ postId }: { postId: string }) {
               maxLength={2000}
               className="resize-none"
             />
-            <div className="flex justify-end">
+            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground">
+                By posting you agree to our{" "}
+                <Link to="/guidelines" className="underline underline-offset-4 hover:text-foreground">Community Guidelines</Link>.
+              </p>
               <Button type="submit" disabled={submitting || !content.trim()}>
                 {submitting ? "Posting…" : "Post comment"}
               </Button>
