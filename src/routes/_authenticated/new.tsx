@@ -10,7 +10,7 @@ import { uniqueSlug } from "@/lib/slug";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/new")({
-  head: () => ({ meta: [{ title: "Write a post — Paragraph" }] }),
+  head: () => ({ meta: [{ title: "Write a post — Pixelabs.in" }] }),
   component: NewPost,
 });
 

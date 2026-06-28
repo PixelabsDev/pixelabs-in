@@ -6,7 +6,7 @@ import { PostCard, type PostCardData } from "@/components/PostCard";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Paragraph — Read & write what matters" },
+      { title: "Pixelabs.in — Read & write what matters" },
       { name: "description", content: "Discover essays, stories, and ideas from independent writers." },
     ],
   }),
