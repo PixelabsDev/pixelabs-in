@@ -38,6 +38,8 @@ interface PostFull {
   cover_image_url: string | null;
   published_at: string | null;
   created_at: string;
+  author_id: string;
+  is_private: boolean;
   category: { name: string; slug: string } | null;
   author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
 }
@@ -47,6 +49,7 @@ function PostPage() {
   const [post, setPost] = useState<PostFull | null>(null);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const contentForStats = post?.content ?? "";
   const wordCount = useMemo(
     () => contentForStats.trim().split(/\s+/).filter(Boolean).length,
@@ -55,12 +58,16 @@ function PostPage() {
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
   useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setCurrentUserId(data.user?.id ?? null));
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     (async () => {
       const { data, error } = await supabase
         .from("posts")
-        .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id,
+        .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private,
                  category:categories(name, slug)`)
         .eq("slug", slug)
         .maybeSingle();
@@ -86,6 +93,9 @@ function PostPage() {
   if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
   if (missing) throw notFound();
   if (!post) return null;
+
+  const isOwner = currentUserId === post.author_id;
+
 
   const date = post.published_at ?? post.created_at;
 
