@@ -1,10 +1,12 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   Bold,
   Italic,
@@ -14,12 +16,14 @@ import {
   List,
   ListOrdered,
   Image as ImageIcon,
+  Upload,
   Link as LinkIcon,
   Code,
   Minus,
   Youtube,
   Info,
 } from "lucide-react";
+
 
 interface Props {
   value: string;
@@ -31,6 +35,9 @@ interface Props {
 
 export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
 
   const wordCount = useMemo(
     () => value.trim().split(/\s+/).filter(Boolean).length,
@@ -77,6 +84,59 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
     insertLine(`![${alt}](${url})`);
   }
 
+  async function uploadImageFile(file: File) {
+    const okTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
+    if (!okTypes.includes(file.type)) {
+      toast.error("Unsupported file. Use JPG, PNG, WEBP, GIF, AVIF, or SVG.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Image too large — max 8 MB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) {
+        toast.error("Sign in to upload images.");
+        return;
+      }
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = `${u.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("post-images")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (upErr) {
+        toast.error(upErr.message);
+        return;
+      }
+      // Bucket is private; use a long-lived signed URL (10 years).
+      const { data: signed, error: sErr } = await supabase.storage
+        .from("post-images")
+        .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+      if (sErr || !signed?.signedUrl) {
+        toast.error(sErr?.message ?? "Couldn't get image URL");
+        return;
+      }
+      const alt = file.name.replace(/\.[^.]+$/, "");
+      insertLine(`![${alt}](${signed.signedUrl})`);
+      toast.success("Image uploaded");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function triggerUpload() {
+    fileInputRef.current?.click();
+  }
+
+  async function onFilePicked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) await uploadImageFile(file);
+  }
+
+
   function insertLink() {
     const url = window.prompt("Link URL");
     if (!url) return;
@@ -117,8 +177,19 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         <ToolBtn onClick={() => insertLine("- Item")} title="Bulleted list"><List className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("1. Item")} title="Numbered list"><ListOrdered className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertLink} title="Link"><LinkIcon className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertImage} title="Image"><ImageIcon className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertImage} title="Image by URL"><ImageIcon className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={triggerUpload} title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}>
+          <Upload className={`h-4 w-4 ${uploading ? "animate-pulse" : ""}`} />
+        </ToolBtn>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/svg+xml"
+          className="hidden"
+          onChange={onFilePicked}
+        />
         <ToolBtn onClick={insertEmbed} title="Embed video"><Youtube className="h-4 w-4" /></ToolBtn>
+
         <ToolBtn onClick={() => wrap("`", "`", "code")} title="Inline code"><Code className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("---")} title="Divider"><Minus className="h-4 w-4" /></ToolBtn>
         <ToolBtn
