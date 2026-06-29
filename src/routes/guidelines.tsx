@@ -6,8 +6,12 @@ export const Route = createFileRoute("/guidelines")({
     meta: [
       { title: "Community Guidelines — Pixelabs.in" },
       { name: "description", content: "What we expect from everyone who posts, comments, or reacts on Pixelabs.in." },
+      { property: "og:title", content: "Community Guidelines — Pixelabs.in" },
+      { property: "og:description", content: "What we expect from everyone who posts, comments, or reacts on Pixelabs.in." },
+      { property: "og:url", content: "https://www.pixelabs.in/guidelines" },
       { name: "robots", content: "index,follow" },
     ],
+    links: [{ rel: "canonical", href: "https://www.pixelabs.in/guidelines" }],
   }),
   component: GuidelinesPage,
 });

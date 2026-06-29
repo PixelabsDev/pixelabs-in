@@ -43,6 +43,26 @@ export const Route = createFileRoute("/post/$slug")({
           : []),
       ],
       links: [{ rel: "canonical", href: url }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: loaderData?.title ?? "Post",
+            description,
+            url,
+            ...(image ? { image } : {}),
+            ...(loaderData?.published_at ? { datePublished: loaderData.published_at } : {}),
+            publisher: {
+              "@type": "Organization",
+              name: "Pixelabs.in",
+              logo: { "@type": "ImageObject", url: "https://www.pixelabs.in/favicon.svg" },
+            },
+            mainEntityOfPage: { "@type": "WebPage", "@id": url },
+          }),
+        },
+      ],
     };
   },
   notFoundComponent: () => (

@@ -10,7 +10,17 @@ import { Textarea } from "@/components/ui/textarea";
 
 
 export const Route = createFileRoute("/_authenticated/profile")({
-  head: () => ({ meta: [{ title: "Your profile — Pixelabs.in" }] }),
+  head: () => ({
+    meta: [
+      { title: "Your profile — Pixelabs.in" },
+      { name: "description", content: "Manage your Pixelabs.in profile: display name, username, avatar, bio, and password." },
+      { property: "og:title", content: "Your profile — Pixelabs.in" },
+      { property: "og:description", content: "Manage your Pixelabs.in profile and account settings." },
+      { property: "og:url", content: "https://www.pixelabs.in/profile" },
+      { name: "robots", content: "noindex,follow" },
+    ],
+    links: [{ rel: "canonical", href: "https://www.pixelabs.in/profile" }],
+  }),
   component: ProfilePage,
 });
 
