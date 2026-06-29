@@ -1,0 +1,168 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const GATEWAY = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
+const TARGET_INBOX = "hello@pixelabs.in";
+
+async function assertAdmin(ctx: { supabase: any; userId: string }) {
+  const { data, error } = await ctx.supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", ctx.userId)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Forbidden");
+}
+
+function gwHeaders(): Record<string, string> {
+  const lovable = process.env.LOVABLE_API_KEY;
+  const key = process.env.GOOGLE_MAIL_API_KEY;
+  if (!lovable || !key) throw new Error("Gmail connector not configured");
+  return {
+    Authorization: `Bearer ${lovable}`,
+    "X-Connection-Api-Key": key,
+  };
+}
+
+function headerValue(headers: Array<{ name: string; value: string }> | undefined, name: string) {
+  if (!headers) return "";
+  const h = headers.find((x) => x.name?.toLowerCase() === name.toLowerCase());
+  return h?.value ?? "";
+}
+
+function decodeBase64Url(input: string): string {
+  try {
+    const b64 = input.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = b64.length % 4 ? "=".repeat(4 - (b64.length % 4)) : "";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const buf = (globalThis as any).Buffer
+      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (globalThis as any).Buffer.from(b64 + pad, "base64").toString("utf-8")
+      : atob(b64 + pad);
+    return buf;
+  } catch {
+    return "";
+  }
+}
+
+interface GmailPart {
+  mimeType?: string;
+  body?: { data?: string; size?: number };
+  parts?: GmailPart[];
+}
+
+function extractBody(payload: GmailPart | undefined): { text: string; html: string } {
+  let text = "";
+  let html = "";
+  function walk(p?: GmailPart) {
+    if (!p) return;
+    if (p.body?.data) {
+      const decoded = decodeBase64Url(p.body.data);
+      if (p.mimeType === "text/plain" && !text) text = decoded;
+      else if (p.mimeType === "text/html" && !html) html = decoded;
+    }
+    p.parts?.forEach(walk);
+  }
+  walk(payload);
+  return { text, html };
+}
+
+export const listGmailInbox = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { pageToken?: string } | undefined) => d ?? {})
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const q = encodeURIComponent(`to:${TARGET_INBOX}`);
+    const params = new URLSearchParams({ maxResults: "25", q: `to:${TARGET_INBOX}` });
+    if (data.pageToken) params.set("pageToken", data.pageToken);
+    const listRes = await fetch(`${GATEWAY}/users/me/messages?${params.toString()}`, {
+      headers: gwHeaders(),
+    });
+    if (!listRes.ok) {
+      const body = await listRes.text();
+      throw new Error(`gmail_list_failed_${listRes.status}:${body.slice(0, 200)}`);
+    }
+    const list = (await listRes.json()) as {
+      messages?: Array<{ id: string; threadId: string }>;
+      nextPageToken?: string;
+    };
+    const ids = (list.messages ?? []).map((m) => m.id);
+    const metas = await Promise.all(
+      ids.map(async (id) => {
+        const r = await fetch(
+          `${GATEWAY}/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=To`,
+          { headers: gwHeaders() },
+        );
+        if (!r.ok) return null;
+        const m = (await r.json()) as {
+          id: string;
+          threadId: string;
+          snippet?: string;
+          internalDate?: string;
+          labelIds?: string[];
+          payload?: { headers?: Array<{ name: string; value: string }> };
+        };
+        const hs = m.payload?.headers;
+        return {
+          id: m.id,
+          threadId: m.threadId,
+          snippet: m.snippet ?? "",
+          internalDate: m.internalDate ?? "",
+          isUnread: (m.labelIds ?? []).includes("UNREAD"),
+          from: headerValue(hs, "From"),
+          to: headerValue(hs, "To"),
+          subject: headerValue(hs, "Subject"),
+          date: headerValue(hs, "Date"),
+        };
+      }),
+    );
+    void q;
+    return {
+      messages: metas.filter((x): x is NonNullable<typeof x> => !!x),
+      nextPageToken: list.nextPageToken ?? null,
+    };
+  });
+
+export const getGmailMessage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().min(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const r = await fetch(`${GATEWAY}/users/me/messages/${data.id}?format=full`, {
+      headers: gwHeaders(),
+    });
+    if (!r.ok) {
+      const body = await r.text();
+      throw new Error(`gmail_get_failed_${r.status}:${body.slice(0, 200)}`);
+    }
+    const m = (await r.json()) as {
+      id: string;
+      threadId: string;
+      snippet?: string;
+      internalDate?: string;
+      payload?: GmailPart & { headers?: Array<{ name: string; value: string }> };
+    };
+    const hs = m.payload?.headers;
+    // Guardrail: only return if it was actually sent to our inbox
+    const to = headerValue(hs, "To").toLowerCase();
+    const cc = headerValue(hs, "Cc").toLowerCase();
+    if (!to.includes(TARGET_INBOX) && !cc.includes(TARGET_INBOX)) {
+      throw new Error("Forbidden");
+    }
+    const body = extractBody(m.payload);
+    return {
+      id: m.id,
+      threadId: m.threadId,
+      snippet: m.snippet ?? "",
+      internalDate: m.internalDate ?? "",
+      from: headerValue(hs, "From"),
+      to: headerValue(hs, "To"),
+      cc: headerValue(hs, "Cc"),
+      subject: headerValue(hs, "Subject"),
+      date: headerValue(hs, "Date"),
+      bodyText: body.text,
+      bodyHtml: body.html,
+    };
+  });
