@@ -44,6 +44,10 @@ export const Route = createFileRoute("/email/unsubscribe")({
           return Response.json({ valid: false, reason: 'already_unsubscribed' })
         }
 
+        if (tokenRecord.expires_at && new Date(tokenRecord.expires_at).getTime() < Date.now()) {
+          return Response.json({ valid: false, reason: 'expired' })
+        }
+
         return Response.json({ valid: true })
       },
 
@@ -107,12 +111,18 @@ export const Route = createFileRoute("/email/unsubscribe")({
           return Response.json({ success: false, reason: 'already_unsubscribed' })
         }
 
+        if (tokenRecord.expires_at && new Date(tokenRecord.expires_at).getTime() < Date.now()) {
+          return Response.json({ success: false, reason: 'expired' }, { status: 410 })
+        }
+
         // Atomic check-and-update to avoid TOCTOU race
+        const nowIso = new Date().toISOString()
         const { data: updated, error: updateError } = await supabase
           .from('email_unsubscribe_tokens')
-          .update({ used_at: new Date().toISOString() })
+          .update({ used_at: nowIso })
           .eq('token', token)
           .is('used_at', null)
+          .gt('expires_at', nowIso)
           .select()
           .maybeSingle()
 
