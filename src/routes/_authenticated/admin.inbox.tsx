@@ -1,12 +1,24 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { listGmailInbox, getGmailMessage } from "@/lib/gmail.functions";
+import { adminSendCustomEmail } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/inbox")({
   component: AdminInbox,
 });
+
+function parseEmailAddress(from: string): { name: string; email: string } | null {
+  if (!from) return null;
+  const m = from.match(/^\s*(?:"?([^"<]*?)"?\s*)?<([^>]+)>\s*$/);
+  if (m) return { name: (m[1] || "").trim(), email: m[2].trim() };
+  const bare = from.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bare)) return { name: "", email: bare };
+  return null;
+}
+
 
 function formatDate(internalDate: string) {
   if (!internalDate) return "";
@@ -19,7 +31,11 @@ function AdminInbox() {
   const navigate = useNavigate();
   const list = useServerFn(listGmailInbox);
   const get = useServerFn(getGmailMessage);
+  const sendReply = useServerFn(adminSendCustomEmail);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState("");
+  const [replySubject, setReplySubject] = useState("");
+  const [sending, setSending] = useState(false);
 
   const listQ = useQuery({
     queryKey: ["admin-gmail-inbox"],
@@ -32,6 +48,45 @@ function AdminInbox() {
     queryFn: () => get({ data: { id: selectedId! } }),
     enabled: !!selectedId,
   });
+
+  // Prefill reply subject when message loads
+  useEffect(() => {
+    if (msgQ.data) {
+      const subj = msgQ.data.subject || "";
+      setReplySubject(subj.toLowerCase().startsWith("re:") ? subj : `Re: ${subj}`);
+      setReplyBody("");
+    }
+  }, [msgQ.data]);
+
+  const sender = msgQ.data ? parseEmailAddress(msgQ.data.from) : null;
+
+  async function handleSendReply() {
+    if (!sender) {
+      toast.error("Could not parse sender email");
+      return;
+    }
+    if (!replySubject.trim() || !replyBody.trim()) {
+      toast.error("Subject aur message dono required hain");
+      return;
+    }
+    setSending(true);
+    try {
+      await sendReply({
+        data: {
+          recipientEmail: sender.email,
+          subject: replySubject.trim(),
+          body: replyBody.trim(),
+        },
+      });
+      toast.success(`Reply sent to ${sender.email}`);
+      setReplyBody("");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to send reply");
+    } finally {
+      setSending(false);
+    }
+  }
+
 
   return (
     <div className="space-y-4">
@@ -127,9 +182,43 @@ function AdminInbox() {
                     {msgQ.data.bodyText || msgQ.data.snippet}
                   </pre>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  Reply directly from Gmail — this view is read-only by design.
-                </p>
+                <section className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-semibold">Reply</h4>
+                    <span className="text-xs text-muted-foreground">
+                      {sender ? `To: ${sender.email}` : "Sender unparseable"}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={replySubject}
+                    onChange={(e) => setReplySubject(e.target.value)}
+                    placeholder="Subject"
+                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    disabled={sending || !sender}
+                  />
+                  <textarea
+                    value={replyBody}
+                    onChange={(e) => setReplyBody(e.target.value)}
+                    placeholder="Type your reply…"
+                    rows={6}
+                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    disabled={sending || !sender}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      Reply will be sent from the site's no-reply address (notify.pixelabs.in), not your Gmail.
+                    </p>
+                    <button
+                      onClick={handleSendReply}
+                      disabled={sending || !sender || !replyBody.trim() || !replySubject.trim()}
+                      className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                    >
+                      {sending ? "Sending…" : "Send reply"}
+                    </button>
+                  </div>
+                </section>
+
               </article>
             )}
           </div>
