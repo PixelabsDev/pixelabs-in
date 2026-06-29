@@ -229,7 +229,7 @@ function AdminInbox() {
                   />
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">
-                      Reply hello@pixelabs.in se jayega aur same Gmail thread me add hoga.
+                      Reply Pixelabs ke notification email se jayega. User reply karega to hello@pixelabs.in pe aayega (yahin dikhega).
                     </p>
                     <button
                       onClick={handleSendReply}
