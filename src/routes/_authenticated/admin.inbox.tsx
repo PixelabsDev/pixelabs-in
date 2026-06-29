@@ -57,14 +57,10 @@ function AdminInbox() {
   }, [threadQ.data]);
 
   const sender = lastIncoming ? parseEmailAddress(lastIncoming.from) : null;
-  const threadSubject = threadQ.data?.messages[0]?.subject ?? "";
 
   useEffect(() => {
-    if (threadSubject) {
-      setReplySubject(threadSubject.toLowerCase().startsWith("re:") ? threadSubject : `Re: ${threadSubject}`);
-      setReplyBody("");
-    }
-  }, [threadSubject, selectedThreadId]);
+    setReplyBody("");
+  }, [selectedThreadId]);
 
   async function handleSendReply() {
     if (!sender) { toast.error("Could not parse sender email"); return; }
