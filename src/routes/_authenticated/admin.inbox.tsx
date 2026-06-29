@@ -31,7 +31,11 @@ function AdminInbox() {
   const navigate = useNavigate();
   const list = useServerFn(listGmailInbox);
   const get = useServerFn(getGmailMessage);
+  const sendReply = useServerFn(adminSendCustomEmail);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState("");
+  const [replySubject, setReplySubject] = useState("");
+  const [sending, setSending] = useState(false);
 
   const listQ = useQuery({
     queryKey: ["admin-gmail-inbox"],
@@ -44,6 +48,45 @@ function AdminInbox() {
     queryFn: () => get({ data: { id: selectedId! } }),
     enabled: !!selectedId,
   });
+
+  // Prefill reply subject when message loads
+  useEffect(() => {
+    if (msgQ.data) {
+      const subj = msgQ.data.subject || "";
+      setReplySubject(subj.toLowerCase().startsWith("re:") ? subj : `Re: ${subj}`);
+      setReplyBody("");
+    }
+  }, [msgQ.data]);
+
+  const sender = msgQ.data ? parseEmailAddress(msgQ.data.from) : null;
+
+  async function handleSendReply() {
+    if (!sender) {
+      toast.error("Could not parse sender email");
+      return;
+    }
+    if (!replySubject.trim() || !replyBody.trim()) {
+      toast.error("Subject aur message dono required hain");
+      return;
+    }
+    setSending(true);
+    try {
+      await sendReply({
+        data: {
+          recipientEmail: sender.email,
+          subject: replySubject.trim(),
+          body: replyBody.trim(),
+        },
+      });
+      toast.success(`Reply sent to ${sender.email}`);
+      setReplyBody("");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to send reply");
+    } finally {
+      setSending(false);
+    }
+  }
+
 
   return (
     <div className="space-y-4">
