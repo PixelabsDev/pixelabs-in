@@ -63,10 +63,26 @@ function NewTicket() {
     }
   }
 
+  if (loading) {
+    return <main className="mx-auto max-w-2xl px-5 py-10 text-sm text-muted-foreground">Loading…</main>;
+  }
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-2xl px-5 py-10">
+        <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">← Back to support</Link>
+        <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
+        <p className="mt-4 text-sm text-muted-foreground">
+          <Link to="/auth" className="text-primary hover:underline">Sign in</Link> to create a support ticket.
+        </p>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-2xl px-5 py-10">
       <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">← Back to support</Link>
       <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
+
 
       <form onSubmit={submit} className="mt-6 space-y-5">
         <div className="space-y-1.5">
