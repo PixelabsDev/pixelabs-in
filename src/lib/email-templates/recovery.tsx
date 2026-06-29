@@ -46,14 +46,8 @@ export const RecoveryEmail = ({
             </Button>
           </Section>
 
-          <Text style={smallText}>
-            Button not working? Paste this link into your browser:
-          </Text>
-          <Link href={confirmationUrl} style={linkStyle}>
-            {confirmationUrl}
-          </Link>
-
           <Hr style={hr} />
+
 
           <Text style={footer}>
             If you didn't request this, you can safely ignore this email — your
