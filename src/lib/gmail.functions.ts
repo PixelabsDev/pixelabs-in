@@ -69,6 +69,48 @@ function extractBody(payload: GmailPart | undefined): { text: string; html: stri
   return { text, html };
 }
 
+export function stripQuotedText(text: string): string {
+  if (!text) return "";
+  const normalized = text.replace(/\r\n/g, "\n");
+  const lines = normalized.split("\n");
+  const cutPatterns: RegExp[] = [
+    /^On .{1,200}wrote:\s*$/i,
+    /^-{2,}\s*Original Message\s*-{2,}/i,
+    /^_{5,}\s*$/,
+    /^From: .+/i,
+    /^Le .{1,200}a écrit ?:\s*$/i,
+    /^El .{1,200}escribió:\s*$/i,
+    /^Am .{1,200}schrieb .+:\s*$/i,
+  ];
+  let cutAt = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    if (cutPatterns.some((re) => re.test(l))) { cutAt = i; break; }
+    if (l.startsWith(">")) { cutAt = i; break; }
+  }
+  let out = cutAt >= 0 ? lines.slice(0, cutAt).join("\n") : normalized;
+  // Trim signature
+  const sigIdx = out.indexOf("\n-- \n");
+  if (sigIdx >= 0) out = out.slice(0, sigIdx);
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function stripQuotedHtml(html: string): string {
+  if (!html) return "";
+  let out = html;
+  // Remove Gmail quote blocks
+  out = out.replace(/<blockquote[^>]*class="[^"]*gmail_quote[^"]*"[\s\S]*?<\/blockquote>/gi, "");
+  out = out.replace(/<div[^>]*class="[^"]*gmail_quote[^"]*"[\s\S]*?<\/div>\s*(?=<\/body|$)/gi, "");
+  // Remove "On ... wrote:" attribution div
+  out = out.replace(/<div[^>]*class="[^"]*gmail_attr[^"]*"[\s\S]*?<\/div>/gi, "");
+  // Outlook quoted block
+  out = out.replace(/<div[^>]*id="appendonsend"[\s\S]*$/i, "");
+  out = out.replace(/<div[^>]*id="divRplyFwdMsg"[\s\S]*$/i, "");
+  // Generic blockquote (often used by mail clients)
+  out = out.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, "");
+  return out;
+}
+
 export const listGmailInbox = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { pageToken?: string } | undefined) => d ?? {})
@@ -164,5 +206,55 @@ export const getGmailMessage = createServerFn({ method: "GET" })
       date: headerValue(hs, "Date"),
       bodyText: body.text,
       bodyHtml: body.html,
+      bodyTextClean: stripQuotedText(body.text),
+      bodyHtmlClean: stripQuotedHtml(body.html),
     };
   });
+
+export const getGmailThread = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ threadId: z.string().min(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const r = await fetch(`${GATEWAY}/users/me/threads/${data.threadId}?format=full`, {
+      headers: gwHeaders(),
+    });
+    if (!r.ok) {
+      const body = await r.text();
+      throw new Error(`gmail_thread_failed_${r.status}:${body.slice(0, 200)}`);
+    }
+    const t = (await r.json()) as {
+      id: string;
+      messages?: Array<{
+        id: string;
+        internalDate?: string;
+        snippet?: string;
+        labelIds?: string[];
+        payload?: GmailPart & { headers?: Array<{ name: string; value: string }> };
+      }>;
+    };
+    const messages = (t.messages ?? []).map((m) => {
+      const hs = m.payload?.headers;
+      const body = extractBody(m.payload);
+      const isFromUs = (m.labelIds ?? []).includes("SENT");
+      return {
+        id: m.id,
+        internalDate: m.internalDate ?? "",
+        snippet: m.snippet ?? "",
+        from: headerValue(hs, "From"),
+        to: headerValue(hs, "To"),
+        subject: headerValue(hs, "Subject"),
+        date: headerValue(hs, "Date"),
+        isFromUs,
+        bodyTextClean: stripQuotedText(body.text),
+        bodyHtmlClean: stripQuotedHtml(body.html),
+      };
+    });
+    // Guardrail: ensure thread touches our inbox
+    const touches = messages.some((m) =>
+      (m.to + " " + m.from).toLowerCase().includes(TARGET_INBOX),
+    );
+    if (!touches) throw new Error("Forbidden");
+    return { id: t.id, messages };
+  });
+

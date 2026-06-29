@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { listGmailInbox, getGmailMessage } from "@/lib/gmail.functions";
+import { listGmailInbox, getGmailThread } from "@/lib/gmail.functions";
 import { adminSendCustomEmail } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/inbox")({
@@ -19,7 +19,6 @@ function parseEmailAddress(from: string): { name: string; email: string } | null
   return null;
 }
 
-
 function formatDate(internalDate: string) {
   if (!internalDate) return "";
   const ms = Number(internalDate);
@@ -30,9 +29,9 @@ function formatDate(internalDate: string) {
 function AdminInbox() {
   const navigate = useNavigate();
   const list = useServerFn(listGmailInbox);
-  const get = useServerFn(getGmailMessage);
+  const getThread = useServerFn(getGmailThread);
   const sendReply = useServerFn(adminSendCustomEmail);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
   const [replySubject, setReplySubject] = useState("");
   const [sending, setSending] = useState(false);
@@ -43,31 +42,33 @@ function AdminInbox() {
     staleTime: 30_000,
   });
 
-  const msgQ = useQuery({
-    queryKey: ["admin-gmail-message", selectedId],
-    queryFn: () => get({ data: { id: selectedId! } }),
-    enabled: !!selectedId,
+  const threadQ = useQuery({
+    queryKey: ["admin-gmail-thread", selectedThreadId],
+    queryFn: () => getThread({ data: { threadId: selectedThreadId! } }),
+    enabled: !!selectedThreadId,
   });
 
-  // Prefill reply subject when message loads
+  // Most recent incoming message in thread (for reply target)
+  const lastIncoming = useMemo(() => {
+    if (!threadQ.data) return null;
+    const incoming = threadQ.data.messages.filter((m) => !m.isFromUs);
+    return incoming[incoming.length - 1] ?? threadQ.data.messages[threadQ.data.messages.length - 1] ?? null;
+  }, [threadQ.data]);
+
+  const sender = lastIncoming ? parseEmailAddress(lastIncoming.from) : null;
+  const threadSubject = threadQ.data?.messages[0]?.subject ?? "";
+
   useEffect(() => {
-    if (msgQ.data) {
-      const subj = msgQ.data.subject || "";
-      setReplySubject(subj.toLowerCase().startsWith("re:") ? subj : `Re: ${subj}`);
+    if (threadSubject) {
+      setReplySubject(threadSubject.toLowerCase().startsWith("re:") ? threadSubject : `Re: ${threadSubject}`);
       setReplyBody("");
     }
-  }, [msgQ.data]);
-
-  const sender = msgQ.data ? parseEmailAddress(msgQ.data.from) : null;
+  }, [threadSubject, selectedThreadId]);
 
   async function handleSendReply() {
-    if (!sender) {
-      toast.error("Could not parse sender email");
-      return;
-    }
+    if (!sender) { toast.error("Could not parse sender email"); return; }
     if (!replySubject.trim() || !replyBody.trim()) {
-      toast.error("Subject aur message dono required hain");
-      return;
+      toast.error("Subject aur message dono required hain"); return;
     }
     setSending(true);
     try {
@@ -87,14 +88,13 @@ function AdminInbox() {
     }
   }
 
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-display text-xl font-semibold">Gmail inbox</h2>
           <p className="text-sm text-muted-foreground">
-            Showing emails sent to <span className="font-mono">hello@pixelabs.in</span>. Read-only.
+            Showing emails sent to <span className="font-mono">hello@pixelabs.in</span>.
           </p>
         </div>
         <button
@@ -114,16 +114,16 @@ function AdminInbox() {
 
       {listQ.data && (
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <ul className="divide-y divide-border rounded-md border border-border">
+          <ul className="divide-y divide-border rounded-md border border-border max-h-[75vh] overflow-y-auto">
             {listQ.data.messages.length === 0 && (
               <li className="p-4 text-sm text-muted-foreground">No emails found.</li>
             )}
             {listQ.data.messages.map((m) => (
               <li key={m.id}>
                 <button
-                  onClick={() => setSelectedId(m.id)}
+                  onClick={() => setSelectedThreadId(m.threadId)}
                   className={`block w-full px-3 py-2 text-left hover:bg-muted ${
-                    selectedId === m.id ? "bg-muted" : ""
+                    selectedThreadId === m.threadId ? "bg-muted" : ""
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -144,49 +144,75 @@ function AdminInbox() {
           </ul>
 
           <div className="rounded-md border border-border p-4">
-            {!selectedId && (
-              <p className="text-sm text-muted-foreground">Select a message to read.</p>
+            {!selectedThreadId && (
+              <p className="text-sm text-muted-foreground">Select a conversation to read.</p>
             )}
-            {selectedId && msgQ.isLoading && (
-              <p className="text-sm text-muted-foreground">Loading message…</p>
+            {selectedThreadId && threadQ.isLoading && (
+              <p className="text-sm text-muted-foreground">Loading conversation…</p>
             )}
-            {selectedId && msgQ.error && (
+            {selectedThreadId && threadQ.error && (
               <p className="text-sm text-destructive">
-                Failed to load: {(msgQ.error as Error).message}
+                Failed to load: {(threadQ.error as Error).message}
               </p>
             )}
-            {msgQ.data && (
-              <article className="space-y-3">
-                <header className="space-y-1 border-b border-border pb-3">
+            {threadQ.data && (
+              <article className="space-y-4">
+                <header className="border-b border-border pb-3">
                   <h3 className="font-display text-lg font-semibold">
-                    {msgQ.data.subject || "(no subject)"}
+                    {threadSubject || "(no subject)"}
                   </h3>
-                  <div className="text-xs text-muted-foreground">
-                    <div><span className="font-medium">From:</span> {msgQ.data.from}</div>
-                    <div><span className="font-medium">To:</span> {msgQ.data.to}</div>
-                    {msgQ.data.cc && (
-                      <div><span className="font-medium">Cc:</span> {msgQ.data.cc}</div>
-                    )}
-                    <div><span className="font-medium">Date:</span> {msgQ.data.date}</div>
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {threadQ.data.messages.length} message{threadQ.data.messages.length === 1 ? "" : "s"} in this thread
+                  </p>
                 </header>
-                {msgQ.data.bodyHtml ? (
-                  <iframe
-                    title="Email body"
-                    sandbox=""
-                    srcDoc={msgQ.data.bodyHtml}
-                    className="h-[60vh] w-full rounded border border-border bg-white"
-                  />
-                ) : (
-                  <pre className="whitespace-pre-wrap break-words text-sm">
-                    {msgQ.data.bodyText || msgQ.data.snippet}
-                  </pre>
-                )}
+
+                <div className="space-y-3">
+                  {threadQ.data.messages.map((m) => {
+                    const isUs = m.isFromUs;
+                    return (
+                      <div
+                        key={m.id}
+                        className={`rounded-md border p-3 ${
+                          isUs
+                            ? "border-primary/30 bg-primary/5 ml-6"
+                            : "border-border bg-background mr-6"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/60 pb-2 mb-2">
+                          <div className="text-xs">
+                            <span className={`font-medium ${isUs ? "text-primary" : ""}`}>
+                              {isUs ? "You" : m.from || "(unknown)"}
+                            </span>
+                            {!isUs && (
+                              <span className="text-muted-foreground"> → {m.to}</span>
+                            )}
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {formatDate(m.internalDate) || m.date}
+                          </span>
+                        </div>
+                        {m.bodyHtmlClean ? (
+                          <iframe
+                            title={`Email ${m.id}`}
+                            sandbox=""
+                            srcDoc={m.bodyHtmlClean}
+                            className="h-[40vh] w-full rounded border border-border bg-white"
+                          />
+                        ) : (
+                          <pre className="whitespace-pre-wrap break-words text-sm text-foreground">
+                            {m.bodyTextClean || m.snippet}
+                          </pre>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
                 <section className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-semibold">Reply</h4>
                     <span className="text-xs text-muted-foreground">
-                      {sender ? `To: ${sender.email}` : "Sender unparseable"}
+                      {sender ? `To: ${sender.email}` : "No recipient"}
                     </span>
                   </div>
                   <input
@@ -207,7 +233,7 @@ function AdminInbox() {
                   />
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">
-                      Reply will be sent from the site's no-reply address (notify.pixelabs.in), not your Gmail.
+                      Reply is sent from notify.pixelabs.in (no-reply), not your Gmail.
                     </p>
                     <button
                       onClick={handleSendReply}
@@ -218,7 +244,6 @@ function AdminInbox() {
                     </button>
                   </div>
                 </section>
-
               </article>
             )}
           </div>
