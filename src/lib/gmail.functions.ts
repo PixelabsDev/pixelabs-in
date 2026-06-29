@@ -258,3 +258,101 @@ export const getGmailThread = createServerFn({ method: "GET" })
     return { id: t.id, messages };
   });
 
+
+function encodeBase64Url(input: string): string {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const B = (globalThis as any).Buffer;
+  const b64 = B
+    ? B.from(input, "utf-8").toString("base64")
+    : btoa(unescape(encodeURIComponent(input)));
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function buildRawReply(opts: {
+  to: string;
+  from: string;
+  subject: string;
+  body: string;
+  inReplyTo?: string;
+  references?: string;
+}): string {
+  const headers = [
+    `To: ${opts.to}`,
+    `From: ${opts.from}`,
+    `Subject: ${opts.subject}`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: 7bit",
+  ];
+  if (opts.inReplyTo) headers.push(`In-Reply-To: ${opts.inReplyTo}`);
+  if (opts.references) headers.push(`References: ${opts.references}`);
+  const msg = headers.join("\r\n") + "\r\n\r\n" + opts.body;
+  return encodeBase64Url(msg);
+}
+
+export const sendGmailReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        threadId: z.string().min(1),
+        inReplyToMessageId: z.string().min(1),
+        body: z.string().min(1),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    // Fetch original message to obtain Message-ID, Subject, From, References
+    const r = await fetch(
+      `${GATEWAY}/users/me/messages/${data.inReplyToMessageId}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References&metadataHeaders=To`,
+      { headers: gwHeaders() },
+    );
+    if (!r.ok) {
+      const b = await r.text();
+      throw new Error(`gmail_meta_failed_${r.status}:${b.slice(0, 200)}`);
+    }
+    const m = (await r.json()) as {
+      threadId: string;
+      payload?: { headers?: Array<{ name: string; value: string }> };
+    };
+    if (m.threadId !== data.threadId) throw new Error("thread_mismatch");
+    const hs = m.payload?.headers;
+    const origFrom = headerValue(hs, "From");
+    const origSubject = headerValue(hs, "Subject");
+    const origMsgId = headerValue(hs, "Message-ID") || headerValue(hs, "Message-Id");
+    const origRefs = headerValue(hs, "References");
+    const origTo = headerValue(hs, "To").toLowerCase();
+    if (!origTo.includes(TARGET_INBOX)) throw new Error("Forbidden");
+
+    // Parse recipient email from original From
+    const m1 = origFrom.match(/<([^>]+)>/);
+    const toEmail = (m1 ? m1[1] : origFrom).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) throw new Error("bad_recipient");
+
+    const subject = origSubject.toLowerCase().startsWith("re:")
+      ? origSubject
+      : `Re: ${origSubject || "(no subject)"}`;
+    const references = origRefs ? `${origRefs} ${origMsgId}`.trim() : origMsgId;
+
+    const raw = buildRawReply({
+      to: toEmail,
+      from: TARGET_INBOX,
+      subject,
+      body: data.body,
+      inReplyTo: origMsgId || undefined,
+      references: references || undefined,
+    });
+
+    const sendRes = await fetch(`${GATEWAY}/users/me/messages/send`, {
+      method: "POST",
+      headers: { ...gwHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ raw, threadId: data.threadId }),
+    });
+    if (!sendRes.ok) {
+      const b = await sendRes.text();
+      throw new Error(`gmail_send_failed_${sendRes.status}:${b.slice(0, 200)}`);
+    }
+    const sent = (await sendRes.json()) as { id: string; threadId: string };
+    return { id: sent.id, threadId: sent.threadId };
+  });

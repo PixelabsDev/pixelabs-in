@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { listGmailInbox, getGmailThread } from "@/lib/gmail.functions";
-import { adminSendCustomEmail } from "@/lib/admin.functions";
+import { listGmailInbox, getGmailThread, sendGmailReply } from "@/lib/gmail.functions";
+import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/admin/inbox")({
   component: AdminInbox,
@@ -30,10 +30,11 @@ function AdminInbox() {
   const navigate = useNavigate();
   const list = useServerFn(listGmailInbox);
   const getThread = useServerFn(getGmailThread);
-  const sendReply = useServerFn(adminSendCustomEmail);
+  const sendReply = useServerFn(sendGmailReply);
+  const qc = useQueryClient();
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
-  const [replySubject, setReplySubject] = useState("");
+  // subject is derived server-side from the original message
   const [sending, setSending] = useState(false);
 
   const listQ = useQuery({
@@ -56,31 +57,28 @@ function AdminInbox() {
   }, [threadQ.data]);
 
   const sender = lastIncoming ? parseEmailAddress(lastIncoming.from) : null;
-  const threadSubject = threadQ.data?.messages[0]?.subject ?? "";
 
   useEffect(() => {
-    if (threadSubject) {
-      setReplySubject(threadSubject.toLowerCase().startsWith("re:") ? threadSubject : `Re: ${threadSubject}`);
-      setReplyBody("");
-    }
-  }, [threadSubject, selectedThreadId]);
+    setReplyBody("");
+  }, [selectedThreadId]);
 
   async function handleSendReply() {
     if (!sender) { toast.error("Could not parse sender email"); return; }
-    if (!replySubject.trim() || !replyBody.trim()) {
-      toast.error("Subject aur message dono required hain"); return;
-    }
+    if (!lastIncoming || !selectedThreadId) { toast.error("No message to reply to"); return; }
+    if (!replyBody.trim()) { toast.error("Message required hai"); return; }
     setSending(true);
     try {
       await sendReply({
         data: {
-          recipientEmail: sender.email,
-          subject: replySubject.trim(),
+          threadId: selectedThreadId,
+          inReplyToMessageId: lastIncoming.id,
           body: replyBody.trim(),
         },
       });
-      toast.success(`Reply sent to ${sender.email}`);
+      toast.success(`Reply sent from hello@pixelabs.in to ${sender.email}`);
       setReplyBody("");
+      qc.invalidateQueries({ queryKey: ["admin-gmail-thread", selectedThreadId] });
+      qc.invalidateQueries({ queryKey: ["admin-gmail-inbox"] });
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to send reply");
     } finally {
@@ -159,7 +157,7 @@ function AdminInbox() {
               <article className="space-y-4">
                 <header className="border-b border-border pb-3">
                   <h3 className="font-display text-lg font-semibold">
-                    {threadSubject || "(no subject)"}
+                    {threadQ.data.messages[0]?.subject || "(no subject)"}
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     {threadQ.data.messages.length} message{threadQ.data.messages.length === 1 ? "" : "s"} in this thread
@@ -215,14 +213,6 @@ function AdminInbox() {
                       {sender ? `To: ${sender.email}` : "No recipient"}
                     </span>
                   </div>
-                  <input
-                    type="text"
-                    value={replySubject}
-                    onChange={(e) => setReplySubject(e.target.value)}
-                    placeholder="Subject"
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                    disabled={sending || !sender}
-                  />
                   <textarea
                     value={replyBody}
                     onChange={(e) => setReplyBody(e.target.value)}
@@ -233,11 +223,11 @@ function AdminInbox() {
                   />
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">
-                      Reply is sent from notify.pixelabs.in (no-reply), not your Gmail.
+                      Reply hello@pixelabs.in se jayega aur same Gmail thread me add hoga.
                     </p>
                     <button
                       onClick={handleSendReply}
-                      disabled={sending || !sender || !replyBody.trim() || !replySubject.trim()}
+                      disabled={sending || !sender || !replyBody.trim()}
                       className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
                       {sending ? "Sending…" : "Send reply"}
