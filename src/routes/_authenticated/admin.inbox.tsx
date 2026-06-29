@@ -1,12 +1,24 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { listGmailInbox, getGmailMessage } from "@/lib/gmail.functions";
+import { adminSendCustomEmail } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/inbox")({
   component: AdminInbox,
 });
+
+function parseEmailAddress(from: string): { name: string; email: string } | null {
+  if (!from) return null;
+  const m = from.match(/^\s*(?:"?([^"<]*?)"?\s*)?<([^>]+)>\s*$/);
+  if (m) return { name: (m[1] || "").trim(), email: m[2].trim() };
+  const bare = from.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bare)) return { name: "", email: bare };
+  return null;
+}
+
 
 function formatDate(internalDate: string) {
   if (!internalDate) return "";
