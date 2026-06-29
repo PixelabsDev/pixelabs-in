@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { listGmailInbox, getGmailThread, sendGmailReply } from "@/lib/gmail.functions";
+import { listGmailInbox, getGmailThread } from "@/lib/gmail.functions";
 import { useQueryClient } from "@tanstack/react-query";
+import { sendTransactionalEmail } from "@/lib/email/send";
 
 export const Route = createFileRoute("/_authenticated/admin/inbox")({
   component: AdminInbox,
@@ -30,11 +31,9 @@ function AdminInbox() {
   const navigate = useNavigate();
   const list = useServerFn(listGmailInbox);
   const getThread = useServerFn(getGmailThread);
-  const sendReply = useServerFn(sendGmailReply);
   const qc = useQueryClient();
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
-  // subject is derived server-side from the original message
   const [sending, setSending] = useState(false);
 
   const listQ = useQuery({
@@ -57,6 +56,7 @@ function AdminInbox() {
   }, [threadQ.data]);
 
   const sender = lastIncoming ? parseEmailAddress(lastIncoming.from) : null;
+  const threadSubject = threadQ.data?.messages[0]?.subject ?? "";
 
   useEffect(() => {
     setReplyBody("");
@@ -68,16 +68,21 @@ function AdminInbox() {
     if (!replyBody.trim()) { toast.error("Message required hai"); return; }
     setSending(true);
     try {
-      await sendReply({
-        data: {
-          threadId: selectedThreadId,
-          inReplyToMessageId: lastIncoming.id,
-          body: replyBody.trim(),
+      const subject = threadSubject.toLowerCase().startsWith("re:")
+        ? threadSubject
+        : `Re: ${threadSubject || "your message"}`;
+      await sendTransactionalEmail({
+        templateName: "inbox-reply",
+        recipientEmail: sender.email,
+        idempotencyKey: `inbox-reply-${lastIncoming.id}-${Date.now()}`,
+        templateData: {
+          subject,
+          message: replyBody.trim(),
+          adminName: "Pixelabs Support",
         },
       });
-      toast.success(`Reply sent from hello@pixelabs.in to ${sender.email}`);
+      toast.success(`Reply sent to ${sender.email}`);
       setReplyBody("");
-      qc.invalidateQueries({ queryKey: ["admin-gmail-thread", selectedThreadId] });
       qc.invalidateQueries({ queryKey: ["admin-gmail-inbox"] });
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to send reply");
@@ -85,6 +90,7 @@ function AdminInbox() {
       setSending(false);
     }
   }
+
 
   return (
     <div className="space-y-4">
@@ -223,7 +229,7 @@ function AdminInbox() {
                   />
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">
-                      Reply hello@pixelabs.in se jayega aur same Gmail thread me add hoga.
+                      Reply Pixelabs ke notification email se jayega. User reply karega to hello@pixelabs.in pe aayega (yahin dikhega).
                     </p>
                     <button
                       onClick={handleSendReply}
