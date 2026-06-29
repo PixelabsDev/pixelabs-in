@@ -236,6 +236,7 @@ export type Database = {
         Row: {
           created_at: string
           email: string
+          expires_at: string
           id: string
           token: string
           used_at: string | null
@@ -243,6 +244,7 @@ export type Database = {
         Insert: {
           created_at?: string
           email: string
+          expires_at?: string
           id?: string
           token: string
           used_at?: string | null
@@ -250,6 +252,7 @@ export type Database = {
         Update: {
           created_at?: string
           email?: string
+          expires_at?: string
           id?: string
           token?: string
           used_at?: string | null
