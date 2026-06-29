@@ -256,6 +256,36 @@ export type Database = {
         }
         Relationships: []
       }
+      moderation_log: {
+        Row: {
+          action: string
+          admin_id: string | null
+          created_at: string
+          id: string
+          reason: string | null
+          target_id: string | null
+          target_type: string
+        }
+        Insert: {
+          action: string
+          admin_id?: string | null
+          created_at?: string
+          id?: string
+          reason?: string | null
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          admin_id?: string | null
+          created_at?: string
+          id?: string
+          reason?: string | null
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: []
+      }
       post_reactions: {
         Row: {
           created_at: string
@@ -373,6 +403,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          age_restricted: boolean
           avatar_url: string | null
           bio: string | null
           created_at: string
@@ -382,6 +413,7 @@ export type Database = {
           username: string | null
         }
         Insert: {
+          age_restricted?: boolean
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
@@ -391,6 +423,7 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          age_restricted?: boolean
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
@@ -433,6 +466,77 @@ export type Database = {
           status?: string
           target_id?: string | null
           target_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      support_ticket_replies: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          is_admin: boolean
+          ticket_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          is_admin?: boolean
+          ticket_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          is_admin?: boolean
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_replies_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          author_id: string
+          body: string
+          category: Database["public"]["Enums"]["ticket_category"]
+          created_at: string
+          id: string
+          is_public: boolean
+          status: Database["public"]["Enums"]["ticket_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          category?: Database["public"]["Enums"]["ticket_category"]
+          created_at?: string
+          id?: string
+          is_public?: boolean
+          status?: Database["public"]["Enums"]["ticket_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          category?: Database["public"]["Enums"]["ticket_category"]
+          created_at?: string
+          id?: string
+          is_public?: boolean
+          status?: Database["public"]["Enums"]["ticket_status"]
+          title?: string
           updated_at?: string
         }
         Relationships: []
@@ -482,6 +586,60 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_sanctions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          lifted_at: string | null
+          reason: string | null
+          type: Database["public"]["Enums"]["sanction_type"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason?: string | null
+          type: Database["public"]["Enums"]["sanction_type"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason?: string | null
+          type?: Database["public"]["Enums"]["sanction_type"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -495,6 +653,14 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -514,7 +680,10 @@ export type Database = {
       }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
+      sanction_type: "temp_ban" | "perm_ban" | "age_restrict" | "warning"
+      ticket_category: "question" | "bug" | "pulse" | "data_deletion" | "other"
+      ticket_status: "open" | "awaiting_user" | "resolved"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -641,6 +810,11 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+      sanction_type: ["temp_ban", "perm_ban", "age_restrict", "warning"],
+      ticket_category: ["question", "bug", "pulse", "data_deletion", "other"],
+      ticket_status: ["open", "awaiting_user", "resolved"],
+    },
   },
 } as const

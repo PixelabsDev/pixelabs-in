@@ -1,0 +1,35 @@
+import { createFileRoute, Outlet, Link, redirect } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated/_admin")({
+  beforeLoad: async () => {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) throw redirect({ to: "/auth" });
+    const { data } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", u.user.id)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!data) throw redirect({ to: "/" });
+  },
+  component: AdminLayout,
+});
+
+function AdminLayout() {
+  return (
+    <div className="mx-auto max-w-6xl px-5 py-8">
+      <header className="mb-6 flex flex-wrap items-center gap-4 border-b border-border pb-4">
+        <h1 className="font-display text-2xl font-semibold">Admin</h1>
+        <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <Link to="/admin" activeOptions={{ exact: true }} activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Overview</Link>
+          <Link to="/admin/tickets" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Tickets</Link>
+          <Link to="/admin/reports" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Reports</Link>
+          <Link to="/admin/users" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Users</Link>
+          <Link to="/admin/posts" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Posts</Link>
+        </nav>
+      </header>
+      <Outlet />
+    </div>
+  );
+}
