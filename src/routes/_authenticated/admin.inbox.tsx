@@ -217,14 +217,6 @@ function AdminInbox() {
                       {sender ? `To: ${sender.email}` : "No recipient"}
                     </span>
                   </div>
-                  <input
-                    type="text"
-                    value={replySubject}
-                    onChange={(e) => setReplySubject(e.target.value)}
-                    placeholder="Subject"
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                    disabled={sending || !sender}
-                  />
                   <textarea
                     value={replyBody}
                     onChange={(e) => setReplyBody(e.target.value)}
@@ -235,11 +227,11 @@ function AdminInbox() {
                   />
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">
-                      Reply is sent from notify.pixelabs.in (no-reply), not your Gmail.
+                      Reply hello@pixelabs.in se jayega aur same Gmail thread me add hoga.
                     </p>
                     <button
                       onClick={handleSendReply}
-                      disabled={sending || !sender || !replyBody.trim() || !replySubject.trim()}
+                      disabled={sending || !sender || !replyBody.trim()}
                       className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
                       {sending ? "Sending…" : "Send reply"}
