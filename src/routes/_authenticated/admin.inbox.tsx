@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { listGmailInbox, getGmailThread, sendGmailReply } from "@/lib/gmail.functions";
+import { listGmailInbox, getGmailThread } from "@/lib/gmail.functions";
 import { useQueryClient } from "@tanstack/react-query";
+import { sendTransactionalEmail } from "@/lib/email/send";
 
 export const Route = createFileRoute("/_authenticated/admin/inbox")({
   component: AdminInbox,
