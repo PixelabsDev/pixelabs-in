@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { template as supportReply } from './support-reply'
+import { template as adminMessage } from './admin-message'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -12,4 +13,5 @@ export interface TemplateEntry {
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'support-reply': supportReply,
+  'admin-message': adminMessage,
 }
