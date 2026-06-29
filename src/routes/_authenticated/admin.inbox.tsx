@@ -68,20 +68,21 @@ function AdminInbox() {
 
   async function handleSendReply() {
     if (!sender) { toast.error("Could not parse sender email"); return; }
-    if (!replySubject.trim() || !replyBody.trim()) {
-      toast.error("Subject aur message dono required hain"); return;
-    }
+    if (!lastIncoming || !selectedThreadId) { toast.error("No message to reply to"); return; }
+    if (!replyBody.trim()) { toast.error("Message required hai"); return; }
     setSending(true);
     try {
       await sendReply({
         data: {
-          recipientEmail: sender.email,
-          subject: replySubject.trim(),
+          threadId: selectedThreadId,
+          inReplyToMessageId: lastIncoming.id,
           body: replyBody.trim(),
         },
       });
-      toast.success(`Reply sent to ${sender.email}`);
+      toast.success(`Reply sent from hello@pixelabs.in to ${sender.email}`);
       setReplyBody("");
+      qc.invalidateQueries({ queryKey: ["admin-gmail-thread", selectedThreadId] });
+      qc.invalidateQueries({ queryKey: ["admin-gmail-inbox"] });
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to send reply");
     } finally {
