@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/_admin/tickets/$id")({
+export const Route = createFileRoute("/_authenticated/admin/tickets/$id")({
   component: AdminTicketDetail,
 });
 

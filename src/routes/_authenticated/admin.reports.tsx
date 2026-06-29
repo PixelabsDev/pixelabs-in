@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/_admin/reports")({
+export const Route = createFileRoute("/_authenticated/admin/reports")({
   component: ReportsPage,
 });
 

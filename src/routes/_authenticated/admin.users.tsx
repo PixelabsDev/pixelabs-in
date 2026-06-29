@@ -16,7 +16,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/_admin/users")({
+export const Route = createFileRoute("/_authenticated/admin/users")({
   component: UsersPage,
 });
 

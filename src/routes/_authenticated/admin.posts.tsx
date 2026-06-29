@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/_admin/posts")({
+export const Route = createFileRoute("/_authenticated/admin/posts")({
   component: PostsModPage,
 });
 
