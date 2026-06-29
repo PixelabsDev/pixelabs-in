@@ -34,7 +34,7 @@ function AdminInbox() {
   const qc = useQueryClient();
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
-  const [replySubject, setReplySubject] = useState("");
+  // subject is derived server-side from the original message
   const [sending, setSending] = useState(false);
 
   const listQ = useQuery({
