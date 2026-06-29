@@ -7,7 +7,6 @@ import {
   Heading,
   Hr,
   Html,
-  Link,
   Preview,
   Section,
   Text,
@@ -15,13 +14,12 @@ import {
 
 interface MagicLinkEmailProps {
   siteName: string
-  confirmationUrl: string
+  confirmationUrl?: string
   token?: string
 }
 
 export const MagicLinkEmail = ({
   siteName,
-  confirmationUrl,
   token,
 }: MagicLinkEmailProps) => (
   <Html lang="en" dir="ltr">
@@ -48,14 +46,7 @@ export const MagicLinkEmail = ({
 
           <Hr style={hr} />
 
-          <Text style={smallText}>
-            Prefer a link? Tap below to sign in instantly:
-          </Text>
-          <Link href={confirmationUrl} style={linkStyle}>
-            {confirmationUrl}
-          </Link>
 
-          <Hr style={hr} />
 
           <Text style={footer}>
             If you didn't try to sign in, you can safely ignore this email —
