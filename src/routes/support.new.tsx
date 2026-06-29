@@ -1,0 +1,115 @@
+import { createFileRoute, useNavigate, Link, redirect } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { createTicket } from "@/lib/support.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+
+const searchSchema = z.object({
+  category: z.enum(["question", "bug", "pulse", "data_deletion", "other"]).optional(),
+});
+
+export const Route = createFileRoute("/support/new")({
+  validateSearch: searchSchema,
+  head: () => ({
+    meta: [
+      { title: "New support ticket — Pixelabs.in" },
+      { name: "robots", content: "noindex,follow" },
+    ],
+  }),
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/auth" });
+  },
+  component: NewTicket,
+  errorComponent: ({ error }) => <div className="p-6 text-sm text-destructive">{error.message}</div>,
+  notFoundComponent: () => <div className="p-6">Not found</div>,
+});
+
+function NewTicket() {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const create = useServerFn(createTicket);
+  const [category, setCategory] = useState<"question"|"bug"|"pulse"|"data_deletion"|"other">(
+    search.category ?? "question",
+  );
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const canBePublic = category === "question" || category === "bug";
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const row = await create({ data: { category, title, body, isPublic: canBePublic && isPublic } });
+      toast.success("Ticket created");
+      navigate({ to: "/support/$id", params: { id: row.id } });
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed to create ticket");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-2xl px-5 py-10">
+      <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">← Back to support</Link>
+      <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
+
+      <form onSubmit={submit} className="mt-6 space-y-5">
+        <div className="space-y-1.5">
+          <Label>Category</Label>
+          <Select value={category} onValueChange={(v) => setCategory(v as any)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="question">Question</SelectItem>
+              <SelectItem value="bug">Bug report</SelectItem>
+              <SelectItem value="pulse">Pulse query (private)</SelectItem>
+              <SelectItem value="data_deletion">Data deletion request (private)</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="title">Subject</Label>
+          <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required minLength={3} maxLength={200} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="body">Details</Label>
+          <Textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} required minLength={1} maxLength={5000} rows={8} />
+        </div>
+
+        {canBePublic ? (
+          <div className="flex items-center justify-between rounded-md border border-border bg-card p-4">
+            <div>
+              <div className="text-sm font-medium">Make this ticket public</div>
+              <div className="text-xs text-muted-foreground">Anyone can read it. Helps the community find answers.</div>
+            </div>
+            <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+          </div>
+        ) : (
+          <div className="rounded-md border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+            This ticket type is always private — only you and the team can see it.
+          </div>
+        )}
+
+        <Button type="submit" disabled={busy}>{busy ? "Submitting…" : "Submit ticket"}</Button>
+      </form>
+    </main>
+  );
+}

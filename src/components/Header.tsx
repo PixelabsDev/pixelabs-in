@@ -1,12 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { PenLine, LogOut, LogIn, UserRound } from "lucide-react";
+import { PenLine, LogOut, LogIn, UserRound, Shield } from "lucide-react";
 import { useAuth } from "@/lib/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function Header() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   async function signOut() {
@@ -35,6 +35,11 @@ export function Header() {
               <Button asChild variant="ghost" size="sm" className="gap-2">
                 <Link to="/new"><PenLine className="h-4 w-4" /> Write</Link>
               </Button>
+              {isAdmin && (
+                <Button asChild variant="ghost" size="sm" className="gap-2">
+                  <Link to="/admin"><Shield className="h-4 w-4" /> Admin</Link>
+                </Button>
+              )}
               <ThemeToggle />
               <Button variant="ghost" size="sm" className="gap-2" onClick={signOut}>
                 <LogOut className="h-4 w-4" /> Sign out

@@ -1,0 +1,262 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function assertAdmin(ctx: { supabase: any; userId: string }) {
+  const { data, error } = await ctx.supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", ctx.userId)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Forbidden");
+}
+
+async function logAction(
+  adminId: string,
+  action: string,
+  target_type: string,
+  target_id: string | null,
+  reason: string | null,
+) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin.from("moderation_log").insert({
+    admin_id: adminId,
+    action,
+    target_type,
+    target_id,
+    reason,
+  });
+}
+
+export const adminOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [tickets, reports, sanctions, posts] = await Promise.all([
+      supabaseAdmin.from("support_tickets").select("status", { count: "exact", head: true }).neq("status", "resolved"),
+      supabaseAdmin.from("reports").select("id", { count: "exact", head: true }),
+      supabaseAdmin.from("user_sanctions").select("id", { count: "exact", head: true }).is("lifted_at", null),
+      supabaseAdmin.from("posts").select("id", { count: "exact", head: true }),
+    ]);
+    return {
+      openTickets: tickets.count ?? 0,
+      totalReports: reports.count ?? 0,
+      activeSanctions: sanctions.count ?? 0,
+      totalPosts: posts.count ?? 0,
+    };
+  });
+
+export const listAllTickets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { data, error } = await context.supabase
+      .from("support_tickets")
+      .select("id, title, category, status, is_public, author_id, created_at, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return data ?? [];
+  });
+
+export const adminGetTicket = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { data: ticket } = await context.supabase
+      .from("support_tickets")
+      .select("id, title, body, category, status, is_public, author_id, created_at, updated_at")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!ticket) return null;
+    const { data: replies } = await context.supabase
+      .from("support_ticket_replies")
+      .select("id, body, is_admin, author_id, created_at")
+      .eq("ticket_id", data.id)
+      .order("created_at", { ascending: true });
+    return { ticket, replies: replies ?? [] };
+  });
+
+export const adminReplyToTicket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    ticketId: z.string().uuid(),
+    body: z.string().trim().min(1).max(5000),
+    notifyEmail: z.string().email().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { error } = await context.supabase.from("support_ticket_replies").insert({
+      ticket_id: data.ticketId,
+      author_id: context.userId,
+      body: data.body,
+      is_admin: true,
+    });
+    if (error) throw error;
+    await context.supabase
+      .from("support_tickets")
+      .update({ status: "awaiting_user" })
+      .eq("id", data.ticketId);
+    await logAction(context.userId, "ticket_reply", "support_ticket", data.ticketId, null);
+    return { ok: true };
+  });
+
+export const adminSetTicketStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    ticketId: z.string().uuid(),
+    status: z.enum(["open", "awaiting_user", "resolved"]),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { error } = await context.supabase
+      .from("support_tickets")
+      .update({ status: data.status })
+      .eq("id", data.ticketId);
+    if (error) throw error;
+    await logAction(context.userId, `ticket_${data.status}`, "support_ticket", data.ticketId, null);
+    return { ok: true };
+  });
+
+export const listAllReports = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { data, error } = await context.supabase
+      .from("reports")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return data ?? [];
+  });
+
+export const adminResolveReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    reportId: z.string().uuid(),
+    status: z.string().min(1).max(50),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { error } = await context.supabase
+      .from("reports")
+      .update({ status: data.status })
+      .eq("id", data.reportId);
+    if (error) throw error;
+    await logAction(context.userId, `report_${data.status}`, "report", data.reportId, null);
+    return { ok: true };
+  });
+
+export const listAllUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ search: z.string().max(100).optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    let q = context.supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_url, age_restricted, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (data.search && data.search.trim()) {
+      const s = `%${data.search.trim()}%`;
+      q = q.or(`username.ilike.${s},display_name.ilike.${s}`);
+    }
+    const { data: users, error } = await q;
+    if (error) throw error;
+
+    const ids = (users ?? []).map((u) => u.id);
+    const { data: sanctions } = await context.supabase
+      .from("user_sanctions")
+      .select("id, user_id, type, expires_at, lifted_at")
+      .in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    return { users: users ?? [], sanctions: sanctions ?? [] };
+  });
+
+export const adminSanctionUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    userId: z.string().uuid(),
+    type: z.enum(["temp_ban", "perm_ban", "age_restrict", "warning"]),
+    reason: z.string().max(2000).optional(),
+    expiresInDays: z.number().int().positive().max(3650).optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const expires_at = data.type === "temp_ban" && data.expiresInDays
+      ? new Date(Date.now() + data.expiresInDays * 86400000).toISOString()
+      : null;
+    const { error } = await context.supabase.from("user_sanctions").insert({
+      user_id: data.userId,
+      type: data.type,
+      reason: data.reason ?? null,
+      expires_at,
+      created_by: context.userId,
+    });
+    if (error) throw error;
+
+    if (data.type === "age_restrict") {
+      await context.supabase
+        .from("profiles")
+        .update({ age_restricted: true })
+        .eq("id", data.userId);
+    }
+    await logAction(context.userId, `sanction_${data.type}`, "user", data.userId, data.reason ?? null);
+    return { ok: true };
+  });
+
+export const adminLiftSanction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ sanctionId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { data: sanction } = await context.supabase
+      .from("user_sanctions")
+      .select("user_id, type")
+      .eq("id", data.sanctionId)
+      .maybeSingle();
+    const { error } = await context.supabase
+      .from("user_sanctions")
+      .update({ lifted_at: new Date().toISOString() })
+      .eq("id", data.sanctionId);
+    if (error) throw error;
+    if (sanction?.type === "age_restrict") {
+      await context.supabase
+        .from("profiles")
+        .update({ age_restricted: false })
+        .eq("id", sanction.user_id);
+    }
+    await logAction(context.userId, "sanction_lifted", "sanction", data.sanctionId, null);
+    return { ok: true };
+  });
+
+export const listAllPostsForMod = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { data, error } = await context.supabase
+      .from("posts")
+      .select("id, title, slug, author_id, published, is_private, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return data ?? [];
+  });
+
+export const adminDeletePost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    postId: z.string().uuid(),
+    reason: z.string().max(2000).optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { error } = await context.supabase.from("posts").delete().eq("id", data.postId);
+    if (error) throw error;
+    await logAction(context.userId, "post_deleted", "post", data.postId, data.reason ?? null);
+    return { ok: true };
+  });
