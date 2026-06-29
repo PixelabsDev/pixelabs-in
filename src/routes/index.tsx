@@ -31,17 +31,24 @@ function Index() {
     let cancelled = false;
     setLoading(true);
     (async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData.user?.id ?? null;
       let q = supabase
         .from("posts")
-        .select(`id, slug, title, excerpt, cover_image_url, published_at, created_at, author_id,
+        .select(`id, slug, title, excerpt, cover_image_url, published_at, created_at, author_id, is_private,
                  category:categories(name, slug)`)
         .eq("published", true)
-        .eq("is_private", false)
         .order("published_at", { ascending: false })
         .limit(30);
+      if (uid) {
+        q = q.or(`is_private.eq.false,author_id.eq.${uid}`);
+      } else {
+        q = q.eq("is_private", false);
+      }
       if (activeCat) q = q.eq("category_id", activeCat);
       const { data, error } = await q;
       if (error) console.error("posts fetch error:", error);
+
       if (cancelled) return;
       const rows = (data ?? []) as unknown as (PostCardData & { author_id?: string })[];
       if (rows.length) {
