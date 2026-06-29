@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { verifyEmailOtp } from "@/lib/email-otp.functions";
+import { checkAuthRateLimit } from "@/lib/auth-rate-limit.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const navigate = useNavigate();
   const verifyEmailOtpFn = useServerFn(verifyEmailOtp);
+  const checkRateLimitFn = useServerFn(checkAuthRateLimit);
   const [method, setMethod] = useState<"password" | "otp">("password");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
@@ -61,6 +63,7 @@ function AuthPage() {
         toast.success("Welcome! You're signed in.");
         navigate({ to: "/", replace: true });
       } else if (mode === "forgot") {
+        await checkRateLimitFn({ data: { email, action: "reset" } });
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
@@ -84,6 +87,7 @@ function AuthPage() {
     if (!email) return;
     setBusy(true);
     try {
+      await checkRateLimitFn({ data: { email, action: "otp" } });
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: { shouldCreateUser: false },
