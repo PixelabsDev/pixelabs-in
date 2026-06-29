@@ -157,7 +157,7 @@ function AdminInbox() {
               <article className="space-y-4">
                 <header className="border-b border-border pb-3">
                   <h3 className="font-display text-lg font-semibold">
-                    {threadSubject || "(no subject)"}
+                    {threadQ.data.messages[0]?.subject || "(no subject)"}
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     {threadQ.data.messages.length} message{threadQ.data.messages.length === 1 ? "" : "s"} in this thread
