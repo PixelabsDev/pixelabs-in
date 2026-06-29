@@ -13,6 +13,9 @@ import { checkAuthRateLimit } from "@/lib/auth-rate-limit.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Sign in — Pixelabs.in" },
@@ -29,6 +32,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const verifyEmailOtpFn = useServerFn(verifyEmailOtp);
   const checkRateLimitFn = useServerFn(checkAuthRateLimit);
   const [method, setMethod] = useState<"password" | "otp">("password");
@@ -45,16 +49,50 @@ function AuthPage() {
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/", replace: true });
-    });
-  }, [navigate]);
-
-  useEffect(() => {
     if (resendIn <= 0) return;
     timerRef.current = window.setTimeout(() => setResendIn((s) => s - 1), 1000);
     return () => { if (timerRef.current) window.clearTimeout(timerRef.current); };
   }, [resendIn]);
+
+  function safeRedirectPath() {
+    const target = search.redirect;
+    if (!target || !target.startsWith("/") || target.startsWith("//")) return null;
+    try {
+      const url = new URL(target, window.location.origin);
+      if (url.origin !== window.location.origin) return null;
+      return `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+      return null;
+    }
+  }
+
+  async function postLoginDestination() {
+    const requestedPath = safeRedirectPath();
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData.user;
+    if (!user) return requestedPath ?? "/";
+
+    const { data } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .maybeSingle();
+
+    if (data) return requestedPath ?? "/admin";
+    return requestedPath && !requestedPath.startsWith("/admin") ? requestedPath : "/";
+  }
+
+  async function navigateAfterSignIn() {
+    const target = await postLoginDestination();
+    navigate({ to: target as any, replace: true });
+  }
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) void navigateAfterSignIn();
+    });
+  }, [navigate, search.redirect]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,7 +109,7 @@ function AuthPage() {
         });
         if (error) throw error;
         toast.success("Welcome! You're signed in.");
-        navigate({ to: "/", replace: true });
+        await navigateAfterSignIn();
       } else if (mode === "forgot") {
         await checkRateLimitFn({ data: { email, action: "reset" } });
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -83,7 +121,7 @@ function AuthPage() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/", replace: true });
+        await navigateAfterSignIn();
       }
     } catch (err: any) {
       toast.error(err?.message ?? "Something went wrong");
@@ -125,7 +163,7 @@ function AuthPage() {
       const { error } = await supabase.auth.setSession(session);
       if (error) throw error;
       toast.success("Signed in.");
-      navigate({ to: "/", replace: true });
+      await navigateAfterSignIn();
     } catch (err: any) {
       toast.error(err?.message ?? "Invalid or expired code");
     } finally {
@@ -144,7 +182,7 @@ function AuthPage() {
         return;
       }
       if (result.redirected) return;
-      navigate({ to: "/", replace: true });
+      await navigateAfterSignIn();
     } finally {
       setBusy(false);
     }
