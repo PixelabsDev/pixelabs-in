@@ -1,8 +1,9 @@
-import { createFileRoute, useNavigate, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createTicket } from "@/lib/support.functions";
+import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +13,6 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 
 const searchSchema = z.object({
   category: z.enum(["question", "bug", "pulse", "data_deletion", "other"]).optional(),
@@ -26,19 +26,18 @@ export const Route = createFileRoute("/support/new")({
       { name: "robots", content: "noindex,follow" },
     ],
   }),
-  beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/auth" });
-  },
   component: NewTicket,
   errorComponent: ({ error }) => <div className="p-6 text-sm text-destructive">{error.message}</div>,
   notFoundComponent: () => <div className="p-6">Not found</div>,
 });
 
+
 function NewTicket() {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const { user, loading } = useAuth();
   const create = useServerFn(createTicket);
+
   const [category, setCategory] = useState<"question"|"bug"|"pulse"|"data_deletion"|"other">(
     search.category ?? "question",
   );
@@ -64,10 +63,26 @@ function NewTicket() {
     }
   }
 
+  if (loading) {
+    return <main className="mx-auto max-w-2xl px-5 py-10 text-sm text-muted-foreground">Loading…</main>;
+  }
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-2xl px-5 py-10">
+        <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">← Back to support</Link>
+        <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
+        <p className="mt-4 text-sm text-muted-foreground">
+          <Link to="/auth" className="text-primary hover:underline">Sign in</Link> to create a support ticket.
+        </p>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-2xl px-5 py-10">
       <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">← Back to support</Link>
       <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
+
 
       <form onSubmit={submit} className="mt-6 space-y-5">
         <div className="space-y-1.5">

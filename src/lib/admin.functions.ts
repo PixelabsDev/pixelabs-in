@@ -1,6 +1,35 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function sendEmailViaInternalRoute(args: {
+  templateName: string;
+  recipientEmail: string;
+  idempotencyKey?: string;
+  templateData?: Record<string, unknown>;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const req = getRequest();
+    const reqUrl = new URL(req.url);
+    const base = `${reqUrl.protocol}//${reqUrl.host}`;
+    const auth = req.headers.get("authorization") ?? "";
+    const res = await fetch(`${base}/lovable/email/transactional/send`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: auth },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return { ok: false, error: `email_send_failed_${res.status}:${text.slice(0, 200)}` };
+    }
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "email_send_threw" };
+  }
+}
+
+
 
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase
@@ -86,7 +115,7 @@ export const adminReplyToTicket = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     ticketId: z.string().uuid(),
     body: z.string().trim().min(1).max(5000),
-    notifyEmail: z.string().email().optional(),
+    sendEmail: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -102,8 +131,73 @@ export const adminReplyToTicket = createServerFn({ method: "POST" })
       .update({ status: "awaiting_user" })
       .eq("id", data.ticketId);
     await logAction(context.userId, "ticket_reply", "support_ticket", data.ticketId, null);
+
+    let emailed = false;
+    let emailError: string | undefined;
+    if (data.sendEmail !== false) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: ticket } = await supabaseAdmin
+        .from("support_tickets")
+        .select("author_id, title")
+        .eq("id", data.ticketId)
+        .maybeSingle();
+      if (ticket?.author_id) {
+        const { data: userResp } = await supabaseAdmin.auth.admin.getUserById(ticket.author_id);
+        const email = userResp?.user?.email;
+        if (email) {
+          const reqUrl = new URL(getRequest().url);
+          const ticketUrl = `${reqUrl.protocol}//${reqUrl.host}/support/${data.ticketId}`;
+          const preview = data.body.length > 280 ? `${data.body.slice(0, 280)}…` : data.body;
+          const result = await sendEmailViaInternalRoute({
+            templateName: "support-reply",
+            recipientEmail: email,
+            idempotencyKey: `ticket-reply-${data.ticketId}-${Date.now()}`,
+            templateData: {
+              siteName: "Pixelabs.in",
+              ticketTitle: ticket.title ?? "your support ticket",
+              ticketUrl,
+              replyPreview: preview,
+              adminName: "Pixelabs support",
+            },
+          });
+          emailed = result.ok;
+          emailError = result.error;
+        }
+      }
+    }
+    return { ok: true, emailed, emailError };
+  });
+
+const adminEmailSchema = z.object({
+  recipientEmail: z.string().email().max(320),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(10000),
+});
+
+export const adminSendCustomEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => adminEmailSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const result = await sendEmailViaInternalRoute({
+      templateName: "admin-message",
+      recipientEmail: data.recipientEmail,
+      idempotencyKey: `admin-msg-${context.userId}-${Date.now()}`,
+      templateData: {
+        siteName: "Pixelabs.in",
+        subject: data.subject,
+        messageBody: data.body,
+        senderName: "Pixelabs team",
+      },
+    });
+    await logAction(context.userId, "admin_email_sent", "email", null, `to:${data.recipientEmail}|subject:${data.subject}`);
+    if (!result.ok) {
+      throw new Error(result.error ?? "Failed to send email");
+    }
     return { ok: true };
   });
+
+
 
 export const adminSetTicketStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
