@@ -35,7 +35,9 @@ export const Route = createFileRoute("/support/new")({
 function NewTicket() {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const { user, loading } = useAuth();
   const create = useServerFn(createTicket);
+
   const [category, setCategory] = useState<"question"|"bug"|"pulse"|"data_deletion"|"other">(
     search.category ?? "question",
   );
