@@ -206,5 +206,55 @@ export const getGmailMessage = createServerFn({ method: "GET" })
       date: headerValue(hs, "Date"),
       bodyText: body.text,
       bodyHtml: body.html,
+      bodyTextClean: stripQuotedText(body.text),
+      bodyHtmlClean: stripQuotedHtml(body.html),
     };
   });
+
+export const getGmailThread = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ threadId: z.string().min(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const r = await fetch(`${GATEWAY}/users/me/threads/${data.threadId}?format=full`, {
+      headers: gwHeaders(),
+    });
+    if (!r.ok) {
+      const body = await r.text();
+      throw new Error(`gmail_thread_failed_${r.status}:${body.slice(0, 200)}`);
+    }
+    const t = (await r.json()) as {
+      id: string;
+      messages?: Array<{
+        id: string;
+        internalDate?: string;
+        snippet?: string;
+        labelIds?: string[];
+        payload?: GmailPart & { headers?: Array<{ name: string; value: string }> };
+      }>;
+    };
+    const messages = (t.messages ?? []).map((m) => {
+      const hs = m.payload?.headers;
+      const body = extractBody(m.payload);
+      const isFromUs = (m.labelIds ?? []).includes("SENT");
+      return {
+        id: m.id,
+        internalDate: m.internalDate ?? "",
+        snippet: m.snippet ?? "",
+        from: headerValue(hs, "From"),
+        to: headerValue(hs, "To"),
+        subject: headerValue(hs, "Subject"),
+        date: headerValue(hs, "Date"),
+        isFromUs,
+        bodyTextClean: stripQuotedText(body.text),
+        bodyHtmlClean: stripQuotedHtml(body.html),
+      };
+    });
+    // Guardrail: ensure thread touches our inbox
+    const touches = messages.some((m) =>
+      (m.to + " " + m.from).toLowerCase().includes(TARGET_INBOX),
+    );
+    if (!touches) throw new Error("Forbidden");
+    return { id: t.id, messages };
+  });
+
