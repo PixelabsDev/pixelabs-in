@@ -30,7 +30,8 @@ function AdminInbox() {
   const navigate = useNavigate();
   const list = useServerFn(listGmailInbox);
   const getThread = useServerFn(getGmailThread);
-  const sendReply = useServerFn(adminSendCustomEmail);
+  const sendReply = useServerFn(sendGmailReply);
+  const qc = useQueryClient();
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
   const [replySubject, setReplySubject] = useState("");
