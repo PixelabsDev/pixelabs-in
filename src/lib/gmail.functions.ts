@@ -69,6 +69,48 @@ function extractBody(payload: GmailPart | undefined): { text: string; html: stri
   return { text, html };
 }
 
+export function stripQuotedText(text: string): string {
+  if (!text) return "";
+  const normalized = text.replace(/\r\n/g, "\n");
+  const lines = normalized.split("\n");
+  const cutPatterns: RegExp[] = [
+    /^On .{1,200}wrote:\s*$/i,
+    /^-{2,}\s*Original Message\s*-{2,}/i,
+    /^_{5,}\s*$/,
+    /^From: .+/i,
+    /^Le .{1,200}a écrit ?:\s*$/i,
+    /^El .{1,200}escribió:\s*$/i,
+    /^Am .{1,200}schrieb .+:\s*$/i,
+  ];
+  let cutAt = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    if (cutPatterns.some((re) => re.test(l))) { cutAt = i; break; }
+    if (l.startsWith(">")) { cutAt = i; break; }
+  }
+  let out = cutAt >= 0 ? lines.slice(0, cutAt).join("\n") : normalized;
+  // Trim signature
+  const sigIdx = out.indexOf("\n-- \n");
+  if (sigIdx >= 0) out = out.slice(0, sigIdx);
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function stripQuotedHtml(html: string): string {
+  if (!html) return "";
+  let out = html;
+  // Remove Gmail quote blocks
+  out = out.replace(/<blockquote[^>]*class="[^"]*gmail_quote[^"]*"[\s\S]*?<\/blockquote>/gi, "");
+  out = out.replace(/<div[^>]*class="[^"]*gmail_quote[^"]*"[\s\S]*?<\/div>\s*(?=<\/body|$)/gi, "");
+  // Remove "On ... wrote:" attribution div
+  out = out.replace(/<div[^>]*class="[^"]*gmail_attr[^"]*"[\s\S]*?<\/div>/gi, "");
+  // Outlook quoted block
+  out = out.replace(/<div[^>]*id="appendonsend"[\s\S]*$/i, "");
+  out = out.replace(/<div[^>]*id="divRplyFwdMsg"[\s\S]*$/i, "");
+  // Generic blockquote (often used by mail clients)
+  out = out.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, "");
+  return out;
+}
+
 export const listGmailInbox = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { pageToken?: string } | undefined) => d ?? {})
