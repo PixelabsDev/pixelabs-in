@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { listAllTickets } from "@/lib/admin.functions";
 import { Badge } from "@/components/ui/badge";
 
-export const Route = createFileRoute("/_authenticated/admin/tickets")({
+export const Route = createFileRoute("/_authenticated/admin/tickets/")({
   component: TicketsPage,
 });
 
