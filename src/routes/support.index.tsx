@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MessageSquare, ShieldQuestion, Trash2, Plus } from "lucide-react";
 
-export const Route = createFileRoute("/support")({
+export const Route = createFileRoute("/support/")({
   head: () => ({
     meta: [
       { title: "Support — Pixelabs.in" },
