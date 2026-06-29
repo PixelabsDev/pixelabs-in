@@ -33,6 +33,7 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminTicketsRouteImport } from './routes/_authenticated/admin.tickets'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin.reports'
 import { Route as AuthenticatedAdminPostsRouteImport } from './routes/_authenticated/admin.posts'
+import { Route as AuthenticatedAdminInboxRouteImport } from './routes/_authenticated/admin.inbox'
 import { Route as AuthenticatedAdminEmailRouteImport } from './routes/_authenticated/admin.email'
 import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -162,6 +163,11 @@ const AuthenticatedAdminPostsRoute = AuthenticatedAdminPostsRouteImport.update({
   path: '/posts',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminInboxRoute = AuthenticatedAdminInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminEmailRoute = AuthenticatedAdminEmailRouteImport.update({
   id: '/email',
   path: '/email',
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
   '/admin/email': typeof AuthenticatedAdminEmailRoute
+  '/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/tickets': typeof AuthenticatedAdminTicketsRouteWithChildren
@@ -251,6 +258,7 @@ export interface FileRoutesByTo {
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
   '/admin/email': typeof AuthenticatedAdminEmailRoute
+  '/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/tickets': typeof AuthenticatedAdminTicketsRouteWithChildren
@@ -285,6 +293,7 @@ export interface FileRoutesById {
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
   '/_authenticated/admin/email': typeof AuthenticatedAdminEmailRoute
+  '/_authenticated/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/_authenticated/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/tickets': typeof AuthenticatedAdminTicketsRouteWithChildren
@@ -319,6 +328,7 @@ export interface FileRouteTypes {
     | '/support/$id'
     | '/support/new'
     | '/admin/email'
+    | '/admin/inbox'
     | '/admin/posts'
     | '/admin/reports'
     | '/admin/tickets'
@@ -350,6 +360,7 @@ export interface FileRouteTypes {
     | '/support/$id'
     | '/support/new'
     | '/admin/email'
+    | '/admin/inbox'
     | '/admin/posts'
     | '/admin/reports'
     | '/admin/tickets'
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/support/$id'
     | '/support/new'
     | '/_authenticated/admin/email'
+    | '/_authenticated/admin/inbox'
     | '/_authenticated/admin/posts'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/tickets'
@@ -589,6 +601,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPostsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/inbox': {
+      id: '/_authenticated/admin/inbox'
+      path: '/inbox'
+      fullPath: '/admin/inbox'
+      preLoaderRoute: typeof AuthenticatedAdminInboxRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/email': {
       id: '/_authenticated/admin/email'
       path: '/email'
@@ -657,6 +676,7 @@ const AuthenticatedAdminTicketsRouteWithChildren =
 
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminEmailRoute: typeof AuthenticatedAdminEmailRoute
+  AuthenticatedAdminInboxRoute: typeof AuthenticatedAdminInboxRoute
   AuthenticatedAdminPostsRoute: typeof AuthenticatedAdminPostsRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminTicketsRoute: typeof AuthenticatedAdminTicketsRouteWithChildren
@@ -666,6 +686,7 @@ interface AuthenticatedAdminRouteChildren {
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminEmailRoute: AuthenticatedAdminEmailRoute,
+  AuthenticatedAdminInboxRoute: AuthenticatedAdminInboxRoute,
   AuthenticatedAdminPostsRoute: AuthenticatedAdminPostsRoute,
   AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
   AuthenticatedAdminTicketsRoute: AuthenticatedAdminTicketsRouteWithChildren,
