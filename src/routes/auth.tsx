@@ -13,7 +13,17 @@ import { checkAuthRateLimit } from "@/lib/auth-rate-limit.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Sign in — Pixelabs.in" }] }),
+  head: () => ({
+    meta: [
+      { title: "Sign in — Pixelabs.in" },
+      { name: "description", content: "Sign in to Pixelabs.in to write, comment, and react. Use email & password, a 6-digit email code, or continue with Google." },
+      { property: "og:title", content: "Sign in — Pixelabs.in" },
+      { property: "og:description", content: "Sign in to Pixelabs.in to write, comment, and react. Email, code, or Google." },
+      { property: "og:url", content: "https://www.pixelabs.in/auth" },
+      { property: "og:type", content: "website" },
+    ],
+    links: [{ rel: "canonical", href: "https://www.pixelabs.in/auth" }],
+  }),
   component: AuthPage,
 });
 

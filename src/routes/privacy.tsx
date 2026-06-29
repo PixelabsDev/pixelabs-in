@@ -6,8 +6,12 @@ export const Route = createFileRoute("/privacy")({
     meta: [
       { title: "Privacy Policy — Pixelabs.in" },
       { name: "description", content: "How Pixelabs.in collects, uses, stores, and protects your personal information." },
+      { property: "og:title", content: "Privacy Policy — Pixelabs.in" },
+      { property: "og:description", content: "How Pixelabs.in collects, uses, stores, and protects your personal information." },
+      { property: "og:url", content: "https://www.pixelabs.in/privacy" },
       { name: "robots", content: "index,follow" },
     ],
+    links: [{ rel: "canonical", href: "https://www.pixelabs.in/privacy" }],
   }),
   component: PrivacyPage,
 });

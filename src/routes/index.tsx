@@ -8,6 +8,32 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "Pixelabs.in — Read & write what matters" },
       { name: "description", content: "Discover essays, stories, and ideas from independent writers." },
+      { property: "og:title", content: "Pixelabs.in — Read & write what matters" },
+      { property: "og:description", content: "Discover essays, stories, and ideas from independent writers." },
+      { property: "og:url", content: "https://www.pixelabs.in/" },
+    ],
+    links: [{ rel: "canonical", href: "https://www.pixelabs.in/" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "Pixelabs.in",
+          url: "https://www.pixelabs.in/",
+          description: "A modern minimal blog — publish essays, discuss in the comments, and react to the work you love.",
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "Pixelabs.in",
+          url: "https://www.pixelabs.in/",
+          logo: "https://www.pixelabs.in/favicon.svg",
+        }),
+      },
     ],
   }),
   component: Index,

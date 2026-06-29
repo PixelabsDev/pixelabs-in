@@ -7,7 +7,17 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({ meta: [{ title: "Reset password — Pixelabs.in" }] }),
+  head: () => ({
+    meta: [
+      { title: "Reset password — Pixelabs.in" },
+      { name: "description", content: "Set a new password for your Pixelabs.in account. Open this page from the reset link sent to your email." },
+      { property: "og:title", content: "Reset password — Pixelabs.in" },
+      { property: "og:description", content: "Set a new password for your Pixelabs.in account." },
+      { property: "og:url", content: "https://www.pixelabs.in/reset-password" },
+      { name: "robots", content: "noindex,follow" },
+    ],
+    links: [{ rel: "canonical", href: "https://www.pixelabs.in/reset-password" }],
+  }),
   component: ResetPasswordPage,
 });
 
