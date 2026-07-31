@@ -10,6 +10,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { verifyEmailOtp } from "@/lib/email-otp.functions";
 import { checkAuthRateLimit } from "@/lib/auth-rate-limit.functions";
+import { verifyTurnstileToken } from "@/lib/turnstile.functions";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -35,12 +37,29 @@ function AuthPage() {
   const search = Route.useSearch();
   const verifyEmailOtpFn = useServerFn(verifyEmailOtp);
   const checkRateLimitFn = useServerFn(checkAuthRateLimit);
+  const verifyTurnstileFn = useServerFn(verifyTurnstileToken);
   const [method, setMethod] = useState<"password" | "otp">("password");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Turnstile (bot verification). Tokens are single-use — reset after each attempt.
+  const [tsToken, setTsToken] = useState<string | null>(null);
+  const tsRef = useRef<TurnstileHandle | null>(null);
+  function resetTurnstile() {
+    setTsToken(null);
+    tsRef.current?.reset();
+  }
+  function requireToken() {
+    if (!tsToken) throw new Error("Please complete the bot verification challenge.");
+    return tsToken;
+  }
+  const turnstile = (
+    <TurnstileWidget onToken={setTsToken} handleRef={tsRef} className="min-h-[65px]" />
+  );
+
 
   // OTP-specific
   const [otpStep, setOtpStep] = useState<"email" | "code">("email");
@@ -98,7 +117,9 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     try {
+      const token = requireToken();
       if (mode === "signup") {
+        await verifyTurnstileFn({ data: { token } });
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -111,7 +132,7 @@ function AuthPage() {
         toast.success("Welcome! You're signed in.");
         await navigateAfterSignIn();
       } else if (mode === "forgot") {
-        await checkRateLimitFn({ data: { email, action: "reset" } });
+        await checkRateLimitFn({ data: { email, action: "reset", turnstileToken: token } });
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
@@ -119,6 +140,7 @@ function AuthPage() {
         toast.success("Check your email for a reset link.");
         setMode("signin");
       } else {
+        await verifyTurnstileFn({ data: { token } });
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         await navigateAfterSignIn();
@@ -126,6 +148,7 @@ function AuthPage() {
     } catch (err: any) {
       toast.error(err?.message ?? "Something went wrong");
     } finally {
+      resetTurnstile();
       setBusy(false);
     }
   }
@@ -135,7 +158,8 @@ function AuthPage() {
     if (!email) return;
     setBusy(true);
     try {
-      await checkRateLimitFn({ data: { email, action: "otp" } });
+      const token = requireToken();
+      await checkRateLimitFn({ data: { email, action: "otp", turnstileToken: token } });
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: { shouldCreateUser: false },
@@ -148,6 +172,7 @@ function AuthPage() {
     } catch (err: any) {
       toast.error(err?.message ?? "Couldn't send code");
     } finally {
+      resetTurnstile();
       setBusy(false);
     }
   }
@@ -235,6 +260,8 @@ function AuthPage() {
               onSubmit={submit}
               onGoogle={google}
               onForgot={() => setMode("forgot")}
+              turnstile={turnstile}
+              verified={!!tsToken}
             />
           </TabsContent>
           <TabsContent value="otp" className="mt-6">
@@ -254,7 +281,8 @@ function AuthPage() {
                     We'll email you a 6-digit code. Only existing accounts can sign in this way.
                   </p>
                 </div>
-                <Button type="submit" disabled={busy || !email} className="h-11 w-full rounded-full">
+                {turnstile}
+                <Button type="submit" disabled={busy || !email || !tsToken} className="h-11 w-full rounded-full">
                   {busy ? "Sending…" : "Send code"}
                 </Button>
               </form>
@@ -323,6 +351,8 @@ function AuthPage() {
             mode={mode}
             name={name}
             setName={setName}
+            turnstile={turnstile}
+            verified={!!tsToken}
           />
         </div>
       )}
@@ -372,12 +402,15 @@ interface PasswordSectionProps {
   mode?: "signin" | "signup" | "forgot";
   name?: string;
   setName?: (v: string) => void;
+  turnstile: React.ReactNode;
+  verified: boolean;
 }
 
 function PasswordSection({
   busy, email, setEmail, password, setPassword,
   onSubmit, onGoogle, onForgot,
   mode = "signin", name = "", setName,
+  turnstile, verified,
 }: PasswordSectionProps) {
   return (
     <>
@@ -427,7 +460,8 @@ function PasswordSection({
             <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
         )}
-        <Button type="submit" disabled={busy} className="h-11 w-full rounded-full">
+        {turnstile}
+        <Button type="submit" disabled={busy || !verified} className="h-11 w-full rounded-full">
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
         </Button>
       </form>
