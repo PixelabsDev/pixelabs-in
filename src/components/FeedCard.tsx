@@ -67,19 +67,7 @@ export function FeedCard({ item }: { item: FeedItem }) {
             <Link to="/note/$id" params={{ id: item.id }} className="mt-1.5 block">
               <p className="whitespace-pre-wrap text-[0.95rem] leading-relaxed">{item.body}</p>
             </Link>
-            {item.image_urls.length > 0 && (
-              <div className={item.image_urls.length > 1 ? "mt-3 grid grid-cols-2 gap-2" : "mt-3"}>
-                {item.image_urls.map((url) => (
-                  <img
-                    key={url}
-                    src={url}
-                    alt=""
-                    loading="lazy"
-                    className="max-h-80 w-full rounded-xl border border-border object-cover"
-                  />
-                ))}
-              </div>
-            )}
+            <PostImages images={item.image_urls} className="mt-3" />
             {(() => {
               const url = firstUrl(item.body);
               return url ? <LinkPreview url={url} /> : null;
