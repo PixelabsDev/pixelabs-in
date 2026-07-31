@@ -63,7 +63,7 @@ function Index() {
             <Link
               key={t.value}
               to="/"
-              search={(prev) => ({ ...prev, tab: t.value })}
+              search={{ tab: t.value, topic }}
               className={cn(
                 "relative flex-1 px-3 py-3 text-center text-sm font-medium transition-colors",
                 tab === t.value ? "text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -77,9 +77,9 @@ function Index() {
           ))}
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2.5">
-          <Chip active={!topic} to={{ topic: undefined }}>All</Chip>
+          <Chip active={!topic} tab={tab} to={{ topic: undefined }}>All</Chip>
           {(categories.data ?? []).map((c) => (
-            <Chip key={c.id} active={topic === c.slug} to={{ topic: c.slug }}>{c.name}</Chip>
+            <Chip key={c.id} active={topic === c.slug} tab={tab} to={{ topic: c.slug }}>{c.name}</Chip>
           ))}
         </div>
       </div>
@@ -112,17 +112,19 @@ function Index() {
 
 function Chip({
   active,
+  tab,
   to,
   children,
 }: {
   active: boolean;
+  tab: FeedTab;
   to: { topic: string | undefined };
   children: React.ReactNode;
 }) {
   return (
     <Link
       to="/"
-      search={(prev) => ({ ...prev, topic: to.topic })}
+      search={{ tab, topic: to.topic }}
       className={cn(
         "whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
         active ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
