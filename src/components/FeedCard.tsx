@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { FeedActions } from "@/components/FeedActions";
 import { Poll } from "@/components/Poll";
 import { LinkPreview, firstUrl } from "@/components/LinkPreview";
+import { OwnerMenu } from "@/components/OwnerMenu";
 import type { FeedItem } from "@/lib/feed";
 
 function Meta({ item }: { item: FeedItem }) {
@@ -59,6 +60,7 @@ export function FeedCard({ item }: { item: FeedItem }) {
                   {item.category.name}
                 </span>
               )}
+              <OwnerMenu kind="note" id={item.id} authorId={item.author_id} />
             </div>
             <Link to="/note/$id" params={{ id: item.id }} className="mt-1.5 block">
               <p className="whitespace-pre-wrap text-[0.95rem] leading-relaxed">{item.body}</p>
@@ -106,6 +108,7 @@ export function FeedCard({ item }: { item: FeedItem }) {
             <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[0.65rem] font-medium text-accent-foreground">
               Article
             </span>
+            <OwnerMenu kind="article" id={item.id} authorId={item.author_id} slug={item.slug} />
           </div>
 
           <Link to="/post/$slug" params={{ slug: item.slug }} className="mt-2 block">

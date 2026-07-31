@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AppShell } from "@/components/shell/AppShell";
 import { Composer } from "@/components/Composer";
+import { OwnerMenu } from "@/components/OwnerMenu";
 import { FeedActions } from "@/components/FeedActions";
 import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/integrations/supabase/client";
@@ -131,6 +132,14 @@ function NotePage() {
       {thread.data && (
         <>
           <article className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex justify-end">
+              <OwnerMenu
+                kind="note"
+                id={thread.data.note.id}
+                authorId={thread.data.note.author_id}
+                redirectAfterDelete
+              />
+            </div>
             <NoteBody row={thread.data.note} showPoll />
             <FeedActions
               target="note"
@@ -154,6 +163,9 @@ function NotePage() {
           <div className="mt-4 space-y-3">
             {thread.data.replies.map((r) => (
               <article key={r.id} className="rounded-2xl border border-border bg-card p-4">
+                <div className="flex justify-end">
+                  <OwnerMenu kind="note" id={r.id} authorId={r.author_id} />
+                </div>
                 <NoteBody row={r} />
               </article>
             ))}
