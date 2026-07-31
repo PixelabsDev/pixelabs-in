@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, PenLine, X, Loader2, Lock } from "lucide-react";
+import { ImagePlus, PenLine, X, Loader2, Lock, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
@@ -33,6 +33,7 @@ export function Composer({
   const [isPrivate, setIsPrivate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [pollOptions, setPollOptions] = useState<string[] | null>(null);
 
   if (!user) {
     return (
@@ -71,15 +72,29 @@ export function Composer({
     if (!body.trim() || !user) return;
     setBusy(true);
     try {
-      const { error } = await supabase.from("notes").insert({
-        author_id: user.id,
-        body: body.trim().slice(0, MAX_LEN),
-        image_urls: images,
-        category_id: categoryId || null,
-        parent_id: parentId ?? null,
-        is_private: isPrivate,
-      });
+      const { data: created, error } = await supabase
+        .from("notes")
+        .insert({
+          author_id: user.id,
+          body: body.trim().slice(0, MAX_LEN),
+          image_urls: images,
+          category_id: categoryId || null,
+          parent_id: parentId ?? null,
+          is_private: isPrivate,
+        })
+        .select("id")
+        .single();
       if (error) throw error;
+
+      const choices = (pollOptions ?? []).map((l) => l.trim()).filter(Boolean);
+      if (created && choices.length >= 2) {
+        const { error: pollError } = await supabase.from("poll_options").insert(
+          choices.map((label, position) => ({ note_id: created.id, label: label.slice(0, 80), position })),
+        );
+        if (pollError) throw pollError;
+      }
+
+      setPollOptions(null);
       setBody("");
       setImages([]);
       setCategoryId("");
@@ -128,6 +143,53 @@ export function Composer({
             </div>
           )}
 
+          {pollOptions && (
+            <div className="mt-3 space-y-2 rounded-xl border border-border p-3">
+              {pollOptions.map((value, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    value={value}
+                    onChange={(e) =>
+                      setPollOptions((prev) =>
+                        (prev ?? []).map((v, idx) => (idx === i ? e.target.value.slice(0, 80) : v)),
+                      )
+                    }
+                    placeholder={`Choice ${i + 1}`}
+                    className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none"
+                  />
+                  {pollOptions.length > 2 && (
+                    <button
+                      type="button"
+                      aria-label="Remove choice"
+                      onClick={() => setPollOptions((prev) => (prev ?? []).filter((_, idx) => idx !== i))}
+                      className="rounded-full p-1 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div className="flex items-center gap-3">
+                {pollOptions.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setPollOptions((prev) => [...(prev ?? []), ""])}
+                    className="text-xs font-medium text-primary"
+                  >
+                    Add choice
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPollOptions(null)}
+                  className="text-xs text-muted-foreground"
+                >
+                  Remove poll
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickImage} />
             <Button
@@ -141,6 +203,18 @@ export function Composer({
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
               Photo
             </Button>
+
+            {!parentId && (
+              <Button
+                type="button"
+                variant={pollOptions ? "secondary" : "ghost"}
+                size="sm"
+                className="gap-1.5 rounded-lg"
+                onClick={() => setPollOptions((prev) => (prev ? null : ["", ""]))}
+              >
+                <BarChart3 className="h-4 w-4" /> Poll
+              </Button>
+            )}
 
             {!parentId && (
               <Button
