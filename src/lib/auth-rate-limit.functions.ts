@@ -43,6 +43,7 @@ function adminClient() {
 export const checkAuthRateLimit = createServerFn({ method: "POST" })
   .inputValidator((data) => schema.parse(data))
   .handler(async ({ data }) => {
+    await verifyTurnstile(data.turnstileToken);
     const supabase = adminClient();
     const email = data.email.trim().toLowerCase();
     const now = Date.now();
