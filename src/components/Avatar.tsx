@@ -14,9 +14,9 @@ export function Avatar({ profile, className }: { profile: ProfileLike | null; cl
     return (
       <img
         src={profile.avatar_url}
-        alt={name}
+        alt=""
         loading="lazy"
-        className={cn("h-10 w-10 rounded-full object-cover", className)}
+        className={cn("h-10 w-10 shrink-0 rounded-full bg-muted object-cover text-[0px]", className)}
       />
     );
   }
