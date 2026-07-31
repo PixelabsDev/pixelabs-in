@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 export const NAV_ITEMS = [
   { to: "/", label: "Home", icon: Home, exact: true },
   { to: "/explore", label: "Explore", icon: Compass, exact: false },
+  { to: "/search", label: "Search", icon: Search, exact: false },
   { to: "/articles", label: "Articles", icon: Newspaper, exact: false },
   { to: "/notifications", label: "Notifications", icon: Bell, exact: false },
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark, exact: false },
