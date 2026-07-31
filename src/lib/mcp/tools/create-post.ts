@@ -36,6 +36,10 @@ export default defineTool({
       .select("id, slug, title, published")
       .single();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    if (published) {
+      const { broadcastPublishedContent } = await import("@/lib/push-broadcast.server");
+      await broadcastPublishedContent("post", data.id, ctx.getUserId()).catch(() => undefined);
+    }
     return {
       content: [{ type: "text", text: JSON.stringify(data) }],
       structuredContent: { post: data },
