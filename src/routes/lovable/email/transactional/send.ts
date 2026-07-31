@@ -8,7 +8,7 @@ import { TEMPLATES } from '@/lib/email-templates/registry'
 const SITE_NAME = "pixelabs-in"
 // SENDER_DOMAIN is the verified sender subdomain FQDN (e.g., "notify.example.com").
 // It MUST match the subdomain delegated to Lovable's nameservers. NEVER use the root domain.
-const SENDER_DOMAIN = "notify.www.pixelabs.in"
+const SENDER_DOMAIN = "notify.pixelabs.in"
 // FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
 // Can be the root domain when display_from_root is enabled — this is cosmetic only.
 const FROM_DOMAIN = "www.pixelabs.in"
@@ -235,20 +235,35 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
           }
           unsubscribeToken = storedToken.token
         } else {
-          // Token exists but is already used — email should have been caught by suppression check above.
-          // This is a safety fallback; log and skip sending.
-          console.warn('Unsubscribe token already used but email not suppressed', {
-            email_redacted: redactEmail(normalizedEmail),
-          })
-          await supabase.from('email_send_log').insert({
-            message_id: messageId,
-            template_name: templateName,
-            recipient_email: effectiveRecipient,
-            status: 'suppressed',
-            error_message:
-              'Unsubscribe token used but email missing from suppressed list',
-          })
-          return Response.json({ success: false, reason: 'email_suppressed' })
+          // The address was deliberately removed from the suppression list, so rotate
+          // its previously-used token instead of treating stale token state as a new
+          // unsubscribe. A future unsubscribe will still add the address back to the
+          // suppression list through the normal flow.
+          unsubscribeToken = generateToken()
+          const expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString()
+          const { error: tokenResetError } = await supabase
+            .from('email_unsubscribe_tokens')
+            .update({
+              token: unsubscribeToken,
+              used_at: null,
+              expires_at: expiresAt,
+            })
+            .eq('email', normalizedEmail)
+
+          if (tokenResetError) {
+            console.error('Failed to rotate unsubscribe token', {
+              error: tokenResetError,
+              email_redacted: redactEmail(normalizedEmail),
+            })
+            await supabase.from('email_send_log').insert({
+              message_id: messageId,
+              template_name: templateName,
+              recipient_email: effectiveRecipient,
+              status: 'failed',
+              error_message: 'Failed to rotate unsubscribe token',
+            })
+            return Response.json({ error: 'Failed to prepare email' }, { status: 500 })
+          }
         }
 
         // 4. Render React Email template to HTML and plain text
