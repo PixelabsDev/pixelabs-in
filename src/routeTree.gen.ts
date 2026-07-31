@@ -34,6 +34,7 @@ import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminPostsRouteImport } from './routes/_authenticated/admin.posts'
 import { Route as AuthenticatedAdminInboxRouteImport } from './routes/_authenticated/admin.inbox'
 import { Route as AuthenticatedAdminEmailRouteImport } from './routes/_authenticated/admin.email'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedAdminTicketsIndexRouteImport } from './routes/_authenticated/admin.tickets.index'
 import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -167,6 +168,11 @@ const AuthenticatedAdminEmailRoute = AuthenticatedAdminEmailRouteImport.update({
   path: '/email',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminTicketsIndexRoute =
   AuthenticatedAdminTicketsIndexRouteImport.update({
     id: '/tickets/',
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
   '/support/': typeof SupportIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/email': typeof AuthenticatedAdminEmailRoute
   '/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
   '/support': typeof SupportIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/email': typeof AuthenticatedAdminEmailRoute
   '/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
@@ -292,6 +300,7 @@ export interface FileRoutesById {
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
   '/support/': typeof SupportIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/admin/email': typeof AuthenticatedAdminEmailRoute
   '/_authenticated/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/_authenticated/admin/posts': typeof AuthenticatedAdminPostsRoute
@@ -327,6 +336,7 @@ export interface FileRouteTypes {
     | '/support/$id'
     | '/support/new'
     | '/support/'
+    | '/.lovable/oauth/consent'
     | '/admin/email'
     | '/admin/inbox'
     | '/admin/posts'
@@ -359,6 +369,7 @@ export interface FileRouteTypes {
     | '/support/$id'
     | '/support/new'
     | '/support'
+    | '/.lovable/oauth/consent'
     | '/admin/email'
     | '/admin/inbox'
     | '/admin/posts'
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/support/$id'
     | '/support/new'
     | '/support/'
+    | '/.lovable/oauth/consent'
     | '/_authenticated/admin/email'
     | '/_authenticated/admin/inbox'
     | '/_authenticated/admin/posts'
@@ -425,6 +437,7 @@ export interface RootRouteChildren {
   SupportIdRoute: typeof SupportIdRoute
   SupportNewRoute: typeof SupportNewRoute
   SupportIndexRoute: typeof SupportIndexRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -610,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminEmailRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/tickets/': {
       id: '/_authenticated/admin/tickets/'
       path: '/tickets'
@@ -719,6 +739,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportIdRoute: SupportIdRoute,
   SupportNewRoute: SupportNewRoute,
   SupportIndexRoute: SupportIndexRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
