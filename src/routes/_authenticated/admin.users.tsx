@@ -96,8 +96,8 @@ function SanctionDialog({ userId, onDone }: { userId: string; onDone: () => void
   async function submit() {
     setBusy(true);
     try {
-      await sanctionFn({ data: { userId, type, reason, expiresInDays: type === "temp_ban" ? days : undefined } });
-      toast.success("Sanction applied");
+      const r: any = await sanctionFn({ data: { userId, type, reason, expiresInDays: type === "temp_ban" ? days : undefined } });
+      toast.success(r?.emailed ? "Sanction applied — user notified by email" : "Sanction applied");
       setOpen(false);
       onDone();
     } catch (err: any) {
