@@ -208,6 +208,39 @@ export type Database = {
           },
         ]
       }
+      direct_messages: {
+        Row: {
+          ciphertext: string
+          created_at: string
+          id: string
+          iv: string
+          read_at: string | null
+          recipient_id: string
+          sender_id: string
+          updated_at: string
+        }
+        Insert: {
+          ciphertext: string
+          created_at?: string
+          id?: string
+          iv: string
+          read_at?: string | null
+          recipient_id: string
+          sender_id: string
+          updated_at?: string
+        }
+        Update: {
+          ciphertext?: string
+          created_at?: string
+          id?: string
+          iv?: string
+          read_at?: string | null
+          recipient_id?: string
+          sender_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
@@ -629,6 +662,7 @@ export type Database = {
           id: string
           updated_at: string
           username: string | null
+          verified: boolean
         }
         Insert: {
           age_restricted?: boolean
@@ -639,6 +673,7 @@ export type Database = {
           id: string
           updated_at?: string
           username?: string | null
+          verified?: boolean
         }
         Update: {
           age_restricted?: boolean
@@ -649,6 +684,7 @@ export type Database = {
           id?: string
           updated_at?: string
           username?: string | null
+          verified?: boolean
         }
         Relationships: []
       }
@@ -951,6 +987,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_mutual_follow: { Args: { _a: string; _b: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       move_to_dlq: {
         Args: {
