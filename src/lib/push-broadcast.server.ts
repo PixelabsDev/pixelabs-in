@@ -2,8 +2,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendWebPush } from "./push.server";
 
 type PublishedContent =
-  | { kind: "note"; id: string; authorId: string; preview: string; url: string }
-  | { kind: "post"; id: string; authorId: string; preview: string; url: string };
+  | { kind: "note"; id: string; authorId: string; preview: string; url: string; image?: string }
+  | { kind: "post"; id: string; authorId: string; preview: string; url: string; image?: string };
 
 async function loadPublishedContent(
   kind: "note" | "post",
@@ -13,7 +13,7 @@ async function loadPublishedContent(
   if (kind === "note") {
     const { data, error } = await supabaseAdmin
       .from("notes")
-      .select("id, author_id, body, is_private, parent_id")
+      .select("id, author_id, body, image_urls, is_private, parent_id")
       .eq("id", id)
       .eq("author_id", authorId)
       .maybeSingle();
@@ -25,12 +25,13 @@ async function loadPublishedContent(
       authorId: data.author_id,
       preview: data.body,
       url: `/note/${data.id}`,
+      image: data.image_urls?.[0] ?? undefined,
     };
   }
 
   const { data, error } = await supabaseAdmin
     .from("posts")
-    .select("id, author_id, title, slug, published, is_private")
+    .select("id, author_id, title, slug, cover_image_url, published, is_private")
     .eq("id", id)
     .eq("author_id", authorId)
     .maybeSingle();
@@ -42,6 +43,7 @@ async function loadPublishedContent(
     authorId: data.author_id,
     preview: data.title,
     url: `/post/${data.slug}`,
+    image: data.cover_image_url ?? undefined,
   };
 }
 
@@ -56,7 +58,7 @@ export async function broadcastPublishedContent(
   const [{ data: profile }, { data: subscriptions, error }] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("display_name, username")
+      .select("display_name, username, avatar_url")
       .eq("id", authorId)
       .maybeSingle(),
     supabaseAdmin
@@ -73,6 +75,8 @@ export async function broadcastPublishedContent(
     body: cleanPreview.length > 140 ? `${cleanPreview.slice(0, 137)}…` : cleanPreview,
     url: content.url,
     tag: `${content.kind}-${content.id}`,
+    image: content.image,
+    icon: profile?.avatar_url ?? undefined,
   };
 
   let sent = 0;
