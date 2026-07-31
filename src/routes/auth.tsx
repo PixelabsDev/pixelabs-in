@@ -10,6 +10,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { verifyEmailOtp } from "@/lib/email-otp.functions";
 import { checkAuthRateLimit } from "@/lib/auth-rate-limit.functions";
+import { verifyTurnstileToken } from "@/lib/turnstile.functions";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
