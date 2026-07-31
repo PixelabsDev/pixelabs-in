@@ -1,6 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+export interface PublicJwk {
+  kty: string;
+  crv?: string;
+  x?: string;
+  y?: string;
+  ext?: boolean;
+  key_ops?: string[];
+}
+
 export interface DMPartner {
   id: string;
   username: string | null;
@@ -11,7 +20,12 @@ export interface DMPartner {
 
 export interface DMConversation {
   partner: DMPartner;
-  last_message: string;
+  partner_public_key: PublicJwk | null;
+  /** Legacy (server-encrypted) preview, or null for end-to-end encrypted threads. */
+  last_message: string | null;
+  last_ciphertext: string;
+  last_iv: string;
+  last_e2ee: boolean;
   last_at: string;
   unread: number;
 }
@@ -19,12 +33,35 @@ export interface DMConversation {
 export interface DMMessage {
   id: string;
   sender_id: string;
-  body: string;
   created_at: string;
   read_at: string | null;
+  e2ee: boolean;
+  ciphertext: string;
+  iv: string;
+  /** Only present for legacy server-encrypted messages. */
+  body: string | null;
 }
 
 const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
+
+/** Publishes this device's public key so others can encrypt messages to me. */
+export const publishDmPublicKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { publicKey: PublicJwk }) => {
+    if (!data?.publicKey || typeof data.publicKey !== "object") throw new Error("A public key is required.");
+    return { publicKey: data.publicKey };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("dm_public_keys")
+      .upsert(
+        { user_id: userId, public_key: data.publicKey as never, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
 
 /** People the signed-in user can message: mutual follows only. */
 export const listMessageablePeople = createServerFn({ method: "GET" })
@@ -52,7 +89,7 @@ export const listConversations = createServerFn({ method: "GET" })
 
     const { data } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, read_at, created_at")
+      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at")
       .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
       .order("created_at", { ascending: false })
       .limit(500);
@@ -67,18 +104,24 @@ export const listConversations = createServerFn({ method: "GET" })
     }
     if (!byPartner.size) return [];
 
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select(PROFILE_COLUMNS)
-      .in("id", Array.from(byPartner.keys()));
+    const partnerIds = Array.from(byPartner.keys());
+    const [{ data: profiles }, { data: keys }] = await Promise.all([
+      supabase.from("profiles").select(PROFILE_COLUMNS).in("id", partnerIds),
+      supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
+    ]);
     const profileMap = new Map((profiles ?? []).map((p) => [p.id, p as DMPartner]));
+    const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as unknown as PublicJwk]));
 
     const conversations = await Promise.all(
       Array.from(byPartner.entries()).map(async ([partnerId, entry]) => ({
         partner:
           profileMap.get(partnerId) ??
           ({ id: partnerId, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
-        last_message: await openMessage(entry.last.ciphertext, entry.last.iv),
+        partner_public_key: keyMap.get(partnerId) ?? null,
+        last_message: entry.last.e2ee ? null : await openMessage(entry.last.ciphertext, entry.last.iv),
+        last_ciphertext: entry.last.ciphertext,
+        last_iv: entry.last.iv,
+        last_e2ee: entry.last.e2ee,
         last_at: entry.last.created_at,
         unread: entry.unread,
       })),
@@ -101,16 +144,22 @@ export const getConversation = createServerFn({ method: "POST" })
       .select(PROFILE_COLUMNS)
       .eq("username", data.username)
       .maybeSingle();
-    if (!partner) return { partner: null, canMessage: false, messages: [] as DMMessage[] };
+    if (!partner)
+      return {
+        partner: null,
+        canMessage: false,
+        partnerPublicKey: null as PublicJwk | null,
+        messages: [] as DMMessage[],
+      };
 
-    const { data: mutual } = await supabase.rpc("is_mutual_follow", {
-      _a: userId,
-      _b: partner.id,
-    });
+    const [{ data: mutual }, { data: keyRow }] = await Promise.all([
+      supabase.rpc("is_mutual_follow", { _a: userId, _b: partner.id }),
+      supabase.from("dm_public_keys").select("public_key").eq("user_id", partner.id).maybeSingle(),
+    ]);
 
     const { data: rows } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, read_at, created_at")
+      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at")
       .or(
         `and(sender_id.eq.${userId},recipient_id.eq.${partner.id}),and(sender_id.eq.${partner.id},recipient_id.eq.${userId})`,
       )
@@ -123,7 +172,10 @@ export const getConversation = createServerFn({ method: "POST" })
         sender_id: row.sender_id,
         created_at: row.created_at,
         read_at: row.read_at,
-        body: await openMessage(row.ciphertext, row.iv),
+        e2ee: row.e2ee,
+        ciphertext: row.ciphertext,
+        iv: row.iv,
+        body: row.e2ee ? null : await openMessage(row.ciphertext, row.iv),
       })),
     );
 
@@ -137,21 +189,28 @@ export const getConversation = createServerFn({ method: "POST" })
         .in("id", unreadIds);
     }
 
-    return { partner: partner as DMPartner, canMessage: mutual === true, messages };
+    return {
+      partner: partner as DMPartner,
+      canMessage: mutual === true,
+      partnerPublicKey: (keyRow?.public_key ?? null) as unknown as PublicJwk | null,
+      messages,
+    };
   });
 
+/**
+ * Stores an already end-to-end encrypted message. The server only ever sees
+ * ciphertext — it cannot read the conversation.
+ */
 export const sendDirectMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { recipientId: string; body: string }) => {
-    const body = (data?.body ?? "").trim();
+  .inputValidator((data: { recipientId: string; ciphertext: string; iv: string }) => {
     if (!data?.recipientId) throw new Error("Recipient is required.");
-    if (!body) throw new Error("Message cannot be empty.");
-    if (body.length > 4000) throw new Error("Message is too long (max 4000 characters).");
-    return { recipientId: data.recipientId, body };
+    if (!data?.ciphertext || !data?.iv) throw new Error("Message could not be encrypted.");
+    if (data.ciphertext.length > 12000) throw new Error("Message is too long (max 4000 characters).");
+    return { recipientId: data.recipientId, ciphertext: data.ciphertext, iv: data.iv };
   })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { sealMessage } = await import("@/lib/dm-crypto.server");
 
     const { data: mutual } = await supabase.rpc("is_mutual_follow", {
       _a: userId,
@@ -159,12 +218,12 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
     });
     if (mutual !== true) throw new Error("You can only message people who follow you back.");
 
-    const { ciphertext, iv } = await sealMessage(data.body);
     const { error } = await supabase.from("direct_messages").insert({
       sender_id: userId,
       recipient_id: data.recipientId,
-      ciphertext,
-      iv,
+      ciphertext: data.ciphertext,
+      iv: data.iv,
+      e2ee: true,
     });
     if (error) throw new Error(error.message);
 
@@ -176,10 +235,10 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
         .maybeSingle();
       const { pushToUser } = await import("@/lib/push-broadcast.server");
       const name = sender?.display_name ?? sender?.username ?? "Someone";
-      const preview = data.body.replace(/\s+/g, " ").trim();
       await pushToUser(data.recipientId, {
         title: `New message from ${name}`,
-        body: preview.length > 120 ? `${preview.slice(0, 117)}…` : preview,
+        // End-to-end encrypted: the server cannot read the message body.
+        body: "Open Pixelabs to read this encrypted message.",
         url: sender?.username ? `/messages/${sender.username}` : "/messages",
         tag: `dm-${userId}`,
         icon: sender?.avatar_url ?? undefined,

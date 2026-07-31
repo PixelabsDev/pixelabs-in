@@ -1,11 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Lock, MessagesSquare } from "lucide-react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { listConversations, listMessageablePeople } from "@/lib/messages.functions";
+import { decryptFromPeer } from "@/lib/e2ee";
+import { useDmIdentity } from "@/lib/useDmIdentity";
 
 export const Route = createFileRoute("/_authenticated/messages/")({
   head: () => ({
@@ -23,7 +26,28 @@ export const Route = createFileRoute("/_authenticated/messages/")({
 });
 
 function MessagesPage() {
+  useDmIdentity();
   const conversations = useQuery({ queryKey: ["dm", "conversations"], queryFn: () => listConversations() });
+  const [previews, setPreviews] = useState<Record<string, string | null>>({});
+
+  useEffect(() => {
+    const list = conversations.data;
+    if (!list) return;
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        list.map(async (c) => {
+          if (!c.last_e2ee) return [c.partner.id, c.last_message] as const;
+          const text = await decryptFromPeer(c.partner_public_key, c.last_ciphertext, c.last_iv);
+          return [c.partner.id, text] as const;
+        }),
+      );
+      if (!cancelled) setPreviews(Object.fromEntries(entries));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [conversations.data]);
   const people = useQuery({ queryKey: ["dm", "people"], queryFn: () => listMessageablePeople() });
 
   return (
@@ -31,7 +55,7 @@ function MessagesPage() {
       <header className="mb-4">
         <h1 className="font-display text-xl font-semibold tracking-tight">Messages</h1>
         <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Lock className="h-3.5 w-3.5" /> End-to-end encrypted at rest · only with people you follow each other
+          <Lock className="h-3.5 w-3.5" /> End-to-end encrypted on your devices · only with people you follow each other
         </p>
       </header>
 
@@ -55,7 +79,9 @@ function MessagesPage() {
                 {c.partner.display_name ?? "Writer"}
                 {c.partner.verified && <VerifiedBadge />}
               </p>
-              <p className="truncate text-xs text-muted-foreground">{c.last_message}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {previews[c.partner.id] ?? (c.last_e2ee ? "Encrypted message" : c.last_message)}
+              </p>
             </div>
             <div className="shrink-0 text-right">
               <p className="text-[0.65rem] text-muted-foreground">

@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
 import { getConversation, sendDirectMessage } from "@/lib/messages.functions";
+import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
+import { useDmIdentity } from "@/lib/useDmIdentity";
 
 export const Route = createFileRoute("/_authenticated/messages/$username")({
   head: ({ params }) => ({
@@ -35,6 +37,8 @@ function ChatPage() {
   const queryClient = useQueryClient();
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [plain, setPlain] = useState<Record<string, string | null>>({});
+  useDmIdentity();
   const endRef = useRef<HTMLDivElement>(null);
 
   const thread = useQuery({
@@ -47,12 +51,37 @@ function ChatPage() {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [thread.data?.messages.length]);
 
+  const partnerKey = thread.data?.partnerPublicKey ?? null;
+
+  useEffect(() => {
+    const messages = thread.data?.messages;
+    if (!messages) return;
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        messages.map(async (m) => {
+          if (!m.e2ee) return [m.id, m.body] as const;
+          return [m.id, await decryptFromPeer(partnerKey, m.ciphertext, m.iv)] as const;
+        }),
+      );
+      if (!cancelled) setPlain(Object.fromEntries(entries));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [thread.data?.messages, partnerKey]);
+
   async function send() {
     const partner = thread.data?.partner;
     if (!partner || !body.trim()) return;
+    if (!partnerKey) {
+      toast.error("This person hasn't set up encrypted messaging yet. Ask them to open Messages once.");
+      return;
+    }
     setSending(true);
     try {
-      await sendDirectMessage({ data: { recipientId: partner.id, body } });
+      const { ciphertext, iv } = await encryptForPeer(partnerKey, body.trim());
+      await sendDirectMessage({ data: { recipientId: partner.id, ciphertext, iv } });
       setBody("");
       await queryClient.invalidateQueries({ queryKey: ["dm"] });
     } catch (error) {
@@ -118,7 +147,12 @@ function ChatPage() {
                       mine ? "bg-primary text-primary-foreground" : "border border-border bg-card",
                     )}
                   >
-                    <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                    <p className="whitespace-pre-wrap leading-relaxed">
+                      {plain[m.id] ??
+                        (m.e2ee
+                          ? "🔒 This message can only be read on the device it was sent to."
+                          : m.body)}
+                    </p>
                     <p className={cn("mt-1 text-[0.6rem]", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
                       {format(new Date(m.created_at), "d MMM, HH:mm")}
                     </p>

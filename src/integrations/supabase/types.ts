@@ -212,6 +212,7 @@ export type Database = {
         Row: {
           ciphertext: string
           created_at: string
+          e2ee: boolean
           id: string
           iv: string
           read_at: string | null
@@ -222,6 +223,7 @@ export type Database = {
         Insert: {
           ciphertext: string
           created_at?: string
+          e2ee?: boolean
           id?: string
           iv: string
           read_at?: string | null
@@ -232,12 +234,37 @@ export type Database = {
         Update: {
           ciphertext?: string
           created_at?: string
+          e2ee?: boolean
           id?: string
           iv?: string
           read_at?: string | null
           recipient_id?: string
           sender_id?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      dm_public_keys: {
+        Row: {
+          created_at: string
+          key_version: number
+          public_key: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          key_version?: number
+          public_key: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          key_version?: number
+          public_key?: Json
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
