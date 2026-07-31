@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
+import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
 
 export const Route = createFileRoute("/_authenticated/edit/$slug")({
   head: () => ({ meta: [{ title: "Edit post — Pixelabs.in" }] }),
@@ -41,6 +42,7 @@ function EditPost() {
   const [cover, setCover] = useState("");
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [isPrivate, setIsPrivate] = useState(false);
+  const [wasPrivate, setWasPrivate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -70,6 +72,7 @@ function EditPost() {
       setCover(post.cover_image_url ?? "");
       setCategoryId(post.category_id ?? undefined);
       setIsPrivate(post.is_private ?? false);
+      setWasPrivate(post.is_private ?? false);
       setCategories(cats ?? []);
       setLoading(false);
     })();
@@ -94,6 +97,10 @@ function EditPost() {
     }).eq("id", postId);
     setBusy(false);
     if (error) return toast.error(error.message);
+    if (wasPrivate && !isPrivate) {
+      void notifyPublishedContent({ data: { kind: "post", id: postId } }).catch(() => undefined);
+    }
+    setWasPrivate(isPrivate);
     toast.success("Post updated");
     navigate({ to: "/post/$slug", params: { slug } });
   }

@@ -11,7 +11,7 @@ const SITE_NAME = "pixelabs-in"
 const SENDER_DOMAIN = "notify.pixelabs.in"
 // FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
 // Can be the root domain when display_from_root is enabled — this is cosmetic only.
-const FROM_DOMAIN = "www.pixelabs.in"
+const FROM_DOMAIN = SENDER_DOMAIN
 
 function redactEmail(email: string | null | undefined): string {
   if (!email) return '***'
@@ -293,7 +293,7 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
           payload: {
             message_id: messageId,
             to: effectiveRecipient,
-            from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
+            from: `Pixelabs.in <noreply@${FROM_DOMAIN}>`,
             sender_domain: SENDER_DOMAIN,
             subject: resolvedSubject,
             html,

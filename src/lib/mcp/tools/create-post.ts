@@ -19,12 +19,16 @@ export default defineTool({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
+    const userId = ctx.getUserId();
+    if (!userId) {
+      return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+    }
     const supabase = supabaseForUser(ctx);
     const published = publish === true;
     const { data, error } = await supabase
       .from("posts")
       .insert({
-        author_id: ctx.getUserId(),
+        author_id: userId,
         title,
         content,
         excerpt: excerpt ?? null,
@@ -36,6 +40,10 @@ export default defineTool({
       .select("id, slug, title, published")
       .single();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    if (published) {
+      const { broadcastPublishedContent } = await import("@/lib/push-broadcast.server");
+      await broadcastPublishedContent("post", data.id, userId).catch(() => undefined);
+    }
     return {
       content: [{ type: "text", text: JSON.stringify(data) }],
       structuredContent: { post: data },
