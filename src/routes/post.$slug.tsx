@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import { supabase } from "@/integrations/supabase/client";
 import { ReactionButtons } from "@/components/ReactionButtons";
+import { PostImages } from "@/components/ImageLightbox";
 import { ShareButton } from "@/components/ShareButton";
 import { Comments } from "@/components/Comments";
 import { ReportDialog } from "@/components/ReportDialog";
@@ -190,11 +191,7 @@ function PostPage() {
       </header>
 
       {post.cover_image_url && (
-        <img
-          src={post.cover_image_url}
-          alt=""
-          className="mt-8 aspect-[16/9] w-full rounded-lg object-cover"
-        />
+        <PostImages images={[post.cover_image_url]} className="mt-8" />
       )}
 
       <div className="prose-post mt-10">
