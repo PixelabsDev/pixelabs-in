@@ -54,7 +54,21 @@ export function FollowButton({
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
       await queryClient.invalidateQueries({ queryKey: ["follow-counts"] });
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Couldn't update follow"),
+    onError: (err: unknown) => {
+      const raw =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err && "message" in err
+            ? String((err as { message: unknown }).message)
+            : "";
+      const restricted = /row-level security|violates|policy/i.test(raw);
+      toast.error(
+        restricted
+          ? "Your account is restricted right now, so you can't follow people."
+          : raw || "Couldn't update follow",
+      );
+    },
+
   });
 
   if (!me || me === userId) return null;
