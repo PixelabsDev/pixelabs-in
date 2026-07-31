@@ -9,11 +9,32 @@ import type { FeedItem } from "@/lib/feed";
 
 function Meta({ item }: { item: FeedItem }) {
   const name = item.author?.display_name ?? "Writer";
+  const username = item.author?.username ?? null;
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-      <span className="truncate font-semibold">{name}</span>
-      {item.author?.username && (
-        <span className="hidden truncate text-muted-foreground sm:inline">@{item.author.username}</span>
+      {username ? (
+        <Link
+          to="/u/$username"
+          params={{ username }}
+          search={{ tab: undefined }}
+          className="truncate font-semibold hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {name}
+        </Link>
+      ) : (
+        <span className="truncate font-semibold">{name}</span>
+      )}
+      {username && (
+        <Link
+          to="/u/$username"
+          params={{ username }}
+          search={{ tab: undefined }}
+          className="hidden truncate text-muted-foreground hover:underline sm:inline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          @{username}
+        </Link>
       )}
       <span className="text-muted-foreground">·</span>
       <span className="shrink-0 text-xs text-muted-foreground">
