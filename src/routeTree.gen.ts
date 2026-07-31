@@ -16,7 +16,9 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
+import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SupportIndexRouteImport } from './routes/support.index'
@@ -83,9 +85,19 @@ const GuidelinesRoute = GuidelinesRouteImport.update({
   path: '/guidelines',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExploreRoute = ExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArticlesRoute = ArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -249,7 +261,9 @@ const AuthenticatedAdminTicketsIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRoute
+  '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/privacy': typeof PrivacyRoute
@@ -288,7 +302,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRoute
+  '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/privacy': typeof PrivacyRoute
@@ -328,7 +344,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRoute
+  '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/privacy': typeof PrivacyRoute
@@ -369,7 +387,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/articles'
     | '/auth'
+    | '/explore'
     | '/guidelines'
     | '/mcp'
     | '/privacy'
@@ -408,7 +428,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/articles'
     | '/auth'
+    | '/explore'
     | '/guidelines'
     | '/mcp'
     | '/privacy'
@@ -447,7 +469,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/articles'
     | '/auth'
+    | '/explore'
     | '/guidelines'
     | '/mcp'
     | '/privacy'
@@ -488,7 +512,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  ArticlesRoute: typeof ArticlesRoute
   AuthRoute: typeof AuthRoute
+  ExploreRoute: typeof ExploreRoute
   GuidelinesRoute: typeof GuidelinesRoute
   McpRoute: typeof McpRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -565,11 +591,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidelinesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore': {
+      id: '/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/articles': {
+      id: '/articles'
+      path: '/articles'
+      fullPath: '/articles'
+      preLoaderRoute: typeof ArticlesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -830,7 +870,9 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  ArticlesRoute: ArticlesRoute,
   AuthRoute: AuthRoute,
+  ExploreRoute: ExploreRoute,
   GuidelinesRoute: GuidelinesRoute,
   McpRoute: McpRoute,
   PrivacyRoute: PrivacyRoute,
