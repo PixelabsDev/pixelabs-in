@@ -11,6 +11,9 @@ import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import type { FeedAuthor } from "@/lib/feed";
+import { Poll } from "@/components/Poll";
+import { LinkPreview, firstUrl } from "@/components/LinkPreview";
+import { FollowButton } from "@/components/FollowButton";
 
 export const Route = createFileRoute("/note/$id")({
   head: () => ({
@@ -68,7 +71,8 @@ async function fetchThread(id: string) {
   };
 }
 
-function NoteBody({ row }: { row: NoteRow & { author: FeedAuthor | null } }) {
+function NoteBody({ row, showPoll }: { row: NoteRow & { author: FeedAuthor | null }; showPoll?: boolean }) {
+  const url = firstUrl(row.body);
   return (
     <div className="flex gap-3">
       <Avatar profile={row.author} className="h-10 w-10 shrink-0" />
@@ -79,8 +83,13 @@ function NoteBody({ row }: { row: NoteRow & { author: FeedAuthor | null } }) {
           <span className="shrink-0 text-xs text-muted-foreground">
             {formatDistanceToNow(new Date(row.created_at), { addSuffix: true })}
           </span>
+          <span className="ml-auto shrink-0">
+            <FollowButton userId={row.author_id} />
+          </span>
         </div>
         <p className="mt-1.5 whitespace-pre-wrap text-[0.95rem] leading-relaxed">{row.body}</p>
+        {url && <LinkPreview url={url} />}
+        {showPoll && <Poll noteId={row.id} />}
         {(row.image_urls ?? []).length > 0 && (
           <div className={(row.image_urls ?? []).length > 1 ? "mt-3 grid grid-cols-2 gap-2" : "mt-3"}>
             {(row.image_urls ?? []).map((url) => (
@@ -122,7 +131,7 @@ function NotePage() {
       {thread.data && (
         <>
           <article className="rounded-2xl border border-border bg-card p-4">
-            <NoteBody row={thread.data.note} />
+            <NoteBody row={thread.data.note} showPoll />
             <FeedActions
               target="note"
               id={thread.data.note.id}

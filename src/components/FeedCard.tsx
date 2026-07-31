@@ -3,6 +3,8 @@ import { formatDistanceToNow } from "date-fns";
 import { Lock, Clock } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { FeedActions } from "@/components/FeedActions";
+import { Poll } from "@/components/Poll";
+import { LinkPreview, firstUrl } from "@/components/LinkPreview";
 import type { FeedItem } from "@/lib/feed";
 
 function Meta({ item }: { item: FeedItem }) {
@@ -53,6 +55,11 @@ export function FeedCard({ item }: { item: FeedItem }) {
                 ))}
               </div>
             )}
+            {(() => {
+              const url = firstUrl(item.body);
+              return url ? <LinkPreview url={url} /> : null;
+            })()}
+            <Poll noteId={item.id} />
             <FeedActions
               target="note"
               id={item.id}
