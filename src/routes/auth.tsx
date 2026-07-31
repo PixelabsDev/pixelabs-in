@@ -402,12 +402,15 @@ interface PasswordSectionProps {
   mode?: "signin" | "signup" | "forgot";
   name?: string;
   setName?: (v: string) => void;
+  turnstile: React.ReactNode;
+  verified: boolean;
 }
 
 function PasswordSection({
   busy, email, setEmail, password, setPassword,
   onSubmit, onGoogle, onForgot,
   mode = "signin", name = "", setName,
+  turnstile, verified,
 }: PasswordSectionProps) {
   return (
     <>
