@@ -13,6 +13,7 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { PostOwnerActions } from "@/components/PostOwnerActions";
 import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
+import { AppShell } from "@/components/shell/AppShell";
 
 const SITE_URL = "https://www.pixelabs.in";
 
@@ -142,7 +143,12 @@ function PostPage() {
     return () => { cancelled = true; };
   }, [slug]);
 
-  if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
+  if (loading)
+    return (
+      <AppShell>
+        <div className="py-24 text-center text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   if (missing) throw notFound();
   if (!post) return null;
 
@@ -152,7 +158,8 @@ function PostPage() {
   const date = post.published_at ?? post.created_at;
 
   return (
-    <main className="mx-auto max-w-2xl px-5 pb-24 pt-10">
+    <AppShell>
+      <article className="pb-24 pt-6">
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
 
       <header className="mt-6">
@@ -235,6 +242,7 @@ function PostPage() {
       )}
 
       <Comments postId={post.id} />
-    </main>
+      </article>
+    </AppShell>
   );
 }
