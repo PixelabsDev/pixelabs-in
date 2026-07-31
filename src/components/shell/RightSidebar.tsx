@@ -68,10 +68,17 @@ export function RightSidebar() {
         {(people.data ?? []).map((p) => (
           <div key={p.id} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
             <Avatar profile={p} className="h-8 w-8 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{p.display_name ?? "Writer"}</p>
-              <p className="truncate text-xs text-muted-foreground">@{p.username ?? "user"}</p>
-            </div>
+            {p.username ? (
+              <Link to="/u/$username" params={{ username: p.username }} search={{ tab: undefined }} className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium hover:underline">{p.display_name ?? "Writer"}</p>
+                <p className="truncate text-xs text-muted-foreground">@{p.username}</p>
+              </Link>
+            ) : (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{p.display_name ?? "Writer"}</p>
+                <p className="truncate text-xs text-muted-foreground">@user</p>
+              </div>
+            )}
             <FollowButton userId={p.id} className="h-7 shrink-0 gap-1 rounded-full px-2.5 text-xs" />
           </div>
         ))}
