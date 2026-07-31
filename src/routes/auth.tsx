@@ -351,6 +351,8 @@ function AuthPage() {
             mode={mode}
             name={name}
             setName={setName}
+            turnstile={turnstile}
+            verified={!!tsToken}
           />
         </div>
       )}
