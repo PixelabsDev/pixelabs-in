@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { verifyTurnstile } from "./turnstile.server";
 import type { Database } from "@/integrations/supabase/types";
 
 const CATEGORIES = ["question", "bug", "pulse", "data_deletion", "other"] as const;
@@ -91,12 +92,14 @@ const newTicketSchema = z.object({
   title: z.string().trim().min(3).max(200),
   body: z.string().trim().min(1).max(5000),
   isPublic: z.boolean().optional(),
+  turnstileToken: z.string().min(1).max(4096),
 });
 
 export const createTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => newTicketSchema.parse(d))
   .handler(async ({ data, context }) => {
+    await verifyTurnstile(data.turnstileToken);
     // pulse + data_deletion are always private
     const canBePublic = data.category === "question" || data.category === "bug";
     const is_public = canBePublic && !!data.isPublic;
