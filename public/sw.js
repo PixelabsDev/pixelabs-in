@@ -16,6 +16,7 @@ self.addEventListener("push", (event) => {
     body: payload.body || "",
     icon: payload.icon || "/favicon.svg",
     badge: "/favicon.svg",
+    image: payload.image || undefined,
     tag: payload.tag || undefined,
     data: { url: payload.url || "/" },
   };
