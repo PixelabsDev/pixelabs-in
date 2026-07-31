@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import type { FeedAuthor } from "@/lib/feed";
+import { PushToggle } from "@/components/PushPrompt";
 
 export const Route = createFileRoute("/notifications")({
   head: () => ({
@@ -105,6 +106,7 @@ function NotificationsPage() {
   return (
     <AppShell>
       <h1 className="mb-4 font-display text-2xl font-semibold tracking-tight">Notifications</h1>
+      <PushToggle />
       <div className="space-y-2">
         {activity.isPending && [0, 1, 2].map((i) => (
           <div key={i} className="h-16 animate-pulse rounded-2xl border border-border bg-card" />

@@ -31,6 +31,48 @@ async function sendEmailViaInternalRoute(args: {
 
 
 
+const SANCTION_LABELS: Record<string, string> = {
+  temp_ban: "Temporary ban",
+  perm_ban: "Permanent ban",
+  age_restrict: "Age restriction (18+)",
+  warning: "Warning",
+};
+
+async function notifySanction(
+  userId: string,
+  kind: "applied" | "lifted",
+  opts: { type: string; reason?: string | null; expiresAt?: string | null },
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: userResp } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const email = userResp?.user?.email;
+    if (!email) return { ok: false, error: "no_email" };
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", userId)
+      .maybeSingle();
+    const label = SANCTION_LABELS[opts.type] ?? "Account restriction";
+    return await sendEmailViaInternalRoute({
+      templateName: kind === "applied" ? "sanction-applied" : "sanction-lifted",
+      recipientEmail: email,
+      idempotencyKey: `sanction-${kind}-${userId}-${Date.now()}`,
+      templateData: {
+        siteName: "Pixelabs.in",
+        displayName: profile?.display_name ?? profile?.username ?? "there",
+        sanctionLabel: label,
+        reason: opts.reason ?? "",
+        expiresAt: opts.expiresAt
+          ? new Date(opts.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+          : "",
+      },
+    });
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "notify_failed" };
+  }
+}
+
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase
     .from("user_roles")
@@ -300,7 +342,13 @@ export const adminSanctionUser = createServerFn({ method: "POST" })
         .eq("id", data.userId);
     }
     await logAction(context.userId, `sanction_${data.type}`, "user", data.userId, data.reason ?? null);
-    return { ok: true };
+
+    const mail = await notifySanction(data.userId, "applied", {
+      type: data.type,
+      reason: data.reason ?? null,
+      expiresAt: expires_at,
+    });
+    return { ok: true, emailed: mail.ok, emailError: mail.error };
   });
 
 export const adminLiftSanction = createServerFn({ method: "POST" })
@@ -325,7 +373,12 @@ export const adminLiftSanction = createServerFn({ method: "POST" })
         .eq("id", sanction.user_id);
     }
     await logAction(context.userId, "sanction_lifted", "sanction", data.sanctionId, null);
-    return { ok: true };
+
+    let mail: { ok: boolean; error?: string } = { ok: false, error: "no_user" };
+    if (sanction?.user_id) {
+      mail = await notifySanction(sanction.user_id, "lifted", { type: sanction.type });
+    }
+    return { ok: true, emailed: mail.ok, emailError: mail.error };
   });
 
 export const listAllPostsForMod = createServerFn({ method: "GET" })
