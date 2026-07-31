@@ -110,7 +110,7 @@ export const listConversations = createServerFn({ method: "GET" })
       supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
     ]);
     const profileMap = new Map((profiles ?? []).map((p) => [p.id, p as DMPartner]));
-    const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as PublicJwk]));
+    const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as unknown as PublicJwk]));
 
     const conversations = await Promise.all(
       Array.from(byPartner.entries()).map(async ([partnerId, entry]) => ({
@@ -192,7 +192,7 @@ export const getConversation = createServerFn({ method: "POST" })
     return {
       partner: partner as DMPartner,
       canMessage: mutual === true,
-      partnerPublicKey: (keyRow?.public_key ?? null) as PublicJwk | null,
+      partnerPublicKey: (keyRow?.public_key ?? null) as unknown as PublicJwk | null,
       messages,
     };
   });
