@@ -23,6 +23,7 @@ import { Route as SupportIndexRouteImport } from './routes/support.index'
 import { Route as SupportNewRouteImport } from './routes/support.new'
 import { Route as SupportIdRouteImport } from './routes/support.$id'
 import { Route as PostSlugRouteImport } from './routes/post.$slug'
+import { Route as NoteIdRouteImport } from './routes/note.$id'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedNewRouteImport } from './routes/_authenticated/new'
@@ -114,6 +115,11 @@ const SupportIdRoute = SupportIdRouteImport.update({
 const PostSlugRoute = PostSlugRouteImport.update({
   id: '/post/$slug',
   path: '/post/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoteIdRoute = NoteIdRouteImport.update({
+  id: '/note/$id',
+  path: '/note/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
@@ -257,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/new': typeof AuthenticatedNewRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/note/$id': typeof NoteIdRoute
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
@@ -294,6 +301,7 @@ export interface FileRoutesByTo {
   '/new': typeof AuthenticatedNewRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/note/$id': typeof NoteIdRoute
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/_authenticated/new': typeof AuthenticatedNewRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/note/$id': typeof NoteIdRoute
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
@@ -374,6 +383,7 @@ export interface FileRouteTypes {
     | '/new'
     | '/profile'
     | '/email/unsubscribe'
+    | '/note/$id'
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
@@ -411,6 +421,7 @@ export interface FileRouteTypes {
     | '/new'
     | '/profile'
     | '/email/unsubscribe'
+    | '/note/$id'
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/_authenticated/new'
     | '/_authenticated/profile'
     | '/email/unsubscribe'
+    | '/note/$id'
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
@@ -487,6 +499,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
+  NoteIdRoute: typeof NoteIdRoute
   PostSlugRoute: typeof PostSlugRoute
   SupportIdRoute: typeof SupportIdRoute
   SupportNewRoute: typeof SupportNewRoute
@@ -599,6 +612,13 @@ declare module '@tanstack/react-router' {
       path: '/post/$slug'
       fullPath: '/post/$slug'
       preLoaderRoute: typeof PostSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/note/$id': {
+      id: '/note/$id'
+      path: '/note/$id'
+      fullPath: '/note/$id'
+      preLoaderRoute: typeof NoteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/email/unsubscribe': {
@@ -822,6 +842,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
+  NoteIdRoute: NoteIdRoute,
   PostSlugRoute: PostSlugRoute,
   SupportIdRoute: SupportIdRoute,
   SupportNewRoute: SupportNewRoute,
@@ -838,13 +859,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
