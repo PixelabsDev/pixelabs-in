@@ -96,7 +96,11 @@ export function Composer({
       }
 
       if (created && !parentId && !isPrivate) {
-        void notifyPublishedContent({ data: { kind: "note", id: created.id } }).catch(() => undefined);
+        try {
+          await notifyPublishedContent({ data: { kind: "note", id: created.id } });
+        } catch (notificationError) {
+          console.warn("Post saved, but its push broadcast failed", notificationError);
+        }
       }
 
       setPollOptions(null);

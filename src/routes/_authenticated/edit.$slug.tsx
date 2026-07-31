@@ -95,11 +95,18 @@ function EditPost() {
       category_id: categoryId || null,
       is_private: isPrivate,
     }).eq("id", postId);
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    if (wasPrivate && !isPrivate) {
-      void notifyPublishedContent({ data: { kind: "post", id: postId } }).catch(() => undefined);
+    if (error) {
+      setBusy(false);
+      return toast.error(error.message);
     }
+    if (wasPrivate && !isPrivate) {
+      try {
+        await notifyPublishedContent({ data: { kind: "post", id: postId } });
+      } catch (notificationError) {
+        console.warn("Article updated, but its push broadcast failed", notificationError);
+      }
+    }
+    setBusy(false);
     setWasPrivate(isPrivate);
     toast.success("Post updated");
     navigate({ to: "/post/$slug", params: { slug } });
