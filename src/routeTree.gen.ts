@@ -14,15 +14,20 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
+import { Route as ExploreRouteImport } from './routes/explore'
+import { Route as BookmarksRouteImport } from './routes/bookmarks'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SupportIndexRouteImport } from './routes/support.index'
 import { Route as SupportNewRouteImport } from './routes/support.new'
 import { Route as SupportIdRouteImport } from './routes/support.$id'
 import { Route as PostSlugRouteImport } from './routes/post.$slug'
+import { Route as NoteIdRouteImport } from './routes/note.$id'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedNewRouteImport } from './routes/_authenticated/new'
@@ -72,6 +77,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -82,9 +92,24 @@ const GuidelinesRoute = GuidelinesRouteImport.update({
   path: '/guidelines',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExploreRoute = ExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookmarksRoute = BookmarksRouteImport.update({
+  id: '/bookmarks',
+  path: '/bookmarks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArticlesRoute = ArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -114,6 +139,11 @@ const SupportIdRoute = SupportIdRouteImport.update({
 const PostSlugRoute = PostSlugRouteImport.update({
   id: '/post/$slug',
   path: '/post/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoteIdRoute = NoteIdRouteImport.update({
+  id: '/note/$id',
+  path: '/note/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
@@ -243,9 +273,13 @@ const AuthenticatedAdminTicketsIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRoute
+  '/bookmarks': typeof BookmarksRoute
+  '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
+  '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -257,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/new': typeof AuthenticatedNewRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/note/$id': typeof NoteIdRoute
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
@@ -281,9 +316,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRoute
+  '/bookmarks': typeof BookmarksRoute
+  '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
+  '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -294,6 +333,7 @@ export interface FileRoutesByTo {
   '/new': typeof AuthenticatedNewRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/note/$id': typeof NoteIdRoute
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
@@ -320,9 +360,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRoute
+  '/bookmarks': typeof BookmarksRoute
+  '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
+  '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -334,6 +378,7 @@ export interface FileRoutesById {
   '/_authenticated/new': typeof AuthenticatedNewRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/note/$id': typeof NoteIdRoute
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
@@ -360,9 +405,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/articles'
     | '/auth'
+    | '/bookmarks'
+    | '/explore'
     | '/guidelines'
     | '/mcp'
+    | '/notifications'
     | '/privacy'
     | '/reset-password'
     | '/sitemap.xml'
@@ -374,6 +423,7 @@ export interface FileRouteTypes {
     | '/new'
     | '/profile'
     | '/email/unsubscribe'
+    | '/note/$id'
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
@@ -398,9 +448,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/articles'
     | '/auth'
+    | '/bookmarks'
+    | '/explore'
     | '/guidelines'
     | '/mcp'
+    | '/notifications'
     | '/privacy'
     | '/reset-password'
     | '/sitemap.xml'
@@ -411,6 +465,7 @@ export interface FileRouteTypes {
     | '/new'
     | '/profile'
     | '/email/unsubscribe'
+    | '/note/$id'
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
@@ -436,9 +491,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/articles'
     | '/auth'
+    | '/bookmarks'
+    | '/explore'
     | '/guidelines'
     | '/mcp'
+    | '/notifications'
     | '/privacy'
     | '/reset-password'
     | '/sitemap.xml'
@@ -450,6 +509,7 @@ export interface FileRouteTypes {
     | '/_authenticated/new'
     | '/_authenticated/profile'
     | '/email/unsubscribe'
+    | '/note/$id'
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
@@ -476,9 +536,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  ArticlesRoute: typeof ArticlesRoute
   AuthRoute: typeof AuthRoute
+  BookmarksRoute: typeof BookmarksRoute
+  ExploreRoute: typeof ExploreRoute
   GuidelinesRoute: typeof GuidelinesRoute
   McpRoute: typeof McpRoute
+  NotificationsRoute: typeof NotificationsRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -487,6 +551,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
+  NoteIdRoute: typeof NoteIdRoute
   PostSlugRoute: typeof PostSlugRoute
   SupportIdRoute: typeof SupportIdRoute
   SupportNewRoute: typeof SupportNewRoute
@@ -538,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mcp': {
       id: '/mcp'
       path: '/mcp'
@@ -552,11 +624,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidelinesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore': {
+      id: '/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bookmarks': {
+      id: '/bookmarks'
+      path: '/bookmarks'
+      fullPath: '/bookmarks'
+      preLoaderRoute: typeof BookmarksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/articles': {
+      id: '/articles'
+      path: '/articles'
+      fullPath: '/articles'
+      preLoaderRoute: typeof ArticlesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -599,6 +692,13 @@ declare module '@tanstack/react-router' {
       path: '/post/$slug'
       fullPath: '/post/$slug'
       preLoaderRoute: typeof PostSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/note/$id': {
+      id: '/note/$id'
+      path: '/note/$id'
+      fullPath: '/note/$id'
+      preLoaderRoute: typeof NoteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/email/unsubscribe': {
@@ -810,9 +910,13 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  ArticlesRoute: ArticlesRoute,
   AuthRoute: AuthRoute,
+  BookmarksRoute: BookmarksRoute,
+  ExploreRoute: ExploreRoute,
   GuidelinesRoute: GuidelinesRoute,
   McpRoute: McpRoute,
+  NotificationsRoute: NotificationsRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -822,6 +926,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
+  NoteIdRoute: NoteIdRoute,
   PostSlugRoute: PostSlugRoute,
   SupportIdRoute: SupportIdRoute,
   SupportNewRoute: SupportNewRoute,

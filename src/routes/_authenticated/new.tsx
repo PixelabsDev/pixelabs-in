@@ -62,6 +62,19 @@ function NewPost() {
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
+  // Draft handed over from a short post via "Expand to article".
+  useEffect(() => {
+    try {
+      const draft = sessionStorage.getItem("pixelabs:article-draft");
+      if (draft) {
+        setContent(draft);
+        setTitle(draft.split("\n")[0].slice(0, 80));
+        sessionStorage.removeItem("pixelabs:article-draft");
+        toast.success("Your post was loaded as a draft.");
+      }
+    } catch { /* storage blocked */ }
+  }, []);
+
   useEffect(() => {
     supabase
       .from("categories")

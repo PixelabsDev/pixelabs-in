@@ -1,0 +1,262 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export interface FeedAuthor {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+}
+
+export interface NoteItem {
+  kind: "note";
+  id: string;
+  created_at: string;
+  author_id: string;
+  author: FeedAuthor | null;
+  body: string;
+  image_urls: string[];
+  is_private: boolean;
+  category: { name: string; slug: string } | null;
+  like_count: number;
+  reply_count: number;
+  repost_count: number;
+}
+
+export interface ArticleItem {
+  kind: "article";
+  id: string;
+  created_at: string;
+  author_id: string;
+  author: FeedAuthor | null;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  cover_image_url: string | null;
+  is_private: boolean;
+  category: { name: string; slug: string } | null;
+  comment_count: number;
+  reading_minutes: number;
+}
+
+export type FeedItem = NoteItem | ArticleItem;
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export type FeedTab = "for-you" | "following" | "articles";
+
+function sortDesc(items: FeedItem[]) {
+  return items.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+}
+
+async function attachAuthors(items: FeedItem[]) {
+  const ids = Array.from(new Set(items.map((i) => i.author_id).filter(Boolean)));
+  if (!ids.length) return;
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, display_name, username, avatar_url")
+    .in("id", ids);
+  const map = new Map((data ?? []).map((p) => [p.id, p as FeedAuthor]));
+  items.forEach((i) => {
+    i.author = map.get(i.author_id) ?? null;
+  });
+}
+
+async function countMap(
+  table: "note_likes" | "reposts",
+  column: "note_id",
+  ids: string[],
+) {
+  const map = new Map<string, number>();
+  if (!ids.length) return map;
+  const { data } = await supabase.from(table).select(column).in(column, ids);
+  (data ?? []).forEach((row: Record<string, unknown>) => {
+    const key = row[column] as string;
+    if (key) map.set(key, (map.get(key) ?? 0) + 1);
+  });
+  return map;
+}
+
+export async function fetchCategories(): Promise<Category[]> {
+  const { data } = await supabase.from("categories").select("id, name, slug").order("name");
+  return (data ?? []) as Category[];
+}
+
+async function fetchNotes(opts: {
+  uid: string | null;
+  categoryId: string | null;
+  authorIds?: string[] | null;
+}): Promise<NoteItem[]> {
+  let q = supabase
+    .from("notes")
+    .select("id, body, image_urls, created_at, author_id, is_private, category:categories(name, slug)")
+    .is("parent_id", null)
+    .order("created_at", { ascending: false })
+    .limit(30);
+
+  if (opts.uid) q = q.or(`is_private.eq.false,author_id.eq.${opts.uid}`);
+  else q = q.eq("is_private", false);
+  if (opts.categoryId) q = q.eq("category_id", opts.categoryId);
+  if (opts.authorIds) {
+    if (!opts.authorIds.length) return [];
+    q = q.in("author_id", opts.authorIds);
+  }
+
+  const { data, error } = await q;
+  if (error) throw error;
+
+  const rows = (data ?? []).map((r): NoteItem => ({
+    kind: "note",
+    id: r.id,
+    created_at: r.created_at,
+    author_id: r.author_id,
+    author: null,
+    body: r.body,
+    image_urls: r.image_urls ?? [],
+    is_private: r.is_private,
+    category: (r as { category: { name: string; slug: string } | null }).category ?? null,
+    like_count: 0,
+    reply_count: 0,
+    repost_count: 0,
+  }));
+
+  const ids = rows.map((r) => r.id);
+  if (ids.length) {
+    const [likes, reposts, replies] = await Promise.all([
+      countMap("note_likes", "note_id", ids),
+      countMap("reposts", "note_id", ids),
+      supabase.from("notes").select("parent_id").in("parent_id", ids),
+    ]);
+    const replyCounts = new Map<string, number>();
+    (replies.data ?? []).forEach((r) => {
+      if (r.parent_id) replyCounts.set(r.parent_id, (replyCounts.get(r.parent_id) ?? 0) + 1);
+    });
+    rows.forEach((r) => {
+      r.like_count = likes.get(r.id) ?? 0;
+      r.repost_count = reposts.get(r.id) ?? 0;
+      r.reply_count = replyCounts.get(r.id) ?? 0;
+    });
+  }
+  return rows;
+}
+
+export function readingMinutes(text: string) {
+  return Math.max(1, Math.round(text.trim().split(/\s+/).length / 220));
+}
+
+async function fetchArticles(opts: {
+  uid: string | null;
+  categoryId: string | null;
+  authorIds?: string[] | null;
+}): Promise<ArticleItem[]> {
+  let q = supabase
+    .from("posts")
+    .select(
+      "id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)",
+    )
+    .eq("published", true)
+    .order("published_at", { ascending: false })
+    .limit(30);
+
+  if (opts.uid) q = q.or(`is_private.eq.false,author_id.eq.${opts.uid}`);
+  else q = q.eq("is_private", false);
+  if (opts.categoryId) q = q.eq("category_id", opts.categoryId);
+  if (opts.authorIds) {
+    if (!opts.authorIds.length) return [];
+    q = q.in("author_id", opts.authorIds);
+  }
+
+  const { data, error } = await q;
+  if (error) throw error;
+
+  const rows = (data ?? []).map((r): ArticleItem => ({
+    kind: "article",
+    id: r.id,
+    created_at: r.published_at ?? r.created_at,
+    author_id: r.author_id,
+    author: null,
+    slug: r.slug,
+    title: r.title,
+    excerpt: r.excerpt,
+    cover_image_url: r.cover_image_url,
+    is_private: r.is_private,
+    category: (r as { category: { name: string; slug: string } | null }).category ?? null,
+    comment_count: 0,
+    reading_minutes: readingMinutes(r.content ?? ""),
+  }));
+
+  const ids = rows.map((r) => r.id);
+  if (ids.length) {
+    const { data: cc } = await supabase.from("comments").select("post_id").in("post_id", ids);
+    const counts = new Map<string, number>();
+    (cc ?? []).forEach((r) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
+    rows.forEach((r) => (r.comment_count = counts.get(r.id) ?? 0));
+  }
+  return rows;
+}
+
+export async function fetchFeed(tab: FeedTab, categoryId: string | null): Promise<FeedItem[]> {
+  const { data: userData } = await supabase.auth.getUser();
+  const uid = userData.user?.id ?? null;
+
+  let authorIds: string[] | null = null;
+  if (tab === "following") {
+    if (!uid) return [];
+    const { data } = await supabase.from("follows").select("following_id").eq("follower_id", uid);
+    authorIds = (data ?? []).map((r) => r.following_id);
+  }
+
+  if (tab === "articles") {
+    const articles = await fetchArticles({ uid, categoryId, authorIds });
+    await attachAuthors(articles);
+    return sortDesc(articles);
+  }
+
+  const [notes, articles] = await Promise.all([
+    fetchNotes({ uid, categoryId, authorIds }),
+    fetchArticles({ uid, categoryId, authorIds }),
+  ]);
+  const merged: FeedItem[] = [...notes, ...articles];
+  await attachAuthors(merged);
+  return sortDesc(merged).slice(0, 40);
+}
+
+export async function fetchTrendingCategories() {
+  const { data } = await supabase
+    .from("notes")
+    .select("category:categories(name, slug)")
+    .not("category_id", "is", null)
+    .eq("is_private", false)
+    .limit(200);
+  const counts = new Map<string, { name: string; slug: string; count: number }>();
+  (data ?? []).forEach((r) => {
+    const c = (r as { category: { name: string; slug: string } | null }).category;
+    if (!c) return;
+    const prev = counts.get(c.slug);
+    counts.set(c.slug, { ...c, count: (prev?.count ?? 0) + 1 });
+  });
+  return Array.from(counts.values()).sort((a, b) => b.count - a.count).slice(0, 6);
+}
+
+export async function fetchFeaturedArticles() {
+  const { data } = await supabase
+    .from("posts")
+    .select("id, slug, title, published_at, created_at")
+    .eq("published", true)
+    .eq("is_private", false)
+    .order("published_at", { ascending: false })
+    .limit(4);
+  return data ?? [];
+}
+
+export async function fetchSuggestedPeople(uid: string | null) {
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, display_name, username, avatar_url")
+    .order("created_at", { ascending: false })
+    .limit(6);
+  return (data ?? []).filter((p) => p.id !== uid).slice(0, 4) as FeedAuthor[];
+}
