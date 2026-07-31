@@ -103,7 +103,7 @@ function AuthPage() {
           email,
           password,
           options: {
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: `${window.location.origin}${safeRedirectPath() ?? ""}`,
             data: { display_name: name || email.split("@")[0] },
           },
         });
@@ -175,7 +175,7 @@ function AuthPage() {
     setBusy(true);
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+        redirect_uri: `${window.location.origin}${safeRedirectPath() ?? ""}`,
       });
       if (result.error) {
         toast.error(result.error.message);
