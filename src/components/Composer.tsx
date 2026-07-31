@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/Avatar";
 import type { Category } from "@/lib/feed";
+import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
 
 const MAX_LEN = 1000;
 
@@ -92,6 +93,10 @@ export function Composer({
           choices.map((label, position) => ({ note_id: created.id, label: label.slice(0, 80), position })),
         );
         if (pollError) throw pollError;
+      }
+
+      if (created && !parentId && !isPrivate) {
+        void notifyPublishedContent({ data: { kind: "note", id: created.id } }).catch(() => undefined);
       }
 
       setPollOptions(null);
