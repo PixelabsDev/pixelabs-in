@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Home, Compass, Newspaper, Bell, Bookmark, UserRound, Shield, PenLine } from "lucide-react";
+import { Home, Compass, Search, Newspaper, Bell, Bookmark, UserRound, Shield, PenLine } from "lucide-react";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 
