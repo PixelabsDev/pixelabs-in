@@ -100,3 +100,32 @@ export async function broadcastPublishedContent(
 
   return { sent, failed };
 }
+
+/** Send a push notification to every device of a single user. */
+export async function pushToUser(
+  userId: string,
+  message: { title: string; body?: string; url?: string; tag?: string; icon?: string },
+): Promise<{ sent: number; failed: number }> {
+  const { data: subscriptions } = await supabaseAdmin
+    .from("push_subscriptions")
+    .select("endpoint, p256dh, auth")
+    .eq("user_id", userId);
+
+  const targets = subscriptions ?? [];
+  if (!targets.length) return { sent: 0, failed: 0 };
+
+  let sent = 0;
+  let failed = 0;
+  const expired: string[] = [];
+  const results = await Promise.all(targets.map((target) => sendWebPush(target, message)));
+  results.forEach((result, index) => {
+    if (result.ok) sent += 1;
+    else failed += 1;
+    if (result.expired) expired.push(targets[index].endpoint);
+  });
+
+  if (expired.length > 0) {
+    await supabaseAdmin.from("push_subscriptions").delete().in("endpoint", expired);
+  }
+  return { sent, failed };
+}
