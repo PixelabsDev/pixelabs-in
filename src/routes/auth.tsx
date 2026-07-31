@@ -117,7 +117,9 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     try {
+      const token = requireToken();
       if (mode === "signup") {
+        await verifyTurnstileFn({ data: { token } });
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -130,7 +132,7 @@ function AuthPage() {
         toast.success("Welcome! You're signed in.");
         await navigateAfterSignIn();
       } else if (mode === "forgot") {
-        await checkRateLimitFn({ data: { email, action: "reset" } });
+        await checkRateLimitFn({ data: { email, action: "reset", turnstileToken: token } });
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
@@ -138,6 +140,7 @@ function AuthPage() {
         toast.success("Check your email for a reset link.");
         setMode("signin");
       } else {
+        await verifyTurnstileFn({ data: { token } });
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         await navigateAfterSignIn();
@@ -145,6 +148,7 @@ function AuthPage() {
     } catch (err: any) {
       toast.error(err?.message ?? "Something went wrong");
     } finally {
+      resetTurnstile();
       setBusy(false);
     }
   }
@@ -154,7 +158,8 @@ function AuthPage() {
     if (!email) return;
     setBusy(true);
     try {
-      await checkRateLimitFn({ data: { email, action: "otp" } });
+      const token = requireToken();
+      await checkRateLimitFn({ data: { email, action: "otp", turnstileToken: token } });
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: { shouldCreateUser: false },
@@ -167,6 +172,7 @@ function AuthPage() {
     } catch (err: any) {
       toast.error(err?.message ?? "Couldn't send code");
     } finally {
+      resetTurnstile();
       setBusy(false);
     }
   }
