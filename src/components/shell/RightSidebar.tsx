@@ -4,6 +4,7 @@ import { TrendingUp, Sparkles, Users } from "lucide-react";
 import { fetchTrendingCategories, fetchFeaturedArticles, fetchSuggestedPeople } from "@/lib/feed";
 import { useAuth } from "@/lib/useAuth";
 import { Avatar } from "@/components/Avatar";
+import { FollowButton } from "@/components/FollowButton";
 
 function Panel({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
   return (
