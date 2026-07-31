@@ -63,6 +63,7 @@ function NewTicket() {
     } catch (err: any) {
       toast.error(err?.message ?? "Failed to create ticket");
     } finally {
+      tsRef.current?.reset();
       setBusy(false);
     }
   }
