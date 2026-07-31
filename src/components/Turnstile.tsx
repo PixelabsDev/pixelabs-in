@@ -78,13 +78,7 @@ export function TurnstileWidget({ onToken, handleRef, className }: Props) {
     };
   }, []);
 
-  return (
-    <div
-      id={domId}
-      ref={containerRef}
-      className={`cf-turnstile ${className ?? ""}`}
-      data-sitekey={TURNSTILE_SITE_KEY}
-      data-action={TURNSTILE_ACTION}
-    />
-  );
+  // No `cf-turnstile` class / data-sitekey here on purpose: that would make the
+  // Cloudflare script auto-render a second widget on top of the explicit one.
+  return <div id={domId} ref={containerRef} className={className} />;
 }
