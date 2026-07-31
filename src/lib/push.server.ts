@@ -5,6 +5,13 @@
 
 const enc = new TextEncoder();
 
+/** Copy into a plain ArrayBuffer so WebCrypto/fetch typings accept it. */
+function ab(a: Uint8Array): ArrayBuffer {
+  const out = new ArrayBuffer(a.length);
+  new Uint8Array(out).set(a);
+  return out;
+}
+
 function b64urlToBytes(s: string): Uint8Array {
   const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4));
   const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad);
@@ -63,13 +70,13 @@ async function vapidAuthHeader(audience: string): Promise<string> {
     )
   );
   const signingInput = `${header}.${payload}`;
-  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(signingInput));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, ab(enc.encode(signingInput)));
   return `vapid t=${signingInput}.${bytesToB64url(sig)}, k=${pub}`;
 }
 
 async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8);
+  const key = await crypto.subtle.importKey("raw", ab(ikm), "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: ab(salt), info: ab(info) }, key, length * 8);
   return new Uint8Array(bits);
 }
 
@@ -84,7 +91,7 @@ async function encryptPayload(
   const ephemeral = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", ephemeral.publicKey));
 
-  const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const uaKey = await crypto.subtle.importKey("raw", ab(uaPublic), { name: "ECDH", namedCurve: "P-256" }, false, []);
   const shared = new Uint8Array(
     await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, ephemeral.privateKey, 256)
   );
@@ -96,10 +103,10 @@ async function encryptPayload(
   const cekBytes = await hkdf(salt, prk, enc.encode("Content-Encoding: aes128gcm\0"), 16);
   const nonce = await hkdf(salt, prk, enc.encode("Content-Encoding: nonce\0"), 12);
 
-  const cek = await crypto.subtle.importKey("raw", cekBytes, "AES-GCM", false, ["encrypt"]);
+  const cek = await crypto.subtle.importKey("raw", ab(cekBytes), "AES-GCM", false, ["encrypt"]);
   const plaintext = concat(enc.encode(payload), new Uint8Array([2]));
   const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, tagLength: 128 }, cek, plaintext)
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv: ab(nonce), tagLength: 128 }, cek, ab(plaintext))
   );
 
   const rs = new Uint8Array(4);
@@ -140,7 +147,7 @@ export async function sendWebPush(
         TTL: "86400",
         Urgency: "normal",
       },
-      body,
+      body: ab(body),
     });
 
     return {
