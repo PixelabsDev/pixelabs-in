@@ -142,7 +142,12 @@ function PostPage() {
     return () => { cancelled = true; };
   }, [slug]);
 
-  if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
+  if (loading)
+    return (
+      <AppShell>
+        <div className="py-24 text-center text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   if (missing) throw notFound();
   if (!post) return null;
 
