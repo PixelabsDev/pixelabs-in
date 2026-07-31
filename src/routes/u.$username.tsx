@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, MessageCircle } from "lucide-react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
 import { FollowButton } from "@/components/FollowButton";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
 import {
@@ -139,12 +141,22 @@ function PublicProfilePage() {
         <div className="flex items-start gap-4">
           <Avatar profile={p} className="h-16 w-16" />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-xl font-semibold tracking-tight">
+            <h1 className="flex items-center gap-1.5 truncate font-display text-xl font-semibold tracking-tight">
               {p.display_name ?? "Writer"}
+              {p.verified && <VerifiedBadge className="h-5 w-5" />}
             </h1>
             {p.username && <p className="truncate text-sm text-muted-foreground">@{p.username}</p>}
           </div>
-          <FollowButton userId={p.id} size="default" className="gap-1.5 rounded-full" />
+          <div className="flex shrink-0 items-center gap-2">
+            {user && user.id !== p.id && p.username && (
+              <Button asChild size="icon" variant="outline" className="rounded-full">
+                <Link to="/messages/$username" params={{ username: p.username }} aria-label="Message">
+                  <MessageCircle className="h-4 w-4" />
+                </Link>
+              </Button>
+            )}
+            <FollowButton userId={p.id} size="default" className="gap-1.5 rounded-full" />
+          </div>
         </div>
         {p.bio && <p className="mt-3 whitespace-pre-wrap text-sm text-foreground/90">{p.bio}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">

@@ -3,6 +3,7 @@ import type { ArticleItem, FeedAuthor, FeedItem, NoteItem } from "@/lib/feed";
 import { readingMinutes } from "@/lib/feed";
 
 export interface PublicProfile extends FeedAuthor {
+  verified?: boolean;
   bio: string | null;
   created_at: string;
 }
@@ -10,7 +11,7 @@ export interface PublicProfile extends FeedAuthor {
 export async function fetchProfileByUsername(username: string): Promise<PublicProfile | null> {
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url, bio, created_at")
+    .select("id, display_name, username, avatar_url, bio, created_at, verified")
     .eq("username", username)
     .maybeSingle();
   return (data as PublicProfile) ?? null;
@@ -28,7 +29,7 @@ async function profilesByIds(ids: string[]): Promise<FeedAuthor[]> {
   if (!ids.length) return [];
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url")
+    .select("id, display_name, username, avatar_url, verified")
     .in("id", ids);
   return (data ?? []) as FeedAuthor[];
 }
@@ -161,7 +162,7 @@ export async function searchEverything(term: string, viewerId: string | null): P
   const [people, notes, posts] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, display_name, username, avatar_url")
+      .select("id, display_name, username, avatar_url, verified")
       .or(`display_name.ilike.${like},username.ilike.${like}`)
       .limit(8),
     supabase

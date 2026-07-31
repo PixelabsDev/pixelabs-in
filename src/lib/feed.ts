@@ -5,6 +5,7 @@ export interface FeedAuthor {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  verified?: boolean;
 }
 
 export interface NoteItem {
@@ -57,7 +58,7 @@ async function attachAuthors(items: FeedItem[]) {
   if (!ids.length) return;
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url")
+    .select("id, display_name, username, avatar_url, verified")
     .in("id", ids);
   const map = new Map((data ?? []).map((p) => [p.id, p as FeedAuthor]));
   items.forEach((i) => {
@@ -255,7 +256,7 @@ export async function fetchFeaturedArticles() {
 export async function fetchSuggestedPeople(uid: string | null) {
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url")
+    .select("id, display_name, username, avatar_url, verified")
     .order("created_at", { ascending: false })
     .limit(6);
   return (data ?? []).filter((p) => p.id !== uid).slice(0, 4) as FeedAuthor[];

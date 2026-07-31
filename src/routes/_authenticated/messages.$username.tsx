@@ -1,0 +1,160 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { format } from "date-fns";
+import { ArrowLeft, Lock, SendHorizonal } from "lucide-react";
+import { toast } from "sonner";
+import { AppShell } from "@/components/shell/AppShell";
+import { Avatar } from "@/components/Avatar";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/lib/useAuth";
+import { cn } from "@/lib/utils";
+import { getConversation, sendDirectMessage } from "@/lib/messages.functions";
+
+export const Route = createFileRoute("/_authenticated/messages/$username")({
+  head: ({ params }) => ({
+    meta: [
+      { title: `Chat with @${params.username} — Pixelabs.in` },
+      { name: "description", content: `Private encrypted conversation with @${params.username} on Pixelabs.in.` },
+      { name: "robots", content: "noindex" },
+      { property: "og:title", content: `Chat with @${params.username} — Pixelabs.in` },
+      { property: "og:description", content: "Private encrypted conversation on Pixelabs.in." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: ChatPage,
+});
+
+function ChatPage() {
+  const { username } = Route.useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const thread = useQuery({
+    queryKey: ["dm", "thread", username],
+    queryFn: () => getConversation({ data: { username } }),
+    refetchInterval: 15000,
+  });
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [thread.data?.messages.length]);
+
+  async function send() {
+    const partner = thread.data?.partner;
+    if (!partner || !body.trim()) return;
+    setSending(true);
+    try {
+      await sendDirectMessage({ data: { recipientId: partner.id, body } });
+      setBody("");
+      await queryClient.invalidateQueries({ queryKey: ["dm"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send the message.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const partner = thread.data?.partner ?? null;
+
+  return (
+    <AppShell>
+      <button
+        type="button"
+        onClick={() => navigate({ to: "/messages" })}
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" /> All messages
+      </button>
+
+      {thread.isPending && <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />}
+      {thread.data && !partner && (
+        <p className="py-12 text-center text-sm text-muted-foreground">This profile is unavailable.</p>
+      )}
+
+      {partner && (
+        <>
+          <header className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+            <Avatar profile={partner} className="h-10 w-10 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1 truncate text-sm font-semibold">
+                {partner.display_name ?? "Writer"}
+                {partner.verified && <VerifiedBadge />}
+              </p>
+              {partner.username && (
+                <Link
+                  to="/u/$username"
+                  params={{ username: partner.username }}
+                  search={{ tab: undefined }}
+                  className="truncate text-xs text-muted-foreground hover:underline"
+                >
+                  @{partner.username}
+                </Link>
+              )}
+            </div>
+            <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </header>
+
+          <div className="mt-4 space-y-2">
+            {thread.data?.messages.length === 0 && (
+              <p className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+                No messages yet. Say hello.
+              </p>
+            )}
+            {thread.data?.messages.map((m) => {
+              const mine = m.sender_id === user?.id;
+              return (
+                <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                  <div
+                    className={cn(
+                      "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+                      mine ? "bg-primary text-primary-foreground" : "border border-border bg-card",
+                    )}
+                  >
+                    <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                    <p className={cn("mt-1 text-[0.6rem]", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                      {format(new Date(m.created_at), "d MMM, HH:mm")}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={endRef} />
+          </div>
+
+          {thread.data?.canMessage ? (
+            <div className="sticky bottom-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-card p-2 lg:bottom-4">
+              <Textarea
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="Write an encrypted message…"
+                rows={1}
+                className="min-h-[42px] resize-none border-0 bg-transparent focus-visible:ring-0"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+              />
+              <Button size="icon" className="shrink-0 rounded-xl" onClick={send} disabled={sending || !body.trim()}>
+                <SendHorizonal className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <p className="mt-4 rounded-2xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+              You can message each other only when you both follow one another.
+            </p>
+          )}
+        </>
+      )}
+    </AppShell>
+  );
+}

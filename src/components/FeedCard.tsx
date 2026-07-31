@@ -6,6 +6,7 @@ import { FeedActions } from "@/components/FeedActions";
 import { Poll } from "@/components/Poll";
 import { LinkPreview, firstUrl } from "@/components/LinkPreview";
 import { OwnerMenu } from "@/components/OwnerMenu";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import type { FeedItem } from "@/lib/feed";
 
 function Meta({ item }: { item: FeedItem }) {
@@ -26,6 +27,7 @@ function Meta({ item }: { item: FeedItem }) {
       ) : (
         <span className="truncate font-semibold">{name}</span>
       )}
+      {item.author?.verified && <VerifiedBadge />}
       {username && (
         <Link
           to="/u/$username"
