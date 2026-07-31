@@ -144,9 +144,16 @@ function NewPost() {
       })
       .select("id, slug")
       .single();
+    if (error || !data) {
+      setBusy(false);
+      return toast.error(error?.message ?? "Couldn't publish");
+    }
+    try {
+      await notifyPublishedContent({ data: { kind: "post", id: data.id } });
+    } catch (notificationError) {
+      console.warn("Article saved, but its push broadcast failed", notificationError);
+    }
     setBusy(false);
-    if (error || !data) return toast.error(error?.message ?? "Couldn't publish");
-    void notifyPublishedContent({ data: { kind: "post", id: data.id } }).catch(() => undefined);
     toast.success("Published!");
     navigate({ to: "/post/$slug", params: { slug: data.slug } });
   }
