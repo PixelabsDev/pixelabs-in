@@ -1,6 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+export interface PublicJwk {
+  kty: string;
+  crv?: string;
+  x?: string;
+  y?: string;
+  ext?: boolean;
+  key_ops?: string[];
+}
+
 export interface DMPartner {
   id: string;
   username: string | null;
@@ -11,7 +20,7 @@ export interface DMPartner {
 
 export interface DMConversation {
   partner: DMPartner;
-  partner_public_key: unknown | null;
+  partner_public_key: PublicJwk | null;
   /** Legacy (server-encrypted) preview, or null for end-to-end encrypted threads. */
   last_message: string | null;
   last_ciphertext: string;
@@ -38,7 +47,7 @@ const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
 /** Publishes this device's public key so others can encrypt messages to me. */
 export const publishDmPublicKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { publicKey: unknown }) => {
+  .inputValidator((data: { publicKey: PublicJwk }) => {
     if (!data?.publicKey || typeof data.publicKey !== "object") throw new Error("A public key is required.");
     return { publicKey: data.publicKey };
   })
@@ -101,7 +110,7 @@ export const listConversations = createServerFn({ method: "GET" })
       supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
     ]);
     const profileMap = new Map((profiles ?? []).map((p) => [p.id, p as DMPartner]));
-    const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as unknown]));
+    const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as PublicJwk]));
 
     const conversations = await Promise.all(
       Array.from(byPartner.entries()).map(async ([partnerId, entry]) => ({
@@ -139,7 +148,7 @@ export const getConversation = createServerFn({ method: "POST" })
       return {
         partner: null,
         canMessage: false,
-        partnerPublicKey: null as unknown,
+        partnerPublicKey: null as PublicJwk | null,
         messages: [] as DMMessage[],
       };
 
@@ -183,7 +192,7 @@ export const getConversation = createServerFn({ method: "POST" })
     return {
       partner: partner as DMPartner,
       canMessage: mutual === true,
-      partnerPublicKey: (keyRow?.public_key ?? null) as unknown,
+      partnerPublicKey: (keyRow?.public_key ?? null) as PublicJwk | null,
       messages,
     };
   });
