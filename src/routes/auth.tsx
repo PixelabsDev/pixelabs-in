@@ -37,12 +37,29 @@ function AuthPage() {
   const search = Route.useSearch();
   const verifyEmailOtpFn = useServerFn(verifyEmailOtp);
   const checkRateLimitFn = useServerFn(checkAuthRateLimit);
+  const verifyTurnstileFn = useServerFn(verifyTurnstileToken);
   const [method, setMethod] = useState<"password" | "otp">("password");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Turnstile (bot verification). Tokens are single-use — reset after each attempt.
+  const [tsToken, setTsToken] = useState<string | null>(null);
+  const tsRef = useRef<TurnstileHandle | null>(null);
+  function resetTurnstile() {
+    setTsToken(null);
+    tsRef.current?.reset();
+  }
+  function requireToken() {
+    if (!tsToken) throw new Error("Please complete the bot verification challenge.");
+    return tsToken;
+  }
+  const turnstile = (
+    <TurnstileWidget onToken={setTsToken} handleRef={tsRef} className="min-h-[65px]" />
+  );
+
 
   // OTP-specific
   const [otpStep, setOtpStep] = useState<"email" | "code">("email");
