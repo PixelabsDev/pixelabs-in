@@ -460,7 +460,8 @@ function PasswordSection({
             <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
         )}
-        <Button type="submit" disabled={busy} className="h-11 w-full rounded-full">
+        {turnstile}
+        <Button type="submit" disabled={busy || !verified} className="h-11 w-full rounded-full">
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
         </Button>
       </form>
