@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LeftNav } from "@/components/shell/LeftNav";
 import { RightSidebar } from "@/components/shell/RightSidebar";
+import { PushPrompt } from "@/components/PushPrompt";
 
 /**
  * Three-column app shell: left navigation, centre canvas, right context panel.
@@ -12,7 +13,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="hidden lg:block">
         <LeftNav />
       </div>
-      <main className="min-w-0 pt-4">{children}</main>
+      <main className="min-w-0 pt-4">
+        <PushPrompt />
+        {children}
+      </main>
       <div className="hidden xl:block">
         <RightSidebar />
       </div>
