@@ -7,6 +7,7 @@ import { Poll } from "@/components/Poll";
 import { LinkPreview, firstUrl } from "@/components/LinkPreview";
 import { OwnerMenu } from "@/components/OwnerMenu";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { PostImages } from "@/components/ImageLightbox";
 import type { FeedItem } from "@/lib/feed";
 
 function Meta({ item }: { item: FeedItem }) {

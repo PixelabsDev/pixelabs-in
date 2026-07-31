@@ -15,6 +15,7 @@ import type { FeedAuthor } from "@/lib/feed";
 import { Poll } from "@/components/Poll";
 import { LinkPreview, firstUrl } from "@/components/LinkPreview";
 import { FollowButton } from "@/components/FollowButton";
+import { PostImages } from "@/components/ImageLightbox";
 
 export const Route = createFileRoute("/note/$id")({
   head: () => ({
@@ -91,13 +92,7 @@ function NoteBody({ row, showPoll }: { row: NoteRow & { author: FeedAuthor | nul
         <p className="mt-1.5 whitespace-pre-wrap text-[0.95rem] leading-relaxed">{row.body}</p>
         {url && <LinkPreview url={url} />}
         {showPoll && <Poll noteId={row.id} />}
-        {(row.image_urls ?? []).length > 0 && (
-          <div className={(row.image_urls ?? []).length > 1 ? "mt-3 grid grid-cols-2 gap-2" : "mt-3"}>
-            {(row.image_urls ?? []).map((url) => (
-              <img key={url} src={url} alt="" loading="lazy" className="max-h-80 w-full rounded-xl border border-border object-cover" />
-            ))}
-          </div>
-        )}
+        <PostImages images={row.image_urls ?? []} className="mt-3" />
       </div>
     </div>
   );
