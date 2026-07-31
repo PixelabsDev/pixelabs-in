@@ -260,6 +260,8 @@ function AuthPage() {
               onSubmit={submit}
               onGoogle={google}
               onForgot={() => setMode("forgot")}
+              turnstile={turnstile}
+              verified={!!tsToken}
             />
           </TabsContent>
           <TabsContent value="otp" className="mt-6">
@@ -279,7 +281,8 @@ function AuthPage() {
                     We'll email you a 6-digit code. Only existing accounts can sign in this way.
                   </p>
                 </div>
-                <Button type="submit" disabled={busy || !email} className="h-11 w-full rounded-full">
+                {turnstile}
+                <Button type="submit" disabled={busy || !email || !tsToken} className="h-11 w-full rounded-full">
                   {busy ? "Sending…" : "Send code"}
                 </Button>
               </form>
