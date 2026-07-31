@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createTicket } from "@/lib/support.functions";
@@ -13,6 +13,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 
 const searchSchema = z.object({
   category: z.enum(["question", "bug", "pulse", "data_deletion", "other"]).optional(),
@@ -45,6 +46,8 @@ function NewTicket() {
   const [body, setBody] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [tsToken, setTsToken] = useState<string | null>(null);
+  const tsRef = useRef<TurnstileHandle | null>(null);
 
   const canBePublic = category === "question" || category === "bug";
 
@@ -53,7 +56,8 @@ function NewTicket() {
     if (busy) return;
     setBusy(true);
     try {
-      const row = await create({ data: { category, title, body, isPublic: canBePublic && isPublic } });
+      if (!tsToken) throw new Error("Please complete the bot verification challenge.");
+      const row = await create({ data: { category, title, body, isPublic: canBePublic && isPublic, turnstileToken: tsToken } });
       toast.success("Ticket created");
       navigate({ to: "/support/$id", params: { id: row.id } });
     } catch (err: any) {
@@ -123,7 +127,9 @@ function NewTicket() {
           </div>
         )}
 
-        <Button type="submit" disabled={busy}>{busy ? "Submitting…" : "Submit ticket"}</Button>
+        <TurnstileWidget onToken={setTsToken} handleRef={tsRef} className="min-h-[65px]" />
+
+        <Button type="submit" disabled={busy || !tsToken}>{busy ? "Submitting…" : "Submit ticket"}</Button>
       </form>
     </main>
   );
