@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api/public/razorpay/webhook")({
           provider: "razorpay",
           event_id: request.headers.get("x-razorpay-event-id"),
           event_type: eventType,
-          payload: event as unknown as Record<string, unknown>,
+          payload: JSON.parse(raw),
         });
 
         if (entity?.id) {
