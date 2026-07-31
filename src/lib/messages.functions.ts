@@ -167,5 +167,26 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
       iv,
     });
     if (error) throw new Error(error.message);
+
+    try {
+      const { data: sender } = await supabase
+        .from("profiles")
+        .select("username, display_name, avatar_url")
+        .eq("id", userId)
+        .maybeSingle();
+      const { pushToUser } = await import("@/lib/push-broadcast.server");
+      const name = sender?.display_name ?? sender?.username ?? "Someone";
+      const preview = data.body.replace(/\s+/g, " ").trim();
+      await pushToUser(data.recipientId, {
+        title: `New message from ${name}`,
+        body: preview.length > 120 ? `${preview.slice(0, 117)}…` : preview,
+        url: sender?.username ? `/messages/${sender.username}` : "/messages",
+        tag: `dm-${userId}`,
+        icon: sender?.avatar_url ?? undefined,
+      });
+    } catch {
+      // notification failures must never block message delivery
+    }
+
     return { ok: true };
   });
