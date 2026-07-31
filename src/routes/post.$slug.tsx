@@ -242,6 +242,7 @@ function PostPage() {
       )}
 
       <Comments postId={post.id} />
-    </main>
+      </article>
+    </AppShell>
   );
 }
