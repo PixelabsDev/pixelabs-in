@@ -40,9 +40,9 @@ function UsersPage() {
 
   async function lift(id: string) {
     try {
-      await liftFn({ data: { sanctionId: id } });
+      const r: any = await liftFn({ data: { sanctionId: id } });
       await q.refetch();
-      toast.success("Sanction lifted");
+      toast.success(r?.emailed ? "Sanction lifted — user notified by email" : "Sanction lifted");
     } catch (err: any) {
       toast.error(err?.message ?? "Failed");
     }
