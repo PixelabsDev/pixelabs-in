@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -24,6 +25,7 @@ import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SupportIndexRouteImport } from './routes/support.index'
+import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as SupportNewRouteImport } from './routes/support.new'
 import { Route as SupportIdRouteImport } from './routes/support.$id'
 import { Route as PostSlugRouteImport } from './routes/post.$slug'
@@ -65,6 +67,11 @@ const TermsRoute = TermsRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -124,6 +131,11 @@ const IndexRoute = IndexRouteImport.update({
 const SupportIndexRoute = SupportIndexRouteImport.update({
   id: '/support/',
   path: '/support/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UUsernameRoute = UUsernameRouteImport.update({
+  id: '/u/$username',
+  path: '/u/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportNewRoute = SupportNewRouteImport.update({
@@ -282,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -295,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
+  '/u/$username': typeof UUsernameRoute
   '/support/': typeof SupportIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -325,6 +339,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -337,6 +352,7 @@ export interface FileRoutesByTo {
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
+  '/u/$username': typeof UUsernameRoute
   '/support': typeof SupportIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -369,6 +385,7 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -382,6 +399,7 @@ export interface FileRoutesById {
   '/post/$slug': typeof PostSlugRoute
   '/support/$id': typeof SupportIdRoute
   '/support/new': typeof SupportNewRoute
+  '/u/$username': typeof UUsernameRoute
   '/support/': typeof SupportIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -414,6 +432,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/privacy'
     | '/reset-password'
+    | '/search'
     | '/sitemap.xml'
     | '/terms'
     | '/unsubscribe'
@@ -427,6 +446,7 @@ export interface FileRouteTypes {
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
+    | '/u/$username'
     | '/support/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -457,6 +477,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/privacy'
     | '/reset-password'
+    | '/search'
     | '/sitemap.xml'
     | '/terms'
     | '/unsubscribe'
@@ -469,6 +490,7 @@ export interface FileRouteTypes {
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
+    | '/u/$username'
     | '/support'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -500,6 +522,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/privacy'
     | '/reset-password'
+    | '/search'
     | '/sitemap.xml'
     | '/terms'
     | '/unsubscribe'
@@ -513,6 +536,7 @@ export interface FileRouteTypes {
     | '/post/$slug'
     | '/support/$id'
     | '/support/new'
+    | '/u/$username'
     | '/support/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -545,6 +569,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
@@ -555,6 +580,7 @@ export interface RootRouteChildren {
   PostSlugRoute: typeof PostSlugRoute
   SupportIdRoute: typeof SupportIdRoute
   SupportNewRoute: typeof SupportNewRoute
+  UUsernameRoute: typeof UUsernameRoute
   SupportIndexRoute: typeof SupportIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -587,6 +613,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -671,6 +704,13 @@ declare module '@tanstack/react-router' {
       path: '/support'
       fullPath: '/support/'
       preLoaderRoute: typeof SupportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$username': {
+      id: '/u/$username'
+      path: '/u/$username'
+      fullPath: '/u/$username'
+      preLoaderRoute: typeof UUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support/new': {
@@ -919,6 +959,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
@@ -930,6 +971,7 @@ const rootRouteChildren: RootRouteChildren = {
   PostSlugRoute: PostSlugRoute,
   SupportIdRoute: SupportIdRoute,
   SupportNewRoute: SupportNewRoute,
+  UUsernameRoute: UUsernameRoute,
   SupportIndexRoute: SupportIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,

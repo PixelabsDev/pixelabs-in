@@ -132,9 +132,17 @@ function NotificationsPage() {
               </div>
             </div>
           );
-          return a.noteId
-            ? <Link key={a.id} to="/note/$id" params={{ id: a.noteId }} className="block">{row}</Link>
-            : <div key={a.id}>{row}</div>;
+          if (a.noteId) {
+            return <Link key={a.id} to="/note/$id" params={{ id: a.noteId }} className="block">{row}</Link>;
+          }
+          if (a.actor?.username) {
+            return (
+              <Link key={a.id} to="/u/$username" params={{ username: a.actor.username }} search={{ tab: undefined }} className="block">
+                {row}
+              </Link>
+            );
+          }
+          return <div key={a.id}>{row}</div>;
         })}
       </div>
     </AppShell>
