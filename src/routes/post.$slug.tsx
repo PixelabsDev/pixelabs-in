@@ -158,7 +158,8 @@ function PostPage() {
   const date = post.published_at ?? post.created_at;
 
   return (
-    <main className="mx-auto max-w-2xl px-5 pb-24 pt-10">
+    <AppShell>
+      <article className="pb-24 pt-6">
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
 
       <header className="mt-6">
