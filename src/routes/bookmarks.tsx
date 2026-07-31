@@ -35,20 +35,20 @@ async function fetchBookmarks(uid: string): Promise<FeedItem[]> {
   const [notesRes, postsRes] = await Promise.all([
     noteIds.length
       ? supabase.from("notes").select("id, body, image_urls, created_at, author_id, is_private, category:categories(name, slug)").in("id", noteIds)
-      : Promise.resolve({ data: [] as never[] }),
+      : Promise.resolve({ data: [] as unknown[] }),
     postIds.length
       ? supabase.from("posts").select("id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)").in("id", postIds)
-      : Promise.resolve({ data: [] as never[] }),
+      : Promise.resolve({ data: [] as unknown[] }),
   ]);
 
   const items: FeedItem[] = [
-    ...((notesRes.data ?? []) as Record<string, never>[]).map((r): FeedItem => ({
+    ...((notesRes.data ?? []) as unknown as Record<string, any>[]).map((r): FeedItem => ({
       kind: "note",
       id: r.id, created_at: r.created_at, author_id: r.author_id, author: null,
       body: r.body, image_urls: r.image_urls ?? [], is_private: r.is_private,
       category: r.category ?? null, like_count: 0, reply_count: 0, repost_count: 0,
     })),
-    ...((postsRes.data ?? []) as Record<string, never>[]).map((r): FeedItem => ({
+    ...((postsRes.data ?? []) as unknown as Record<string, any>[]).map((r): FeedItem => ({
       kind: "article",
       id: r.id, created_at: r.published_at ?? r.created_at, author_id: r.author_id, author: null,
       slug: r.slug, title: r.title, excerpt: r.excerpt, cover_image_url: r.cover_image_url,
