@@ -13,6 +13,7 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { PostOwnerActions } from "@/components/PostOwnerActions";
 import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
+import { AppShell } from "@/components/shell/AppShell";
 
 const SITE_URL = "https://www.pixelabs.in";
 
