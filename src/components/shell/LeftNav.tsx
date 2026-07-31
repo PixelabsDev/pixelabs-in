@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Home, Compass, Search, Newspaper, Bell, Bookmark, MessageCircle, UserRound, Shield, PenLine } from "lucide-react";
+import { Home, Compass, Search, Newspaper, Bell, Bookmark, MessageCircle, UserRound, Shield, PenLine, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 
@@ -11,8 +11,10 @@ export const NAV_ITEMS = [
   { to: "/messages", label: "Messages", icon: MessageCircle, exact: false },
   { to: "/notifications", label: "Notifications", icon: Bell, exact: false },
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark, exact: false },
+  { to: "/pro", label: "Pixelabs Pro", icon: Sparkles, exact: false },
   { to: "/profile", label: "Profile", icon: UserRound, exact: false },
 ] as const;
+
 
 export function LeftNav() {
   const { isAdmin } = useAuth();
