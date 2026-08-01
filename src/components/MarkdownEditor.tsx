@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 import {
   Bold,
   Italic,
@@ -101,11 +102,16 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         toast.error("Sign in to upload images.");
         return;
       }
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const optimized = await compressImage(file);
+      const ext = optimized.name.split(".").pop()?.toLowerCase() || "jpg";
       const path = `${u.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("post-images")
-        .upload(path, file, { contentType: file.type, upsert: false });
+        .upload(path, optimized, {
+          contentType: optimized.type,
+          upsert: false,
+          cacheControl: UPLOAD_CACHE_CONTROL,
+        });
       if (upErr) {
         toast.error(upErr.message);
         return;

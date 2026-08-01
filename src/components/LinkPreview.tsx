@@ -2,14 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
 import { fetchLinkPreview } from "@/lib/link-preview.functions";
 
-const URL_RE = /https?:\/\/[^\s<>")]+/i;
+export { firstUrl } from "@/lib/text";
 
-/** Returns the first http(s) link found in a body of text. */
-export function firstUrl(text: string): string | null {
-  const m = text.match(URL_RE);
-  if (!m) return null;
-  return m[0].replace(/[.,;:!?)]+$/, "");
-}
 
 export function LinkPreview({ url }: { url: string }) {
   const { data } = useQuery({

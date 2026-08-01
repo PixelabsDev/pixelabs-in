@@ -18,6 +18,14 @@ import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
 
+const FONT_CSS_HREF =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
+
+/** Attaches the webfont stylesheet after first paint so it never blocks render. */
+const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${JSON.stringify(
+  FONT_CSS_HREF,
+)};l.media='print';l.onload=function(){l.media='all'};document.head.appendChild(l);})();`;
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -98,7 +106,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://uwpyyujsprpbznmmnjqz.supabase.co" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" },
+      // Fonts are fetched without blocking first paint (see FONT_LOADER_SCRIPT);
+      // the system stack in styles.css covers the swap window.
+      { rel: "preload", as: "style", href: FONT_CSS_HREF },
     ],
   }),
   shellComponent: RootShell,
@@ -113,6 +123,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: FONT_LOADER_SCRIPT }} />
       </head>
       <body>
         {children}

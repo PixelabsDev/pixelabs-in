@@ -1,14 +1,24 @@
+import { Suspense, lazy } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { Lock, Clock } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { FeedActions } from "@/components/FeedActions";
-import { Poll } from "@/components/Poll";
-import { LinkPreview, firstUrl } from "@/components/LinkPreview";
-import { OwnerMenu } from "@/components/OwnerMenu";
+import { firstUrl } from "@/lib/text";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { PostImages } from "@/components/ImageLightbox";
 import type { FeedItem } from "@/lib/feed";
+
+// Secondary widgets: they render nothing until their data arrives, so keep
+// them out of the initial feed bundle.
+const Poll = lazy(() => import("@/components/Poll").then((m) => ({ default: m.Poll })));
+const LinkPreview = lazy(() =>
+  import("@/components/LinkPreview").then((m) => ({ default: m.LinkPreview })),
+);
+const OwnerMenu = lazy(() =>
+  import("@/components/OwnerMenu").then((m) => ({ default: m.OwnerMenu })),
+);
+
 
 function Meta({ item }: { item: FeedItem }) {
   const name = item.author?.display_name ?? "Writer";
@@ -63,17 +73,21 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
                   {item.category.name}
                 </span>
               )}
-              <OwnerMenu kind="note" id={item.id} authorId={item.author_id} />
+              <Suspense fallback={null}>
+                <OwnerMenu kind="note" id={item.id} authorId={item.author_id} />
+              </Suspense>
             </div>
             <Link to="/note/$id" params={{ id: item.id }} className="mt-1.5 block">
               <p className="whitespace-pre-wrap text-[0.95rem] leading-relaxed">{item.body}</p>
             </Link>
             <PostImages images={item.image_urls} className="mt-3" priority={priority} />
-            {(() => {
-              const url = firstUrl(item.body);
-              return url ? <LinkPreview url={url} /> : null;
-            })()}
-            <Poll noteId={item.id} />
+            <Suspense fallback={null}>
+              {(() => {
+                const url = firstUrl(item.body);
+                return url ? <LinkPreview url={url} /> : null;
+              })()}
+              <Poll noteId={item.id} />
+            </Suspense>
             <FeedActions
               target="note"
               id={item.id}
@@ -99,7 +113,9 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
             <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[0.65rem] font-medium text-accent-foreground">
               Article
             </span>
-            <OwnerMenu kind="article" id={item.id} authorId={item.author_id} slug={item.slug} />
+            <Suspense fallback={null}>
+              <OwnerMenu kind="article" id={item.id} authorId={item.author_id} slug={item.slug} />
+            </Suspense>
           </div>
 
           <Link to="/post/$slug" params={{ slug: item.slug }} className="mt-2 block">
