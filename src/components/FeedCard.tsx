@@ -49,7 +49,7 @@ function Meta({ item }: { item: FeedItem }) {
   );
 }
 
-export function FeedCard({ item }: { item: FeedItem }) {
+export function FeedCard({ item, priority = false }: { item: FeedItem; priority?: boolean }) {
   if (item.kind === "note") {
     return (
       <article className="rounded-2xl border border-border bg-card p-4 transition-colors hover:border-foreground/15">
@@ -68,7 +68,7 @@ export function FeedCard({ item }: { item: FeedItem }) {
             <Link to="/note/$id" params={{ id: item.id }} className="mt-1.5 block">
               <p className="whitespace-pre-wrap text-[0.95rem] leading-relaxed">{item.body}</p>
             </Link>
-            <PostImages images={item.image_urls} className="mt-3" />
+            <PostImages images={item.image_urls} className="mt-3" priority={priority} />
             {(() => {
               const url = firstUrl(item.body);
               return url ? <LinkPreview url={url} /> : null;
@@ -107,8 +107,10 @@ export function FeedCard({ item }: { item: FeedItem }) {
               <img
                 src={item.cover_image_url}
                 alt=""
-                loading="lazy"
-                className="mb-3 max-h-64 w-full rounded-xl border border-border object-cover"
+                loading={priority ? "eager" : "lazy"}
+                fetchPriority={priority ? "high" : "auto"}
+                decoding="async"
+                className="mb-3 aspect-video w-full rounded-xl border border-border bg-muted/40 object-cover"
               />
             )}
             <h2 className="font-display text-lg font-semibold leading-snug tracking-tight">{item.title}</h2>

@@ -121,7 +121,9 @@ function Index() {
             </p>
           </div>
         )}
-        {feed.data?.map((item) => <FeedCard key={`${item.kind}-${item.id}`} item={item} />)}
+        {feed.data?.map((item, i) => (
+          <FeedCard key={`${item.kind}-${item.id}`} item={item} priority={i === 0} />
+        ))}
       </div>
     </AppShell>
   );

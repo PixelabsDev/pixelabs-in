@@ -113,7 +113,16 @@ export function ImageLightbox({
 }
 
 /** Post image grid that keeps the natural aspect ratio and opens a full viewer on click. */
-export function PostImages({ images, className = "" }: { images: string[]; className?: string }) {
+export function PostImages({
+  images,
+  className = "",
+  priority = false,
+}: {
+  images: string[];
+  className?: string;
+  /** Set on the first feed item so the LCP image is not lazy-loaded. */
+  priority?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   if (!images || images.length === 0) return null;
@@ -132,18 +141,18 @@ export function PostImages({ images, className = "" }: { images: string[]; class
               setIndex(i);
               setOpen(true);
             }}
-            className="block w-full overflow-hidden rounded-xl border border-border bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`block w-full overflow-hidden rounded-xl border border-border bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              single ? "aspect-4/3" : "aspect-square"
+            }`}
             aria-label="View image full size"
           >
             <img
               src={url}
               alt=""
-              loading="lazy"
-              className={
-                single
-                  ? "max-h-[70vh] w-full object-contain"
-                  : "aspect-square w-full object-cover"
-              }
+              loading={priority && i === 0 ? "eager" : "lazy"}
+              fetchPriority={priority && i === 0 ? "high" : "auto"}
+              decoding="async"
+              className={single ? "h-full w-full object-contain" : "h-full w-full object-cover"}
             />
           </button>
         ))}
