@@ -98,7 +98,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://uwpyyujsprpbznmmnjqz.supabase.co" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" },
+      // Fonts are fetched without blocking first paint (see FONT_LOADER_SCRIPT);
+      // the system stack in styles.css covers the swap window.
+      { rel: "preload", as: "style", href: FONT_CSS_HREF },
     ],
   }),
   shellComponent: RootShell,
