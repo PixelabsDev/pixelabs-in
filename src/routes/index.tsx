@@ -42,6 +42,22 @@ export const Route = createFileRoute("/")({
       },
     ],
   }),
+  loaderDeps: ({ search }) => ({ tab: search.tab, topic: search.topic }),
+  loader: async ({ context, deps }) => {
+    // Prime the cache on the server so the first paint already contains the feed
+    // (big LCP win vs. fetching only after hydration). "following" is per-user,
+    // so it stays client-side.
+    if (deps.tab === "following") return;
+    const categories = await context.queryClient.ensureQueryData({
+      queryKey: ["categories"],
+      queryFn: fetchCategories,
+    });
+    const categoryId = categories.find((c) => c.slug === deps.topic)?.id ?? null;
+    await context.queryClient.ensureQueryData({
+      queryKey: ["feed", deps.tab, categoryId],
+      queryFn: () => fetchFeed(deps.tab, categoryId),
+    });
+  },
   component: Index,
 });
 
@@ -54,6 +70,7 @@ function Index() {
     queryKey: ["feed", tab, activeCategory?.id ?? null],
     queryFn: () => fetchFeed(tab, activeCategory?.id ?? null),
   });
+
 
   return (
     <AppShell>
