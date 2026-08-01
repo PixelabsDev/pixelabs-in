@@ -1,14 +1,24 @@
+import { Suspense, lazy } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { Lock, Clock } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { FeedActions } from "@/components/FeedActions";
-import { Poll } from "@/components/Poll";
-import { LinkPreview, firstUrl } from "@/components/LinkPreview";
-import { OwnerMenu } from "@/components/OwnerMenu";
+import { firstUrl } from "@/lib/text";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { PostImages } from "@/components/ImageLightbox";
 import type { FeedItem } from "@/lib/feed";
+
+// Secondary widgets: they render nothing until their data arrives, so keep
+// them out of the initial feed bundle.
+const Poll = lazy(() => import("@/components/Poll").then((m) => ({ default: m.Poll })));
+const LinkPreview = lazy(() =>
+  import("@/components/LinkPreview").then((m) => ({ default: m.LinkPreview })),
+);
+const OwnerMenu = lazy(() =>
+  import("@/components/OwnerMenu").then((m) => ({ default: m.OwnerMenu })),
+);
+
 
 function Meta({ item }: { item: FeedItem }) {
   const name = item.author?.display_name ?? "Writer";
