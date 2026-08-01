@@ -1073,13 +1073,6 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
       is_mutual_follow: { Args: { _a: string; _b: string }; Returns: boolean }
       is_pro: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
