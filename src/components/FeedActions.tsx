@@ -116,20 +116,20 @@ export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, re
   return (
     <div className="mt-3 flex items-center gap-1">
       {target === "note" && (
-        <button type="button" onClick={toggleLike} className={cn(base, liked && "text-primary")} aria-pressed={liked}>
+        <button type="button" onClick={toggleLike} className={cn(base, liked && "text-primary")} aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"}>
           <Heart className={cn("h-4 w-4", liked && "fill-current")} />
           {likes > 0 && likes}
         </button>
       )}
-      <Link to={replyTo.to} params={replyTo.params} className={base}>
+      <Link to={replyTo.to} params={replyTo.params} className={base} aria-label={`Reply (${replyCount})`}>
         <MessageCircle className="h-4 w-4" />
         {replyCount > 0 && replyCount}
       </Link>
-      <button type="button" onClick={toggleRepost} className={cn(base, reposted && "text-primary")} aria-pressed={reposted}>
+      <button type="button" onClick={toggleRepost} className={cn(base, reposted && "text-primary")} aria-pressed={reposted} aria-label={reposted ? "Undo repost" : "Repost"}>
         <Repeat2 className="h-4 w-4" />
         {reposts > 0 && reposts}
       </button>
-      <button type="button" onClick={toggleBookmark} className={cn(base, saved && "text-primary")} aria-pressed={saved}>
+      <button type="button" onClick={toggleBookmark} className={cn(base, saved && "text-primary")} aria-pressed={saved} aria-label={saved ? "Remove bookmark" : "Bookmark"}>
         <Bookmark className={cn("h-4 w-4", saved && "fill-current")} />
       </button>
       <button type="button" onClick={share} className={cn(base, "ml-auto")} aria-label="Share">
