@@ -73,17 +73,21 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
                   {item.category.name}
                 </span>
               )}
-              <OwnerMenu kind="note" id={item.id} authorId={item.author_id} />
+              <Suspense fallback={null}>
+                <OwnerMenu kind="note" id={item.id} authorId={item.author_id} />
+              </Suspense>
             </div>
             <Link to="/note/$id" params={{ id: item.id }} className="mt-1.5 block">
               <p className="whitespace-pre-wrap text-[0.95rem] leading-relaxed">{item.body}</p>
             </Link>
             <PostImages images={item.image_urls} className="mt-3" priority={priority} />
-            {(() => {
-              const url = firstUrl(item.body);
-              return url ? <LinkPreview url={url} /> : null;
-            })()}
-            <Poll noteId={item.id} />
+            <Suspense fallback={null}>
+              {(() => {
+                const url = firstUrl(item.body);
+                return url ? <LinkPreview url={url} /> : null;
+              })()}
+              <Poll noteId={item.id} />
+            </Suspense>
             <FeedActions
               target="note"
               id={item.id}
