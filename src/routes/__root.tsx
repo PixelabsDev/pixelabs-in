@@ -18,6 +18,14 @@ import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
 
+const FONT_CSS_HREF =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
+
+/** Attaches the webfont stylesheet after first paint so it never blocks render. */
+const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${JSON.stringify(
+  FONT_CSS_HREF,
+)};l.media='print';l.onload=function(){l.media='all'};document.head.appendChild(l);})();`;
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
