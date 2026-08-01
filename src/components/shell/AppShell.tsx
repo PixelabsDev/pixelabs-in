@@ -1,7 +1,11 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { LeftNav } from "@/components/shell/LeftNav";
 import { RightSidebar } from "@/components/shell/RightSidebar";
-import { PushPrompt } from "@/components/PushPrompt";
+
+// Push permission prompt is post-paint UI; keep it out of the first bundle.
+const PushPrompt = lazy(() =>
+  import("@/components/PushPrompt").then((m) => ({ default: m.PushPrompt })),
+);
 
 /**
  * Three-column app shell: left navigation, centre canvas, right context panel.
@@ -14,7 +18,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <LeftNav />
       </div>
       <main className="min-w-0 pt-4">
-        <PushPrompt />
+        <Suspense fallback={null}>
+          <PushPrompt />
+        </Suspense>
         {children}
       </main>
       <div className="hidden xl:block">
