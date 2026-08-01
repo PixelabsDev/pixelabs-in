@@ -16,6 +16,7 @@ import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { uniqueSlug } from "@/lib/slug";
 import { toast } from "sonner";
 import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
+import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 
 export const Route = createFileRoute("/_authenticated/new")({
   head: () => ({ meta: [{ title: "Write a post — Pixelabs.in" }] }),
