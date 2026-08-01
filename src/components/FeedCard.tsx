@@ -113,7 +113,9 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
             <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[0.65rem] font-medium text-accent-foreground">
               Article
             </span>
-            <OwnerMenu kind="article" id={item.id} authorId={item.author_id} slug={item.slug} />
+            <Suspense fallback={null}>
+              <OwnerMenu kind="article" id={item.id} authorId={item.author_id} slug={item.slug} />
+            </Suspense>
           </div>
 
           <Link to="/post/$slug" params={{ slug: item.slug }} className="mt-2 block">
