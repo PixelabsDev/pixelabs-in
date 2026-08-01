@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/Avatar";
 import type { Category } from "@/lib/feed";
 import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
+import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 
 const MAX_LEN = 1000;
 
