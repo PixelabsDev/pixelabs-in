@@ -1,60 +1,44 @@
 ## Goal
 
-Turn Pixelabs.in from a single-column blog into a unified platform: short-form posts **and** long-form articles under one profile, in a 3-column desktop shell that collapses to a mobile single column with bottom navigation. All existing security (Turnstile, RLS, admin, support) stays untouched.
+Mobile PageSpeed 75 → 90+. LCP 4.9s aur baaki 4 red flags fix karna. Accessibility 100, CLS 0.001, SEO 100 already theek hain — unko chhedna nahi.
 
-## What exists today
+## Kya problem hai (verified)
 
-- Long-form posts (`posts` + `categories`), comments, reactions, profiles, admin portal, support tickets, Turnstile-gated auth.
-- Single-column feed at `/`, sticky top header, no follows, no short posts, no bookmarks/reposts, no notifications.
+- Storage me ek sample post image **1.4 MB PNG** hai, aur `cacheControl: max-age=3600` set hai. Yehi "Improve image delivery – 904 KiB" aur "Use efficient cache lifetimes" ki wajah hai.
+- Google Fonts stylesheet `__root.tsx` me blocking `<link rel="stylesheet">` hai → "Render-blocking requests 710 ms" + LCP delay.
+- "Reduce unused JavaScript 100 KiB" — home route ke saath aise components ship ho rahe hain jo pehle paint me chahiye hi nahi.
 
-## What's missing (needs new backend)
+## Plan
 
-Short posts, polls, follows, bookmarks, reposts, notifications, link previews.
+### 1. Upload par image compression (sabse bada win)
+Ek shared helper `src/lib/image-compress.ts` banana: browser me canvas se image ko max 1600px longest side tak resize karke WebP (quality ~0.82) me convert karega; already-small ya GIF files as-is jayengi.
+Isko in sab upload paths me lagana:
+- `src/components/Composer.tsx` (post images)
+- `src/routes/_authenticated/new.tsx` (article cover)
+- `src/components/MarkdownEditor.tsx` (inline images)
+- profile avatar upload
+Expected: 1.4 MB → ~120–200 KB per image.
 
----
+### 2. Cache lifetime
+Har upload call me `{ cacheControl: "31536000" }` pass karna, taaki naye assets 1 saal cache hon (abhi 1 ghanta).
 
-## Phase 1 — Shell + short-form feed (this build)
+### 3. Display-size images
+`src/lib/image-url.ts` helper: signed storage URL ko `render/image/sign/...&width=…&quality=70` variant me badalna, plus `<img onError>` fallback original URL par. Build ke waqt ek live request se confirm karunga ki transform endpoint is project par enabled hai; agar nahi hai to sirf step 1+2 rahenge aur helper drop kar dunga (koi tooti hui image nahi).
+Feed images ko `sizes`/`srcset` bhi denge taaki mobile chhota variant le.
 
-**Layout**
-- New app shell in `__root.tsx`: left nav (Home, Explore, Articles, Notifications, Bookmarks, Profile), center canvas, right sidebar (Trending topics, Featured articles, Suggested people).
-- Under `lg`: single column + fixed bottom nav (Home, Explore, Compose, Notifications, Profile). Top header keeps logo, search, theme toggle, avatar.
-- Design: warm neutral palette, 10–14px radii, hairline borders, existing light/dark tokens extended — no hardcoded colors.
+### 4. Fonts unblock karna
+`__root.tsx` me Google Fonts CSS ko non-blocking banana (preload + async swap) aur `font-display: swap` retain karna. Fallback system font stack pehle se `styles.css` me hai, isliye text turant paint hoga — 710 ms render-block hat jayega.
 
-**Backend**
-- `notes` table (short posts): body text, optional images, author, visibility, timestamps, `parent_id` for replies, `promoted_post_id` when expanded to an article.
-- `note_likes`, `bookmarks`, `reposts`, `follows` tables — each with GRANTs + RLS.
-- Storage reuse: existing `post-images` bucket for note images.
+### 5. Unused JS trim
+Home route ke bundle se non-critical cheezein `React.lazy` / dynamic import par shift karna: image lightbox portal, link preview, poll, push prompt. Pehla paint sirf feed cards + shell load karega.
 
-**Feed**
-- Center tabs: For You / Following / Articles. Unified feed merges notes and published articles into one ordered stream.
-- Category chips (Stories, Ideas, Lifestyle, Technology, Business) filter the stream.
-- Composer at top of feed: text box, image attach, "Write Article" button that opens the existing `/new` editor.
-- Cards: note card (avatar, text, media, Like / Reply / Repost / Bookmark / Share) and article card (cover, title, excerpt, reading time, same action bar).
+### 6. Chhota fix saath me
+Home page ke topic chips par jo hydration mismatch aa raha hai (category chips server/client par mismatch) usko bhi theek kar dunga — ye extra client re-render karwa raha hai.
 
-## Phase 2 — Interactivity & expansion
+## Verification
 
-- Replies/threads on notes, repost with quote, bookmark page, notifications page fed by a `notifications` table + triggers.
-- **Expand to Article**: button on your own note (or thread) creates a draft article in the Long-Form Studio pre-filled with the note text and thread replies.
-- Polls: `polls` / `poll_votes` tables, poll composer option, live result bars.
-- Link previews via a server function that fetches OG metadata.
+Build ke baad Playwright se home page load karke: transferred image bytes, render-blocking requests, aur console/hydration errors check karunga; phir aap live URL par PageSpeed dobara chala kar confirm kar sakte hain.
 
-## Phase 3 — Profiles & polish
+## Note
 
-- Profile with Posts / Articles / Replies / Bookmarks tabs, follow button, follower counts.
-- Explore page: trending topics, suggested people, search across notes and articles.
-- Motion polish, skeleton loaders, performance pass, SEO on all new public routes.
-
----
-
-## Technical notes
-
-- Data reads move to TanStack Query (`ensureQueryData` in loaders + `useSuspenseQuery`) instead of the current `useEffect` fetching.
-- Every new public table ships with explicit GRANTs and RLS policies in the same migration; private notes stay visible to their author only, same rule already used for private posts.
-- No changes to auth, Turnstile, email, MCP, or admin code paths.
-- Feed merging done server-side via a Postgres view or RPC so pagination stays correct across both content types.
-
----
-
-## Scope check
-
-Phase 1 alone is a substantial build (new schema, new shell, new feed, new composer). I'll start there and ship it working before moving to Phase 2, unless you want a different order — e.g. layout redesign first with no new content types.
+Purani upload ki hui images (jo already 1.4 MB hain) step 1 se chhoti nahi hongi — unke liye step 3 (on-the-fly resize) hi kaam karega. Agar wo endpoint enabled nahi nikla, to purani heavy images ko ek baar re-compress karne ka alag migration script bhi bana sakte hain — bataiye to plan me add kar dunga.
