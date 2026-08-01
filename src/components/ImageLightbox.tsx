@@ -57,12 +57,14 @@ export function PostImages({
         ))}
       </div>
       {open && (
-        <ImageLightbox
-          images={images}
-          index={index}
-          onIndexChange={setIndex}
-          onClose={() => setOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <ImageLightboxView
+            images={images}
+            index={index}
+            onIndexChange={setIndex}
+            onClose={() => setOpen(false)}
+          />
+        </Suspense>
       )}
     </>
   );
