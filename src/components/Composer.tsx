@@ -54,8 +54,11 @@ export function Composer({
     if (images.length >= 4) return toast.error("Up to 4 images per post.");
     setUploading(true);
     try {
-      const path = `${user.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-      const { error } = await supabase.storage.from("post-images").upload(path, file);
+      const optimized = await compressImage(file);
+      const path = `${user.id}/${crypto.randomUUID()}-${optimized.name.replace(/[^\w.-]/g, "_")}`;
+      const { error } = await supabase.storage
+        .from("post-images")
+        .upload(path, optimized, { contentType: optimized.type, cacheControl: UPLOAD_CACHE_CONTROL });
       if (error) throw error;
       const { data: signed } = await supabase.storage
         .from("post-images")
