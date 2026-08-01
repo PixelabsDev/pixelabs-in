@@ -102,11 +102,12 @@ function NewPost() {
     }
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const optimized = await compressImage(file);
+    const ext = optimized.name.split(".").pop()?.toLowerCase() || "jpg";
     const path = `${u.user.id}/cover-${Date.now()}.${ext}`;
     const { error: upErr } = await supabase.storage
       .from("post-images")
-      .upload(path, file, { contentType: file.type });
+      .upload(path, optimized, { contentType: optimized.type, cacheControl: UPLOAD_CACHE_CONTROL });
     if (upErr) return toast.error(upErr.message);
     const { data: signed } = await supabase.storage
       .from("post-images")
