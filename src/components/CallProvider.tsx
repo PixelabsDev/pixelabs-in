@@ -49,6 +49,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [camOff, setCamOff] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [sas, setSas] = useState<{ emoji: string[]; words: string[]; digits: string } | null>(null);
+  const [sasState, setSasState] = useState<SasVerification>("pending");
+  const [peerSas, setPeerSas] = useState<SasVerification>("pending");
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef<string | null>(null);
