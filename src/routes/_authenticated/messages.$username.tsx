@@ -2,7 +2,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeft, Lock, MoreHorizontal, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  Lock,
+  MoreHorizontal,
+  Paperclip,
+  Phone,
+  SendHorizonal,
+  Video as VideoIcon,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
@@ -19,9 +29,12 @@ import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
 import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages.functions";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
+import { uploadEncryptedAttachment } from "@/lib/dm-attachments";
+import { DmAttachment } from "@/components/DmAttachment";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 import { useCall, type CallPeer } from "@/components/CallProvider";
 import type { DMPartner } from "@/lib/messages.functions";
+
 
 function callPeer(p: DMPartner): CallPeer {
   return { id: p.id, name: p.display_name ?? p.username ?? "Writer", avatar: p.avatar_url };
@@ -91,10 +104,12 @@ function ChatPage() {
   const queryClient = useQueryClient();
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const [plain, setPlain] = useState<Record<string, string | null>>({});
   useDmIdentity();
   const call = useCall();
   const endRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const thread = useQuery({
     queryKey: ["dm", "thread", username],
@@ -133,16 +148,19 @@ function ChatPage() {
 
   async function send() {
     const partner = thread.data?.partner;
-    if (!partner || !body.trim()) return;
+    if (!partner || (!body.trim() && !file)) return;
     if (!partnerKey) {
       toast.error("This person hasn't set up encrypted messaging yet. Ask them to open Messages once.");
       return;
     }
     setSending(true);
     try {
+      const attachment = file ? await uploadEncryptedAttachment(file, partnerKey, partner.id) : null;
       const { ciphertext, iv } = await encryptForPeer(partnerKey, body.trim());
-      await sendDirectMessage({ data: { recipientId: partner.id, ciphertext, iv } });
+      await sendDirectMessage({ data: { recipientId: partner.id, ciphertext, iv, attachment } });
       setBody("");
+      setFile(null);
+      if (fileRef.current) fileRef.current.value = "";
       await queryClient.invalidateQueries({ queryKey: ["dm"] });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not send the message.");
@@ -150,6 +168,7 @@ function ChatPage() {
       setSending(false);
     }
   }
+
 
   const partner = thread.data?.partner ?? null;
 
@@ -239,14 +258,26 @@ function ChatPage() {
                           : "border border-border bg-card",
                     )}
                   >
-                    <p className="whitespace-pre-wrap leading-relaxed">
-                      {m.deleted
-                        ? "This message was deleted"
-                        : (plain[m.id] ??
-                          (m.e2ee
-                            ? "🔒 This message can only be read on the device it was sent to."
-                            : m.body))}
-                    </p>
+                    {m.attachment && (
+                      <div className="mb-1.5">
+                        <DmAttachment
+                          messageId={m.id}
+                          attachment={m.attachment}
+                          partnerKey={partnerKey}
+                          mine={mine}
+                        />
+                      </div>
+                    )}
+                    {(m.deleted || plain[m.id] || !m.attachment) && (
+                      <p className="whitespace-pre-wrap leading-relaxed">
+                        {m.deleted
+                          ? "This message was deleted"
+                          : (plain[m.id] ??
+                            (m.e2ee
+                              ? "🔒 This message can only be read on the device it was sent to."
+                              : m.body))}
+                      </p>
+                    )}
                     <p
                       className={cn(
                         "mt-1 text-[0.6rem]",
@@ -265,25 +296,75 @@ function ChatPage() {
 
 
           {thread.data?.canMessage ? (
-            <div className="sticky bottom-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-card p-2 lg:bottom-4">
-              <Textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                placeholder="Write an encrypted message…"
-                rows={1}
-                className="min-h-[42px] resize-none border-0 bg-transparent focus-visible:ring-0"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void send();
-                  }
-                }}
-              />
-              <Button size="icon" className="shrink-0 rounded-xl" onClick={send} disabled={sending || !body.trim()}>
-                <SendHorizonal className="h-4 w-4" />
-              </Button>
+            <div className="sticky bottom-20 mt-4 rounded-2xl border border-border bg-card p-2 lg:bottom-4">
+              {file && (
+                <div className="mb-2 flex items-center gap-2 rounded-xl bg-muted/60 px-2.5 py-1.5 text-xs">
+                  <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    aria-label="Remove attachment"
+                    className="text-muted-foreground hover:text-foreground"
+                    onClick={() => {
+                      setFile(null);
+                      if (fileRef.current) fileRef.current.value = "";
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+              <div className="flex items-end gap-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  className="hidden"
+                  accept="image/*,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.txt,.zip"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    if (picked && picked.size > 50 * 1024 * 1024) {
+                      toast.error("File is too large (max 50 MB).");
+                      e.target.value = "";
+                      return;
+                    }
+                    setFile(picked);
+                  }}
+                />
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Attach a file"
+                  className="shrink-0 rounded-xl"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={sending}
+                >
+                  <Paperclip className="h-4 w-4" />
+                </Button>
+                <Textarea
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  placeholder="Write an encrypted message…"
+                  rows={1}
+                  className="min-h-[42px] resize-none border-0 bg-transparent focus-visible:ring-0"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void send();
+                    }
+                  }}
+                />
+                <Button
+                  size="icon"
+                  className="shrink-0 rounded-xl"
+                  onClick={send}
+                  disabled={sending || (!body.trim() && !file)}
+                >
+                  {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
+                </Button>
+              </div>
             </div>
           ) : (
+
             <p className="mt-4 rounded-2xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
               You can message each other only when you both follow one another.
             </p>

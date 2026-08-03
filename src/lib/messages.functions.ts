@@ -30,6 +30,16 @@ export interface DMConversation {
   unread: number;
 }
 
+export interface DMAttachment {
+  path: string;
+  iv: string;
+  /** "<ciphertext>.<iv>" of the original file name — the server cannot read it. */
+  name: string;
+  kind: "image" | "video" | "audio" | "pdf" | "file";
+  mime: string;
+  size: number;
+}
+
 export interface DMMessage {
   id: string;
   sender_id: string;
@@ -42,9 +52,35 @@ export interface DMMessage {
   body: string | null;
   /** True when the sender deleted this message for everyone. */
   deleted: boolean;
+  attachment: DMAttachment | null;
+}
+
+const ATTACHMENT_COLUMNS =
+  "attachment_path, attachment_iv, attachment_name, attachment_kind, attachment_mime, attachment_size";
+
+type AttachmentRow = {
+  attachment_path: string | null;
+  attachment_iv: string | null;
+  attachment_name: string | null;
+  attachment_kind: string | null;
+  attachment_mime: string | null;
+  attachment_size: number | null;
+};
+
+function toAttachment(row: AttachmentRow): DMAttachment | null {
+  if (!row.attachment_path || !row.attachment_iv) return null;
+  return {
+    path: row.attachment_path,
+    iv: row.attachment_iv,
+    name: row.attachment_name ?? "",
+    kind: (row.attachment_kind ?? "file") as DMAttachment["kind"],
+    mime: row.attachment_mime ?? "application/octet-stream",
+    size: row.attachment_size ?? 0,
+  };
 }
 
 const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
+
 
 /** Publishes this device's public key so others can encrypt messages to me. */
 export const publishDmPublicKey = createServerFn({ method: "POST" })
@@ -165,7 +201,9 @@ export const getConversation = createServerFn({ method: "POST" })
 
     const { data: allRows } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
+      .select(
+        `id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at, ${ATTACHMENT_COLUMNS}`,
+      )
       .or(
         `and(sender_id.eq.${userId},recipient_id.eq.${partner.id}),and(sender_id.eq.${partner.id},recipient_id.eq.${userId})`,
       )
@@ -186,8 +224,10 @@ export const getConversation = createServerFn({ method: "POST" })
         iv: row.deleted_at ? "" : row.iv,
         body: row.deleted_at || row.e2ee ? null : await openMessage(row.ciphertext, row.iv),
         deleted: Boolean(row.deleted_at),
+        attachment: row.deleted_at ? null : toAttachment(row),
       })),
     );
+
 
     const unreadIds = (rows ?? [])
       .filter((r) => r.recipient_id === userId && !r.read_at)
@@ -207,18 +247,83 @@ export const getConversation = createServerFn({ method: "POST" })
     };
   });
 
+const ATTACHMENT_BUCKET = "dm-attachments";
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Hands the sender a short-lived signed upload URL for an encrypted attachment.
+ * The bytes are encrypted in the browser before upload, so the file is opaque
+ * to the server and to storage.
+ */
+export const createDmUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { recipientId: string; size: number }) => {
+    if (!data?.recipientId) throw new Error("Recipient is required.");
+    if (!Number.isFinite(data.size) || data.size <= 0) throw new Error("File is empty.");
+    if (data.size > MAX_ATTACHMENT_BYTES) throw new Error("File is too large (max 50 MB).");
+    return { recipientId: data.recipientId, size: data.size };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: mutual } = await supabase.rpc("is_mutual_follow", { _a: userId, _b: data.recipientId });
+    if (mutual !== true) throw new Error("You can only message people who follow you back.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const path = `${userId}/${crypto.randomUUID()}.bin`;
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from(ATTACHMENT_BUCKET)
+      .createSignedUploadUrl(path);
+    if (error || !signed) throw new Error(error?.message ?? "Could not prepare the upload.");
+    return { path, token: signed.token, bucket: ATTACHMENT_BUCKET };
+  });
+
+/** Returns a short-lived signed URL for downloading an encrypted attachment. */
+export const getDmAttachmentUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { messageId: string }) => {
+    if (!data?.messageId) throw new Error("Message is required.");
+    return { messageId: data.messageId };
+  })
+  .handler(async ({ data, context }): Promise<{ url: string }> => {
+    const { supabase, userId } = context;
+    const { data: row } = await supabase
+      .from("direct_messages")
+      .select("id, sender_id, recipient_id, deleted_at, deleted_for, attachment_path")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    if (!row?.attachment_path || row.deleted_at) throw new Error("Attachment not found.");
+    if (row.sender_id !== userId && row.recipient_id !== userId) throw new Error("Not allowed.");
+    if (((row.deleted_for ?? []) as string[]).includes(userId)) throw new Error("Attachment not found.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from(ATTACHMENT_BUCKET)
+      .createSignedUrl(row.attachment_path, 300);
+    if (error || !signed) throw new Error(error?.message ?? "Could not open the attachment.");
+    return { url: signed.signedUrl };
+  });
+
 /**
  * Stores an already end-to-end encrypted message. The server only ever sees
  * ciphertext — it cannot read the conversation.
  */
 export const sendDirectMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { recipientId: string; ciphertext: string; iv: string }) => {
-    if (!data?.recipientId) throw new Error("Recipient is required.");
-    if (!data?.ciphertext || !data?.iv) throw new Error("Message could not be encrypted.");
-    if (data.ciphertext.length > 12000) throw new Error("Message is too long (max 4000 characters).");
-    return { recipientId: data.recipientId, ciphertext: data.ciphertext, iv: data.iv };
-  })
+  .inputValidator(
+    (data: {
+      recipientId: string;
+      ciphertext: string;
+      iv: string;
+      attachment?: DMAttachment | null;
+    }) => {
+      if (!data?.recipientId) throw new Error("Recipient is required.");
+      if (!data?.ciphertext || !data?.iv) throw new Error("Message could not be encrypted.");
+      if (data.ciphertext.length > 12000) throw new Error("Message is too long (max 4000 characters).");
+      const a = data.attachment ?? null;
+      if (a && (!a.path || !a.iv)) throw new Error("Attachment could not be encrypted.");
+      return { recipientId: data.recipientId, ciphertext: data.ciphertext, iv: data.iv, attachment: a };
+    },
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
@@ -228,14 +333,22 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
     });
     if (mutual !== true) throw new Error("You can only message people who follow you back.");
 
+    const a = data.attachment;
     const { error } = await supabase.from("direct_messages").insert({
       sender_id: userId,
       recipient_id: data.recipientId,
       ciphertext: data.ciphertext,
       iv: data.iv,
       e2ee: true,
+      attachment_path: a?.path ?? null,
+      attachment_iv: a?.iv ?? null,
+      attachment_name: a?.name ?? null,
+      attachment_kind: a?.kind ?? null,
+      attachment_mime: a?.mime ?? null,
+      attachment_size: a?.size ?? null,
     });
     if (error) throw new Error(error.message);
+
 
     try {
       const { data: sender } = await supabase
@@ -277,7 +390,7 @@ export const deleteDirectMessage = createServerFn({ method: "POST" })
 
     const { data: row } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, deleted_for")
+      .select("id, sender_id, recipient_id, deleted_for, attachment_path")
       .eq("id", data.messageId)
       .maybeSingle();
     if (!row) throw new Error("Message not found.");
@@ -287,11 +400,30 @@ export const deleteDirectMessage = createServerFn({ method: "POST" })
       if (row.sender_id !== userId) throw new Error("Only the sender can delete for everyone.");
       const { error } = await supabase
         .from("direct_messages")
-        .update({ deleted_at: new Date().toISOString(), ciphertext: "", iv: "" })
+        .update({
+          deleted_at: new Date().toISOString(),
+          ciphertext: "",
+          iv: "",
+          attachment_path: null,
+          attachment_iv: null,
+          attachment_name: null,
+          attachment_kind: null,
+          attachment_mime: null,
+          attachment_size: null,
+        })
         .eq("id", row.id);
       if (error) throw new Error(error.message);
+      if (row.attachment_path) {
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          await supabaseAdmin.storage.from(ATTACHMENT_BUCKET).remove([row.attachment_path]);
+        } catch {
+          // storage cleanup failures must not block the delete
+        }
+      }
       return { ok: true };
     }
+
 
     const current = ((row.deleted_for ?? []) as string[]).filter(Boolean);
     if (!current.includes(userId)) current.push(userId);

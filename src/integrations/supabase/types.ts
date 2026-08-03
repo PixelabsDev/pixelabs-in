@@ -210,6 +210,12 @@ export type Database = {
       }
       direct_messages: {
         Row: {
+          attachment_iv: string | null
+          attachment_kind: string | null
+          attachment_mime: string | null
+          attachment_name: string | null
+          attachment_path: string | null
+          attachment_size: number | null
           ciphertext: string
           created_at: string
           deleted_at: string | null
@@ -223,6 +229,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          attachment_iv?: string | null
+          attachment_kind?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_path?: string | null
+          attachment_size?: number | null
           ciphertext: string
           created_at?: string
           deleted_at?: string | null
@@ -236,6 +248,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          attachment_iv?: string | null
+          attachment_kind?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_path?: string | null
+          attachment_size?: number | null
           ciphertext?: string
           created_at?: string
           deleted_at?: string | null
