@@ -103,7 +103,7 @@ function DriveStorage() {
     try {
       let total = 0;
       for (let i = 0; i < 20; i += 1) {
-        const res = await migrate({ data: {} });
+        const res = await migrate({});
         total += res.moved;
         setLog(`Moved ${total} record(s) — ${res.remaining} left`);
         if (res.errors.length) toast.error(res.errors[0]);
