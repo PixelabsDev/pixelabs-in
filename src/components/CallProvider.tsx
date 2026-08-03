@@ -10,6 +10,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { loadIceServers, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import { computeSas, type SasVerification } from "@/lib/call-sas";
 import { useAuth } from "@/lib/useAuth";
 import { CallOverlay } from "@/components/CallOverlay";
 
