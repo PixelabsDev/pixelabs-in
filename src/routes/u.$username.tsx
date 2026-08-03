@@ -7,6 +7,8 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
 import { FollowButton } from "@/components/FollowButton";
+import { BlockButton, useIsBlocked } from "@/components/BlockButton";
+
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/useAuth";
@@ -99,6 +101,8 @@ function PublicProfilePage() {
     queryFn: () => fetchProfileByUsername(username),
   });
   const uid = profile.data?.id ?? null;
+  const blocked = useIsBlocked(uid).data ?? false;
+
 
   const counts = useQuery({
     queryKey: ["follow-counts", uid],
@@ -163,17 +167,24 @@ function PublicProfilePage() {
               </button>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {user && user.id !== p.id && p.username && (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            {user && user.id !== p.id && p.username && !blocked && (
               <Button asChild size="icon" variant="outline" className="rounded-full">
                 <Link to="/messages/$username" params={{ username: p.username }} aria-label="Message">
                   <MessageCircle className="h-4 w-4" />
                 </Link>
               </Button>
             )}
-            <FollowButton userId={p.id} size="default" className="gap-1.5 rounded-full" />
+            {!blocked && <FollowButton userId={p.id} size="default" className="gap-1.5 rounded-full" />}
+            <BlockButton userId={p.id} size="default" />
           </div>
         </div>
+        {blocked && (
+          <p className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            You blocked this person. You can't follow or message them until you unblock.
+          </p>
+        )}
+
         {p.bio && <p className="mt-3 whitespace-pre-wrap text-sm text-foreground/90">{p.bio}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
