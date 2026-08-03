@@ -201,7 +201,9 @@ export const getConversation = createServerFn({ method: "POST" })
 
     const { data: allRows } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
+      .select(
+        `id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at, ${ATTACHMENT_COLUMNS}`,
+      )
       .or(
         `and(sender_id.eq.${userId},recipient_id.eq.${partner.id}),and(sender_id.eq.${partner.id},recipient_id.eq.${userId})`,
       )
@@ -222,8 +224,10 @@ export const getConversation = createServerFn({ method: "POST" })
         iv: row.deleted_at ? "" : row.iv,
         body: row.deleted_at || row.e2ee ? null : await openMessage(row.ciphertext, row.iv),
         deleted: Boolean(row.deleted_at),
+        attachment: row.deleted_at ? null : toAttachment(row),
       })),
     );
+
 
     const unreadIds = (rows ?? [])
       .filter((r) => r.recipient_id === userId && !r.read_at)
