@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, ShieldAlert, ShieldCheck, ShieldQuestion, Video, VideoOff } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { SasVerification } from "@/lib/call-sas";
 import type { CallPeer, CallStatus } from "@/components/CallProvider";
 
 interface Props {
@@ -13,6 +14,10 @@ interface Props {
   camOff: boolean;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
+  sas: { emoji: string[]; words: string[]; digits: string } | null;
+  sasState: SasVerification;
+  peerSas: SasVerification;
+  onConfirmSas: (result: "verified" | "mismatch") => void;
   onAccept: () => void;
   onHangup: () => void;
   onToggleMute: () => void;
@@ -44,6 +49,10 @@ export function CallOverlay({
   camOff,
   localStream,
   remoteStream,
+  sas,
+  sasState,
+  peerSas,
+  onConfirmSas,
   onAccept,
   onHangup,
   onToggleMute,
@@ -52,8 +61,12 @@ export function CallOverlay({
   const remoteRef = useStream(remoteStream);
   const localRef = useStream(localStream);
 
+  const mismatch = sasState === "mismatch" || peerSas === "mismatch";
+  const bothVerified = sasState === "verified" && peerSas === "verified";
+  const showSas = status === "active" && sas !== null;
+
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-between bg-background/95 p-6 backdrop-blur">
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-between overflow-y-auto bg-background/95 p-6 backdrop-blur">
       <div className="flex flex-col items-center gap-3 pt-10 text-center">
         <Avatar
           profile={{ display_name: peer.name, avatar_url: peer.avatar, username: null }}
@@ -63,7 +76,80 @@ export function CallOverlay({
           <p className="text-lg font-semibold">{peer.name}</p>
           <p className="text-sm text-muted-foreground">{LABEL[status]}</p>
         </div>
+
+        {status === "active" && (
+          <span
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
+              mismatch
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : bothVerified
+                  ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-border bg-muted/60 text-muted-foreground",
+            )}
+          >
+            {mismatch ? (
+              <>
+                <ShieldAlert className="h-3.5 w-3.5" /> Safety code mismatch
+              </>
+            ) : bothVerified ? (
+              <>
+                <ShieldCheck className="h-3.5 w-3.5" /> Verified · end-to-end encrypted
+              </>
+            ) : (
+              <>
+                <ShieldQuestion className="h-3.5 w-3.5" /> Encrypted · not verified yet
+              </>
+            )}
+          </span>
+        )}
       </div>
+
+      {showSas && (
+        <div
+          className={cn(
+            "my-4 w-full max-w-md rounded-2xl border p-4 text-center",
+            mismatch ? "border-destructive/50 bg-destructive/5" : "border-border bg-card",
+          )}
+        >
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Safety number
+          </p>
+          <p className="mt-2 text-2xl tracking-[0.3em]" aria-label={`Safety emoji ${sas.emoji.join(" ")}`}>
+            {sas.emoji.join(" ")}
+          </p>
+          <p className="mt-1 text-sm font-medium">
+            {sas.words.join(" · ")} <span className="text-muted-foreground">({sas.digits})</span>
+          </p>
+
+          {mismatch ? (
+            <p className="mt-3 text-xs leading-snug text-destructive">
+              The codes do not match. End the call — someone may be intercepting it.
+            </p>
+          ) : sasState === "pending" ? (
+            <>
+              <p className="mt-3 text-xs leading-snug text-muted-foreground">
+                Read this out loud. If {peer.name} sees exactly the same code, the call is secure.
+              </p>
+              <div className="mt-3 flex justify-center gap-2">
+                <Button size="sm" onClick={() => onConfirmSas("verified")}>
+                  Codes match
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => onConfirmSas("mismatch")}>
+                  They don&apos;t match
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-xs leading-snug text-muted-foreground">
+              {peerSas === "verified"
+                ? "Both of you confirmed this call."
+                : `Waiting for ${peer.name} to confirm the code.`}
+            </p>
+          )}
+        </div>
+      )}
+
 
       {video && (
         <div className="relative my-4 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-muted">

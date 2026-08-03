@@ -10,6 +10,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { loadIceServers, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import { computeSas, type SasVerification } from "@/lib/call-sas";
 import { useAuth } from "@/lib/useAuth";
 import { CallOverlay } from "@/components/CallOverlay";
 
@@ -48,6 +49,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [camOff, setCamOff] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [sas, setSas] = useState<{ emoji: string[]; words: string[]; digits: string } | null>(null);
+  const [sasState, setSasState] = useState<SasVerification>("pending");
+  const [peerSas, setPeerSas] = useState<SasVerification>("pending");
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef<string | null>(null);
@@ -72,6 +76,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
     isCallerRef.current = false;
     setMuted(false);
     setCamOff(false);
+    setSas(null);
+    setSasState("pending");
+    setPeerSas("pending");
     setPeer(null);
     setStatus("idle");
   }, []);
@@ -107,7 +114,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") setStatus("active");
+        if (pc.connectionState === "connected") {
+          setStatus("active");
+          void computeSas(pc.localDescription?.sdp, pc.remoteDescription?.sdp).then((code) => {
+            if (code) setSas(code);
+          });
+        }
         if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
           toast.error("Call disconnected.");
           cleanup();
@@ -233,6 +245,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
             cleanup();
             break;
           }
+          case "sas": {
+            if (signal.callId !== callIdRef.current) return;
+            setPeerSas(signal.result);
+            if (signal.result === "mismatch") {
+              toast.error("The other person reported a different safety code.");
+            }
+            break;
+          }
           case "hangup": {
             if (signal.callId !== callIdRef.current) return;
             cleanup();
@@ -262,6 +282,19 @@ export function CallProvider({ children }: { children: ReactNode }) {
     });
   }, [localStream]);
 
+  const confirmSas = useCallback(
+    (result: "verified" | "mismatch") => {
+      setSasState(result);
+      const peerId = peerIdRef.current;
+      const callId = callIdRef.current;
+      if (peerId && callId && myId) {
+        void sendSignal(peerId, { type: "sas", from: myId, callId, result });
+      }
+      if (result === "verified") toast.success("Call marked as verified.");
+    },
+    [myId],
+  );
+
   const value = useMemo<CallContextValue>(
     () => ({ status, startCall: (p, v) => void startCall(p, v) }),
     [startCall, status],
@@ -279,6 +312,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
           camOff={camOff}
           localStream={localStream}
           remoteStream={remoteStream}
+          sas={sas}
+          sasState={sasState}
+          peerSas={peerSas}
+          onConfirmSas={confirmSas}
           onAccept={() => void acceptCall()}
           onHangup={hangup}
           onToggleMute={toggleMute}
