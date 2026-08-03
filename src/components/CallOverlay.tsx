@@ -61,7 +61,7 @@ export function CallOverlay({
 
   const mismatch = sasState === "mismatch" || peerSas === "mismatch";
   const bothVerified = sasState === "verified" && peerSas === "verified";
-  const showSas = (status === "active" || status === "connecting") && sas !== null;
+  const showSas = status === "active" || status === "connecting";
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-between overflow-y-auto bg-background/95 p-6 backdrop-blur">
@@ -113,12 +113,18 @@ export function CallOverlay({
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Safety number
           </p>
-          <p className="mt-2 text-2xl tracking-[0.3em]" aria-label={`Safety emoji ${sas.emoji.join(" ")}`}>
-            {sas.emoji.join(" ")}
-          </p>
-          <p className="mt-1 text-sm font-medium">
-            {sas.words.join(" · ")} <span className="text-muted-foreground">({sas.digits})</span>
-          </p>
+          {sas ? (
+            <>
+              <p className="mt-2 text-2xl tracking-[0.3em]" aria-label={`Safety emoji ${sas.emoji.join(" ")}`}>
+                {sas.emoji.join(" ")}
+              </p>
+              <p className="mt-1 text-sm font-medium">
+                {sas.words.join(" · ")} <span className="text-muted-foreground">({sas.digits})</span>
+              </p>
+            </>
+          ) : (
+            <p className="mt-3 text-sm font-medium text-muted-foreground">Generating secure code…</p>
+          )}
 
           {mismatch ? (
             <p className="mt-3 text-xs leading-snug text-destructive">
@@ -128,9 +134,13 @@ export function CallOverlay({
             <p className="mt-3 text-xs leading-snug text-muted-foreground">
               Codes matched automatically — this call is end-to-end encrypted and verified.
             </p>
-          ) : (
+          ) : sas ? (
             <p className="mt-3 text-xs leading-snug text-muted-foreground">
               Checking that {peer.name} sees the same code…
+            </p>
+          ) : (
+            <p className="mt-3 text-xs leading-snug text-muted-foreground">
+              Verifying this encrypted connection automatically…
             </p>
           )}
         </div>

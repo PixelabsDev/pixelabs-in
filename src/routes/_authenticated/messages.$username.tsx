@@ -51,15 +51,16 @@ function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boo
           variant="ghost"
           disabled={busy}
           aria-label="Message options"
-          className="h-7 w-7 shrink-0 rounded-full text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+          title="Delete message"
+          className="h-8 w-8 shrink-0 rounded-full border border-border bg-card text-muted-foreground shadow-sm"
         >
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={mine ? "start" : "end"}>
-        <DropdownMenuItem onClick={() => void remove("me")}>Delete for me</DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer" onSelect={() => void remove("me")}>Delete for me</DropdownMenuItem>
         {mine && (
-          <DropdownMenuItem className="text-destructive" onClick={() => void remove("everyone")}>
+          <DropdownMenuItem className="cursor-pointer text-destructive" onSelect={() => void remove("everyone")}>
             Delete for everyone
           </DropdownMenuItem>
         )}
