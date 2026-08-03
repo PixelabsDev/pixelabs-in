@@ -84,6 +84,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
     isCallerRef.current = false;
     setMuted(false);
     setCamOff(false);
+    shareRef.current?.getTracks().forEach((t) => t.stop());
+    shareRef.current = null;
+    setSharing(false);
+    facingRef.current = "user";
+
     myCodeRef.current = null;
     peerCodeRef.current = null;
     setSas(null);
