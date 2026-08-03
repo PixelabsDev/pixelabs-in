@@ -40,6 +40,8 @@ export interface DMMessage {
   iv: string;
   /** Only present for legacy server-encrypted messages. */
   body: string | null;
+  /** True when the sender deleted this message for everyone. */
+  deleted: boolean;
 }
 
 const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
@@ -89,12 +91,12 @@ export const listConversations = createServerFn({ method: "GET" })
 
     const { data } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at")
+      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
       .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
       .order("created_at", { ascending: false })
       .limit(500);
 
-    const rows = data ?? [];
+    const rows = (data ?? []).filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId));
     const byPartner = new Map<string, { last: (typeof rows)[number]; unread: number }>();
     for (const row of rows) {
       const partnerId = row.sender_id === userId ? row.recipient_id : row.sender_id;
@@ -118,10 +120,14 @@ export const listConversations = createServerFn({ method: "GET" })
           profileMap.get(partnerId) ??
           ({ id: partnerId, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
         partner_public_key: keyMap.get(partnerId) ?? null,
-        last_message: entry.last.e2ee ? null : await openMessage(entry.last.ciphertext, entry.last.iv),
-        last_ciphertext: entry.last.ciphertext,
-        last_iv: entry.last.iv,
-        last_e2ee: entry.last.e2ee,
+        last_message: entry.last.deleted_at
+          ? "This message was deleted"
+          : entry.last.e2ee
+            ? null
+            : await openMessage(entry.last.ciphertext, entry.last.iv),
+        last_ciphertext: entry.last.deleted_at ? "" : entry.last.ciphertext,
+        last_iv: entry.last.deleted_at ? "" : entry.last.iv,
+        last_e2ee: entry.last.deleted_at ? false : entry.last.e2ee,
         last_at: entry.last.created_at,
         unread: entry.unread,
       })),
@@ -157,25 +163,29 @@ export const getConversation = createServerFn({ method: "POST" })
       supabase.from("dm_public_keys").select("public_key").eq("user_id", partner.id).maybeSingle(),
     ]);
 
-    const { data: rows } = await supabase
+    const { data: allRows } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at")
+      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
       .or(
         `and(sender_id.eq.${userId},recipient_id.eq.${partner.id}),and(sender_id.eq.${partner.id},recipient_id.eq.${userId})`,
       )
       .order("created_at", { ascending: true })
       .limit(300);
 
+    // Hide rows the current user deleted just for themselves.
+    const rows = (allRows ?? []).filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId));
+
     const messages: DMMessage[] = await Promise.all(
-      (rows ?? []).map(async (row) => ({
+      rows.map(async (row) => ({
         id: row.id,
         sender_id: row.sender_id,
         created_at: row.created_at,
         read_at: row.read_at,
         e2ee: row.e2ee,
-        ciphertext: row.ciphertext,
-        iv: row.iv,
-        body: row.e2ee ? null : await openMessage(row.ciphertext, row.iv),
+        ciphertext: row.deleted_at ? "" : row.ciphertext,
+        iv: row.deleted_at ? "" : row.iv,
+        body: row.deleted_at || row.e2ee ? null : await openMessage(row.ciphertext, row.iv),
+        deleted: Boolean(row.deleted_at),
       })),
     );
 
@@ -247,5 +257,48 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
       // notification failures must never block message delivery
     }
 
+    return { ok: true };
+  });
+
+/**
+ * Deletes a direct message.
+ * - `scope: "me"` hides it only for the signed-in user.
+ * - `scope: "everyone"` (sender only) replaces it with a "deleted" tombstone for both sides.
+ */
+export const deleteDirectMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { messageId: string; scope: "me" | "everyone" }) => {
+    if (!data?.messageId) throw new Error("Message is required.");
+    if (data.scope !== "me" && data.scope !== "everyone") throw new Error("Invalid delete option.");
+    return { messageId: data.messageId, scope: data.scope };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: row } = await supabase
+      .from("direct_messages")
+      .select("id, sender_id, recipient_id, deleted_for")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    if (!row) throw new Error("Message not found.");
+    if (row.sender_id !== userId && row.recipient_id !== userId) throw new Error("Not allowed.");
+
+    if (data.scope === "everyone") {
+      if (row.sender_id !== userId) throw new Error("Only the sender can delete for everyone.");
+      const { error } = await supabase
+        .from("direct_messages")
+        .update({ deleted_at: new Date().toISOString(), ciphertext: "", iv: "" })
+        .eq("id", row.id);
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+
+    const current = ((row.deleted_for ?? []) as string[]).filter(Boolean);
+    if (!current.includes(userId)) current.push(userId);
+    const { error } = await supabase
+      .from("direct_messages")
+      .update({ deleted_for: current })
+      .eq("id", row.id);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });

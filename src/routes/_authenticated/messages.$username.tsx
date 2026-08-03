@@ -2,16 +2,22 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeft, Lock, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
+import { ArrowLeft, Lock, MoreHorizontal, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
-import { getConversation, sendDirectMessage } from "@/lib/messages.functions";
+import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages.functions";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 import { useCall, type CallPeer } from "@/components/CallProvider";
@@ -19,6 +25,47 @@ import type { DMPartner } from "@/lib/messages.functions";
 
 function callPeer(p: DMPartner): CallPeer {
   return { id: p.id, name: p.display_name ?? p.username ?? "Writer", avatar: p.avatar_url };
+}
+
+function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+
+  async function remove(scope: "me" | "everyone") {
+    setBusy(true);
+    try {
+      await deleteDirectMessage({ data: { messageId, scope } });
+      onDone();
+      toast.success(scope === "everyone" ? "Deleted for everyone" : "Deleted for you");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete the message.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="icon"
+          variant="ghost"
+          disabled={busy}
+          aria-label="Message options"
+          className="h-7 w-7 shrink-0 rounded-full text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={mine ? "start" : "end"}>
+        <DropdownMenuItem onClick={() => void remove("me")}>Delete for me</DropdownMenuItem>
+        {mine && (
+          <DropdownMenuItem className="text-destructive" onClick={() => void remove("everyone")}>
+            Delete for everyone
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 export const Route = createFileRoute("/_authenticated/messages/$username")({
@@ -53,6 +100,11 @@ function ChatPage() {
     queryFn: () => getConversation({ data: { username } }),
     refetchInterval: 15000,
   });
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ["dm"] });
+  }
+
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -160,6 +212,11 @@ function ChatPage() {
             <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
           </header>
 
+          <p className="mx-auto mt-3 flex max-w-md items-center justify-center gap-1.5 rounded-xl bg-muted/60 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
+            <Lock className="h-3 w-3 shrink-0" />
+            Messages and calls in this chat are end-to-end encrypted. No one outside this chat, not even Pixelabs, can read or listen to them.
+          </p>
+
           <div className="mt-4 space-y-2">
             {thread.data?.messages.length === 0 && (
               <p className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
@@ -169,28 +226,42 @@ function ChatPage() {
             {thread.data?.messages.map((m) => {
               const mine = m.sender_id === user?.id;
               return (
-                <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                <div key={m.id} className={cn("group flex items-center gap-1", mine ? "justify-end" : "justify-start")}>
+                  {mine && !m.deleted && <MessageMenu messageId={m.id} mine onDone={refresh} />}
                   <div
                     className={cn(
                       "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
-                      mine ? "bg-primary text-primary-foreground" : "border border-border bg-card",
+                      m.deleted
+                        ? "border border-dashed border-border text-muted-foreground italic"
+                        : mine
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border bg-card",
                     )}
                   >
                     <p className="whitespace-pre-wrap leading-relaxed">
-                      {plain[m.id] ??
-                        (m.e2ee
-                          ? "🔒 This message can only be read on the device it was sent to."
-                          : m.body)}
+                      {m.deleted
+                        ? "This message was deleted"
+                        : (plain[m.id] ??
+                          (m.e2ee
+                            ? "🔒 This message can only be read on the device it was sent to."
+                            : m.body))}
                     </p>
-                    <p className={cn("mt-1 text-[0.6rem]", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                    <p
+                      className={cn(
+                        "mt-1 text-[0.6rem]",
+                        mine && !m.deleted ? "text-primary-foreground/70" : "text-muted-foreground",
+                      )}
+                    >
                       {format(new Date(m.created_at), "d MMM, HH:mm")}
                     </p>
                   </div>
+                  {!mine && !m.deleted && <MessageMenu messageId={m.id} mine={false} onDone={refresh} />}
                 </div>
               );
             })}
             <div ref={endRef} />
           </div>
+
 
           {thread.data?.canMessage ? (
             <div className="sticky bottom-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-card p-2 lg:bottom-4">

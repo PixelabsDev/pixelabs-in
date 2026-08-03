@@ -212,6 +212,8 @@ export type Database = {
         Row: {
           ciphertext: string
           created_at: string
+          deleted_at: string | null
+          deleted_for: string[]
           e2ee: boolean
           id: string
           iv: string
@@ -223,6 +225,8 @@ export type Database = {
         Insert: {
           ciphertext: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_for?: string[]
           e2ee?: boolean
           id?: string
           iv: string
@@ -234,6 +238,8 @@ export type Database = {
         Update: {
           ciphertext?: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_for?: string[]
           e2ee?: boolean
           id?: string
           iv?: string
