@@ -74,6 +74,15 @@ function useStream(stream: MediaStream | null) {
   return ref;
 }
 
+function useScreenShareSupported() {
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    setSupported(typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia);
+  }, []);
+  return supported;
+}
+
+
 export function CallOverlay({
   status,
   peer,
