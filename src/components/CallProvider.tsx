@@ -245,6 +245,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
             cleanup();
             break;
           }
+          case "sas": {
+            if (signal.callId !== callIdRef.current) return;
+            setPeerSas(signal.result);
+            if (signal.result === "mismatch") {
+              toast.error("The other person reported a different safety code.");
+            }
+            break;
+          }
           case "hangup": {
             if (signal.callId !== callIdRef.current) return;
             cleanup();
