@@ -247,18 +247,83 @@ export const getConversation = createServerFn({ method: "POST" })
     };
   });
 
+const ATTACHMENT_BUCKET = "dm-attachments";
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Hands the sender a short-lived signed upload URL for an encrypted attachment.
+ * The bytes are encrypted in the browser before upload, so the file is opaque
+ * to the server and to storage.
+ */
+export const createDmUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { recipientId: string; size: number }) => {
+    if (!data?.recipientId) throw new Error("Recipient is required.");
+    if (!Number.isFinite(data.size) || data.size <= 0) throw new Error("File is empty.");
+    if (data.size > MAX_ATTACHMENT_BYTES) throw new Error("File is too large (max 50 MB).");
+    return { recipientId: data.recipientId, size: data.size };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: mutual } = await supabase.rpc("is_mutual_follow", { _a: userId, _b: data.recipientId });
+    if (mutual !== true) throw new Error("You can only message people who follow you back.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const path = `${userId}/${crypto.randomUUID()}.bin`;
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from(ATTACHMENT_BUCKET)
+      .createSignedUploadUrl(path);
+    if (error || !signed) throw new Error(error?.message ?? "Could not prepare the upload.");
+    return { path, token: signed.token, bucket: ATTACHMENT_BUCKET };
+  });
+
+/** Returns a short-lived signed URL for downloading an encrypted attachment. */
+export const getDmAttachmentUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { messageId: string }) => {
+    if (!data?.messageId) throw new Error("Message is required.");
+    return { messageId: data.messageId };
+  })
+  .handler(async ({ data, context }): Promise<{ url: string }> => {
+    const { supabase, userId } = context;
+    const { data: row } = await supabase
+      .from("direct_messages")
+      .select("id, sender_id, recipient_id, deleted_at, deleted_for, attachment_path")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    if (!row?.attachment_path || row.deleted_at) throw new Error("Attachment not found.");
+    if (row.sender_id !== userId && row.recipient_id !== userId) throw new Error("Not allowed.");
+    if (((row.deleted_for ?? []) as string[]).includes(userId)) throw new Error("Attachment not found.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from(ATTACHMENT_BUCKET)
+      .createSignedUrl(row.attachment_path, 300);
+    if (error || !signed) throw new Error(error?.message ?? "Could not open the attachment.");
+    return { url: signed.signedUrl };
+  });
+
 /**
  * Stores an already end-to-end encrypted message. The server only ever sees
  * ciphertext — it cannot read the conversation.
  */
 export const sendDirectMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { recipientId: string; ciphertext: string; iv: string }) => {
-    if (!data?.recipientId) throw new Error("Recipient is required.");
-    if (!data?.ciphertext || !data?.iv) throw new Error("Message could not be encrypted.");
-    if (data.ciphertext.length > 12000) throw new Error("Message is too long (max 4000 characters).");
-    return { recipientId: data.recipientId, ciphertext: data.ciphertext, iv: data.iv };
-  })
+  .inputValidator(
+    (data: {
+      recipientId: string;
+      ciphertext: string;
+      iv: string;
+      attachment?: DMAttachment | null;
+    }) => {
+      if (!data?.recipientId) throw new Error("Recipient is required.");
+      if (!data?.ciphertext || !data?.iv) throw new Error("Message could not be encrypted.");
+      if (data.ciphertext.length > 12000) throw new Error("Message is too long (max 4000 characters).");
+      const a = data.attachment ?? null;
+      if (a && (!a.path || !a.iv)) throw new Error("Attachment could not be encrypted.");
+      return { recipientId: data.recipientId, ciphertext: data.ciphertext, iv: data.iv, attachment: a };
+    },
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
@@ -268,14 +333,22 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
     });
     if (mutual !== true) throw new Error("You can only message people who follow you back.");
 
+    const a = data.attachment;
     const { error } = await supabase.from("direct_messages").insert({
       sender_id: userId,
       recipient_id: data.recipientId,
       ciphertext: data.ciphertext,
       iv: data.iv,
       e2ee: true,
+      attachment_path: a?.path ?? null,
+      attachment_iv: a?.iv ?? null,
+      attachment_name: a?.name ?? null,
+      attachment_kind: a?.kind ?? null,
+      attachment_mime: a?.mime ?? null,
+      attachment_size: a?.size ?? null,
     });
     if (error) throw new Error(error.message);
+
 
     try {
       const { data: sender } = await supabase
