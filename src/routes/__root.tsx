@@ -15,6 +15,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { BottomNav } from "@/components/shell/BottomNav";
 import { Toaster } from "@/components/ui/sonner";
+import { CallProvider } from "@/components/CallProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
 
