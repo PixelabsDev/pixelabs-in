@@ -81,6 +81,8 @@ export function CallOverlay({
   muted,
   camOff,
   sharing,
+  quality,
+
   localStream,
   remoteStream,
   sasState,
