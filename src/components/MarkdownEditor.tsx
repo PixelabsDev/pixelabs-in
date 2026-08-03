@@ -243,7 +243,11 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
               />
             )}
             <div className="prose-post">
-              <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
+              >
+
                 {value}
               </ReactMarkdown>
             </div>
