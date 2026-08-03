@@ -120,10 +120,14 @@ export const listConversations = createServerFn({ method: "GET" })
           profileMap.get(partnerId) ??
           ({ id: partnerId, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
         partner_public_key: keyMap.get(partnerId) ?? null,
-        last_message: entry.last.e2ee ? null : await openMessage(entry.last.ciphertext, entry.last.iv),
-        last_ciphertext: entry.last.ciphertext,
-        last_iv: entry.last.iv,
-        last_e2ee: entry.last.e2ee,
+        last_message: entry.last.deleted_at
+          ? "This message was deleted"
+          : entry.last.e2ee
+            ? null
+            : await openMessage(entry.last.ciphertext, entry.last.iv),
+        last_ciphertext: entry.last.deleted_at ? "" : entry.last.ciphertext,
+        last_iv: entry.last.deleted_at ? "" : entry.last.iv,
+        last_e2ee: entry.last.deleted_at ? false : entry.last.e2ee,
         last_at: entry.last.created_at,
         unread: entry.unread,
       })),
