@@ -60,6 +60,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const isCallerRef = useRef(false);
   const peerNameRef = useRef<string | null>(null);
+  const myCodeRef = useRef<string | null>(null);
+  const peerCodeRef = useRef<string | null>(null);
 
   const cleanup = useCallback(() => {
     pcRef.current?.getSenders().forEach((s) => s.track?.stop());
@@ -77,6 +79,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
     isCallerRef.current = false;
     setMuted(false);
     setCamOff(false);
+    myCodeRef.current = null;
+    peerCodeRef.current = null;
     setSas(null);
     setSasState("pending");
     setPeerSas("pending");
@@ -222,6 +226,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
     cleanup();
   }, [cleanup, myId, status]);
 
+  /** Compare my safety code with the peer's automatically — no manual tapping. */
+  const settleSas = useCallback(() => {
+    const mine = myCodeRef.current;
+    const theirs = peerCodeRef.current;
+    if (!mine || !theirs) return;
+    const match = mine === theirs;
+    setSasState(match ? "verified" : "mismatch");
+    setPeerSas(match ? "verified" : "mismatch");
+    if (!match) toast.error("Safety codes do not match. This call may be intercepted.");
+  }, []);
+
   // Safety number: derive it as soon as both SDPs exist, on BOTH devices.
   useEffect(() => {
     if (sas) return;
@@ -239,6 +254,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (!cancelled && code) {
           setSas(code);
           clearInterval(timer);
+          const mine = `${code.emoji.join("")}|${code.words.join("-")}|${code.digits}`;
+          myCodeRef.current = mine;
+          const peerId = peerIdRef.current;
+          const callId = callIdRef.current;
+          if (peerId && callId && myId) {
+            void sendSignal(peerId, { type: "sas-code", from: myId, callId, code: mine });
+          }
+          settleSas();
         }
       });
     }, 400);
@@ -246,7 +269,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [sas, status]);
+  }, [myId, sas, settleSas, status]);
 
   // Incoming signalling
 
@@ -303,6 +326,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
             cleanup();
             break;
           }
+          case "sas-code": {
+            if (signal.callId !== callIdRef.current) return;
+            peerCodeRef.current = signal.code;
+            settleSas();
+            break;
+          }
           case "sas": {
             if (signal.callId !== callIdRef.current) return;
             setPeerSas(signal.result);
@@ -324,7 +353,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => {
       void channel.unsubscribe();
     };
-  }, [cleanup, myId]);
+  }, [cleanup, myId, settleSas]);
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {
@@ -339,19 +368,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
       return !c;
     });
   }, [localStream]);
-
-  const confirmSas = useCallback(
-    (result: "verified" | "mismatch") => {
-      setSasState(result);
-      const peerId = peerIdRef.current;
-      const callId = callIdRef.current;
-      if (peerId && callId && myId) {
-        void sendSignal(peerId, { type: "sas", from: myId, callId, result });
-      }
-      if (result === "verified") toast.success("Call marked as verified.");
-    },
-    [myId],
-  );
 
   const value = useMemo<CallContextValue>(
     () => ({ status, startCall: (p, v) => void startCall(p, v) }),
@@ -373,7 +389,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
           sas={sas}
           sasState={sasState}
           peerSas={peerSas}
-          onConfirmSas={confirmSas}
           onAccept={() => void acceptCall()}
           onHangup={hangup}
           onToggleMute={toggleMute}
