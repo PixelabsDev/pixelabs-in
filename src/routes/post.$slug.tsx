@@ -4,6 +4,9 @@ import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
+import { markdownSchema } from "@/lib/markdown-sanitize";
+
 import { supabase } from "@/integrations/supabase/client";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { PostImages } from "@/components/ImageLightbox";
@@ -204,7 +207,7 @@ function PostPage() {
       <div className="prose-post mt-10">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
-          rehypePlugins={[rehypeRaw]}
+          rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
           components={{
             img: ({ node, ...props }) => (
               <img {...props} loading="lazy" alt={props.alt ?? ""} />
