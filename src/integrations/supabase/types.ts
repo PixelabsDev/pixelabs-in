@@ -292,6 +292,48 @@ export type Database = {
         }
         Relationships: []
       }
+      drive_files: {
+        Row: {
+          created_at: string
+          drive_file_id: string
+          id: string
+          mime: string
+          owner_id: string | null
+          server_encrypted: boolean
+          size_bytes: number
+          source_bucket: string | null
+          source_path: string | null
+          updated_at: string
+          visibility: string
+        }
+        Insert: {
+          created_at?: string
+          drive_file_id: string
+          id?: string
+          mime?: string
+          owner_id?: string | null
+          server_encrypted?: boolean
+          size_bytes?: number
+          source_bucket?: string | null
+          source_path?: string | null
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          created_at?: string
+          drive_file_id?: string
+          id?: string
+          mime?: string
+          owner_id?: string | null
+          server_encrypted?: boolean
+          size_bytes?: number
+          source_bucket?: string | null
+          source_path?: string | null
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string

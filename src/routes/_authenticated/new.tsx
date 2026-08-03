@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadPublicImage } from "@/lib/media-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -103,18 +104,12 @@ function NewPost() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const optimized = await compressImage(file);
-    const ext = optimized.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${u.user.id}/cover-${Date.now()}.${ext}`;
-    const { error: upErr } = await supabase.storage
-      .from("post-images")
-      .upload(path, optimized, { contentType: optimized.type, cacheControl: UPLOAD_CACHE_CONTROL });
-    if (upErr) return toast.error(upErr.message);
-    const { data: signed } = await supabase.storage
-      .from("post-images")
-      .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
-    if (signed?.signedUrl) {
-      setCover(signed.signedUrl);
+    try {
+      const url = await uploadPublicImage(optimized, optimized.name);
+      setCover(url);
       toast.success("Cover uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
     }
   }
 

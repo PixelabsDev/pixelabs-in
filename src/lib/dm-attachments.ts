@@ -1,5 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
 import { encryptBytesForPeer, encryptForPeer } from "@/lib/e2ee";
+import { uploadMedia } from "@/lib/media-upload";
 import { createDmUpload } from "@/lib/messages.functions";
 import type { DMAttachment, PublicJwk } from "@/lib/messages.functions";
 
@@ -25,14 +25,16 @@ export async function uploadEncryptedAttachment(
   if (file.size > MAX_DM_FILE_BYTES) throw new Error("File is too large (max 50 MB).");
 
   const { blob, iv } = await encryptBytesForPeer(partnerKey as JsonWebKey, await file.arrayBuffer());
-  const { path, token, bucket } = await createDmUpload({
-    data: { recipientId, size: blob.size },
-  });
+  // Confirms the recipient is allowed to receive files before anything uploads.
+  await createDmUpload({ data: { recipientId, size: blob.size } });
 
-  const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(path, token, blob, {
-    contentType: "application/octet-stream",
+  const { id } = await uploadMedia(blob, {
+    name: "attachment",
+    mime: "application/octet-stream",
+    visibility: "private",
+    preEncrypted: true,
   });
-  if (error) throw new Error(error.message);
+  const path = `drive:${id}`;
 
   const sealedName = await encryptForPeer(partnerKey as JsonWebKey, file.name);
 

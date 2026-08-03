@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, PenLine, X, Loader2, Lock, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadPublicImage } from "@/lib/media-upload";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/Avatar";
@@ -56,15 +57,8 @@ export function Composer({
     setUploading(true);
     try {
       const optimized = await compressImage(file);
-      const path = `${user.id}/${crypto.randomUUID()}-${optimized.name.replace(/[^\w.-]/g, "_")}`;
-      const { error } = await supabase.storage
-        .from("post-images")
-        .upload(path, optimized, { contentType: optimized.type, cacheControl: UPLOAD_CACHE_CONTROL });
-      if (error) throw error;
-      const { data: signed } = await supabase.storage
-        .from("post-images")
-        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-      if (signed?.signedUrl) setImages((prev) => [...prev, signed.signedUrl]);
+      const url = await uploadPublicImage(optimized, optimized.name);
+      setImages((prev) => [...prev, url]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {

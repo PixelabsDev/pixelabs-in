@@ -268,13 +268,7 @@ export const createDmUpload = createServerFn({ method: "POST" })
     const { data: mutual } = await supabase.rpc("is_mutual_follow", { _a: userId, _b: data.recipientId });
     if (mutual !== true) throw new Error("You can only message people who follow you back.");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const path = `${userId}/${crypto.randomUUID()}.bin`;
-    const { data: signed, error } = await supabaseAdmin.storage
-      .from(ATTACHMENT_BUCKET)
-      .createSignedUploadUrl(path);
-    if (error || !signed) throw new Error(error?.message ?? "Could not prepare the upload.");
-    return { path, token: signed.token, bucket: ATTACHMENT_BUCKET };
+    return { ok: true as const };
   });
 
 /** Returns a short-lived signed URL for downloading an encrypted attachment. */
@@ -294,6 +288,14 @@ export const getDmAttachmentUrl = createServerFn({ method: "POST" })
     if (!row?.attachment_path || row.deleted_at) throw new Error("Attachment not found.");
     if (row.sender_id !== userId && row.recipient_id !== userId) throw new Error("Not allowed.");
     if (((row.deleted_for ?? []) as string[]).includes(userId)) throw new Error("Attachment not found.");
+
+    if (row.attachment_path.startsWith("drive:")) {
+      const mediaId = row.attachment_path.slice("drive:".length);
+      const expiresAt = Math.floor(Date.now() / 1000) + 300;
+      const { signMediaToken } = await import("@/lib/media-crypto.server");
+      const token = await signMediaToken(mediaId, expiresAt);
+      return { url: `/api/public/media/${mediaId}?e=${expiresAt}&t=${token}` };
+    }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage
@@ -416,7 +418,21 @@ export const deleteDirectMessage = createServerFn({ method: "POST" })
       if (row.attachment_path) {
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          await supabaseAdmin.storage.from(ATTACHMENT_BUCKET).remove([row.attachment_path]);
+          if (row.attachment_path.startsWith("drive:")) {
+            const mediaId = row.attachment_path.slice("drive:".length);
+            const { data: file } = await supabaseAdmin
+              .from("drive_files")
+              .select("drive_file_id")
+              .eq("id", mediaId)
+              .maybeSingle();
+            if (file?.drive_file_id) {
+              const { driveDelete } = await import("@/lib/drive.server");
+              await driveDelete(file.drive_file_id);
+            }
+            await supabaseAdmin.from("drive_files").delete().eq("id", mediaId);
+          } else {
+            await supabaseAdmin.storage.from(ATTACHMENT_BUCKET).remove([row.attachment_path]);
+          }
         } catch {
           // storage cleanup failures must not block the delete
         }
