@@ -135,7 +135,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setStatus("outgoing");
       try {
         const stream = await getMedia(wantVideo);
-        const pc = createPeerConnection(target.id, callId, stream);
+        const pc = await createPeerConnection(target.id, callId, stream);
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await sendSignal(target.id, {
@@ -163,7 +163,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     setStatus("connecting");
     try {
       const stream = await getMedia(video);
-      const pc = createPeerConnection(peerId, callId, stream);
+      const pc = await createPeerConnection(peerId, callId, stream);
       await pc.setRemoteDescription(offer);
       for (const candidate of pendingIceRef.current) await pc.addIceCandidate(candidate);
       pendingIceRef.current = [];
