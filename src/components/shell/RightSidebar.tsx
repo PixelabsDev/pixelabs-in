@@ -82,7 +82,11 @@ export function RightSidebar() {
             <FollowButton userId={p.id} className="h-7 shrink-0 gap-1 rounded-full px-2.5 text-xs" />
           </div>
         ))}
+        <Link to="/people" search={{ q: undefined }} className="mt-1 block rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+          Find someone by user ID →
+        </Link>
       </Panel>
+
 
       <p className="px-2 text-xs text-muted-foreground">
         <Link to="/terms" className="hover:text-foreground">Terms</Link> ·{" "}
