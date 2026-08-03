@@ -14,6 +14,12 @@ import { cn } from "@/lib/utils";
 import { getConversation, sendDirectMessage } from "@/lib/messages.functions";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
 import { useDmIdentity } from "@/lib/useDmIdentity";
+import { useCall, type CallPeer } from "@/components/CallProvider";
+import type { DMPartner } from "@/lib/messages.functions";
+
+function callPeer(p: DMPartner): CallPeer {
+  return { id: p.id, name: p.display_name ?? p.username ?? "Writer", avatar: p.avatar_url };
+}
 
 export const Route = createFileRoute("/_authenticated/messages/$username")({
   head: ({ params }) => ({
