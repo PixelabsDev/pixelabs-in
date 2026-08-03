@@ -7,6 +7,8 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
 import { FollowButton } from "@/components/FollowButton";
+import { BlockButton, useIsBlocked } from "@/components/BlockButton";
+
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/useAuth";
@@ -99,6 +101,8 @@ function PublicProfilePage() {
     queryFn: () => fetchProfileByUsername(username),
   });
   const uid = profile.data?.id ?? null;
+  const blocked = useIsBlocked(uid).data ?? false;
+
 
   const counts = useQuery({
     queryKey: ["follow-counts", uid],
