@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getIceServers } from "@/lib/ice.functions";
 
 /** Payload exchanged between the two peers over Supabase Realtime broadcast. */
 export type CallSignal =
@@ -46,3 +47,20 @@ export async function sendSignal(peerId: string, signal: CallSignal) {
 export const ICE_SERVERS: RTCIceServer[] = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
 ];
+
+let icePromise: Promise<RTCIceServer[]> | null = null;
+
+/**
+ * Resolve ICE servers (STUN + TURN relay) once per session.
+ * Falls back to STUN-only if the lookup fails, so calls still work on open networks.
+ */
+export function loadIceServers(): Promise<RTCIceServer[]> {
+  const existing = icePromise;
+  if (existing) return existing;
+  const next = getIceServers()
+    .then((servers: RTCIceServer[]) => (servers?.length ? servers : ICE_SERVERS))
+    .catch(() => ICE_SERVERS);
+  icePromise = next;
+  return next;
+}
+

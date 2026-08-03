@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { ICE_SERVERS, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import { loadIceServers, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
 import { useAuth } from "@/lib/useAuth";
 import { CallOverlay } from "@/components/CallOverlay";
 
@@ -86,8 +86,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createPeerConnection = useCallback(
-    (peerId: string, callId: string, stream: MediaStream) => {
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    async (peerId: string, callId: string, stream: MediaStream) => {
+      const iceServers = await loadIceServers();
+      const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: "all" });
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       const remote = new MediaStream();
       setRemoteStream(remote);
@@ -134,7 +135,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setStatus("outgoing");
       try {
         const stream = await getMedia(wantVideo);
-        const pc = createPeerConnection(target.id, callId, stream);
+        const pc = await createPeerConnection(target.id, callId, stream);
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await sendSignal(target.id, {
@@ -162,7 +163,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     setStatus("connecting");
     try {
       const stream = await getMedia(video);
-      const pc = createPeerConnection(peerId, callId, stream);
+      const pc = await createPeerConnection(peerId, callId, stream);
       await pc.setRemoteDescription(offer);
       for (const candidate of pendingIceRef.current) await pc.addIceCandidate(candidate);
       pendingIceRef.current = [];
