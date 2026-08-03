@@ -59,6 +59,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const isCallerRef = useRef(false);
+  const peerNameRef = useRef<string | null>(null);
 
   const cleanup = useCallback(() => {
     pcRef.current?.getSenders().forEach((s) => s.track?.stop());
@@ -79,6 +80,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     setSas(null);
     setSasState("pending");
     setPeerSas("pending");
+    peerNameRef.current = null;
     setPeer(null);
     setStatus("idle");
   }, []);
@@ -142,6 +144,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       callIdRef.current = callId;
       peerIdRef.current = target.id;
       isCallerRef.current = true;
+      peerNameRef.current = target.name;
       setPeer(target);
       setVideo(wantVideo);
       setStatus("outgoing");
@@ -170,9 +173,19 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const acceptCall = useCallback(async () => {
     const peerId = peerIdRef.current;
     const callId = callIdRef.current;
-    const offer = pendingOfferRef.current;
-    if (!peerId || !callId || !offer || !myId) return;
+    if (!peerId || !callId || !myId) return;
     setStatus("connecting");
+    // The offer can land a moment after the invite — wait briefly for it.
+    let offer = pendingOfferRef.current;
+    for (let i = 0; !offer && i < 50; i += 1) {
+      await new Promise((r) => setTimeout(r, 100));
+      offer = pendingOfferRef.current;
+    }
+    if (!offer) {
+      toast.error("Could not connect to the caller.");
+      cleanup();
+      return;
+    }
     try {
       const stream = await getMedia(video);
       const pc = await createPeerConnection(peerId, callId, stream);
@@ -188,6 +201,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       cleanup();
     }
   }, [cleanup, createPeerConnection, getMedia, myId, video]);
+
 
   const hangup = useCallback(() => {
     const peerId = peerIdRef.current;
@@ -215,16 +229,26 @@ export function CallProvider({ children }: { children: ReactNode }) {
             }
             callIdRef.current = signal.callId;
             peerIdRef.current = signal.from;
+            peerNameRef.current = signal.name;
             setPeer({ id: signal.from, name: signal.name, avatar: signal.avatar });
             setVideo(signal.video);
             setStatus("incoming");
             break;
           }
           case "offer": {
+            // Fallback: if the invite was missed, ring from the offer itself.
+            if (!callIdRef.current && !pcRef.current) {
+              callIdRef.current = signal.callId;
+              peerIdRef.current = signal.from;
+              setPeer({ id: signal.from, name: "Incoming call", avatar: null });
+              setVideo(/m=video/.test(signal.sdp.sdp ?? ""));
+              setStatus("incoming");
+            }
             if (signal.callId !== callIdRef.current) return;
             pendingOfferRef.current = signal.sdp;
             break;
           }
+
           case "answer": {
             if (signal.callId !== callIdRef.current || !pcRef.current) return;
             await pcRef.current.setRemoteDescription(signal.sdp);
@@ -241,7 +265,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
           }
           case "decline": {
             if (signal.callId !== callIdRef.current) return;
-            toast(`${peer?.name ?? "They"} declined the call.`);
+            toast(`${peerNameRef.current ?? "They"} declined the call.`);
+
             cleanup();
             break;
           }
@@ -266,7 +291,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => {
       void channel.unsubscribe();
     };
-  }, [cleanup, myId, peer?.name]);
+  }, [cleanup, myId]);
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {
