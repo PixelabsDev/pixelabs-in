@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadPublicImage } from "@/lib/media-upload";
 import { toast } from "sonner";
 import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 import {
@@ -106,29 +107,15 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         return;
       }
       const optimized = await compressImage(file);
-      const ext = optimized.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = `${u.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("post-images")
-        .upload(path, optimized, {
-          contentType: optimized.type,
-          upsert: false,
-          cacheControl: UPLOAD_CACHE_CONTROL,
-        });
-      if (upErr) {
-        toast.error(upErr.message);
-        return;
-      }
-      // Bucket is private; use a long-lived signed URL (10 years).
-      const { data: signed, error: sErr } = await supabase.storage
-        .from("post-images")
-        .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
-      if (sErr || !signed?.signedUrl) {
-        toast.error(sErr?.message ?? "Couldn't get image URL");
+      let url: string;
+      try {
+        url = await uploadPublicImage(optimized, optimized.name);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Upload failed");
         return;
       }
       const alt = file.name.replace(/\.[^.]+$/, "");
-      insertLine(`![${alt}](${signed.signedUrl})`);
+      insertLine(`![${alt}](${url})`);
       toast.success("Image uploaded");
     } finally {
       setUploading(false);
