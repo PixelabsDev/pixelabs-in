@@ -83,7 +83,7 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
 }
 
 /** Returns how many bytes have been uploaded to Drive in the last 24 hours. */
-async function recentUploadBytes(): Promise<number> {
+export async function driveRecentUploadBytes(): Promise<number> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabaseAdmin
@@ -97,6 +97,7 @@ async function recentUploadBytes(): Promise<number> {
   }
   return (data ?? []).reduce((sum, row) => sum + Number(row.size_bytes ?? 0), 0);
 }
+
 
 /**
  * Throws if adding `extraBytes` would exceed the 750 GB/24h Google Drive upload
