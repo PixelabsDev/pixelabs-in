@@ -103,48 +103,8 @@ export function CallOverlay({
         )}
       </div>
 
-      {showSas && (
-        <div
-          className={cn(
-            "my-4 w-full max-w-md rounded-2xl border p-4 text-center",
-            mismatch ? "border-destructive/50 bg-destructive/5" : "border-border bg-card",
-          )}
-        >
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Safety number
-          </p>
-          {sas ? (
-            <>
-              <p className="mt-2 text-2xl tracking-[0.3em]" aria-label={`Safety emoji ${sas.emoji.join(" ")}`}>
-                {sas.emoji.join(" ")}
-              </p>
-              <p className="mt-1 text-sm font-medium">
-                {sas.words.join(" · ")} <span className="text-muted-foreground">({sas.digits})</span>
-              </p>
-            </>
-          ) : (
-            <p className="mt-3 text-sm font-medium text-muted-foreground">Generating secure code…</p>
-          )}
 
-          {mismatch ? (
-            <p className="mt-3 text-xs leading-snug text-destructive">
-              The codes do not match. End the call — someone may be intercepting it.
-            </p>
-          ) : bothVerified ? (
-            <p className="mt-3 text-xs leading-snug text-muted-foreground">
-              Codes matched automatically — this call is end-to-end encrypted and verified.
-            </p>
-          ) : sas ? (
-            <p className="mt-3 text-xs leading-snug text-muted-foreground">
-              Checking that {peer.name} sees the same code…
-            </p>
-          ) : (
-            <p className="mt-3 text-xs leading-snug text-muted-foreground">
-              Verifying this encrypted connection automatically…
-            </p>
-          )}
-        </div>
-      )}
+
 
 
       {video && (
