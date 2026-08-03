@@ -64,6 +64,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const peerNameRef = useRef<string | null>(null);
   const myCodeRef = useRef<string | null>(null);
   const peerCodeRef = useRef<string | null>(null);
+  const facingRef = useRef<"user" | "environment">("user");
+  const shareRef = useRef<MediaStream | null>(null);
+
 
   const cleanup = useCallback(() => {
     pcRef.current?.getSenders().forEach((s) => s.track?.stop());
