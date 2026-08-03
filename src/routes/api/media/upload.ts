@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/media/upload")({
         const name = (request.headers.get("x-file-name") || "file").slice(0, 120);
 
         const { encryptMedia } = await import("@/lib/media-crypto.server");
-        const { driveUpload } = await import("@/lib/drive.server");
+        const { driveUpload, DriveQuotaExceededError } = await import("@/lib/drive.server");
 
         const bytes = preEncrypted ? raw : await encryptMedia(raw);
         let driveFileId: string;
@@ -48,8 +48,12 @@ export const Route = createFileRoute("/api/media/upload")({
           );
         } catch (err) {
           console.error("Drive upload failed", err);
+          if (err instanceof DriveQuotaExceededError) {
+            return new Response("Daily Drive upload limit reached. Try again later.", { status: 429 });
+          }
           return new Response("Storage upload failed", { status: 502 });
         }
+
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: row, error } = await supabaseAdmin
