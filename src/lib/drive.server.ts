@@ -1,7 +1,7 @@
 /**
  * Google Drive storage backend (server-only).
  *
- * All media bytes live in the connected Google Drive account. Files are
+ * DM attachments are uploaded to the connected Google Drive account. Files are
  * uploaded through the Lovable connector gateway with the `drive.file` scope,
  * so the app can only ever see the files it created itself.
  */
@@ -9,8 +9,18 @@
 const GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
 const FOLDER_NAME = "Pixelabs Media";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
+/** Google Drive per-account upload limit: 750 GB in any rolling 24-hour window. */
+const DAILY_UPLOAD_LIMIT_BYTES = 750 * 1024 * 1024 * 1024;
 
 let cachedFolderId: string | null = null;
+
+export class DriveQuotaExceededError extends Error {
+  constructor(message = "Daily Drive upload quota exceeded (750 GB/24h).") {
+    super(message);
+    this.name = "DriveQuotaExceededError";
+  }
+}
+
 
 function authHeaders(): Record<string, string> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
@@ -72,12 +82,54 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
+/** Returns how many bytes have been uploaded to Drive in the last 24 hours. */
+export async function driveRecentUploadBytes(): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("drive_upload_log")
+    .select("size_bytes", { count: "exact", head: false })
+    .gte("created_at", since);
+  if (error) {
+    console.error("Failed to read drive upload log", error);
+    // If we can't verify the quota, fail closed to protect the account.
+    return DAILY_UPLOAD_LIMIT_BYTES;
+  }
+  return (data ?? []).reduce((sum, row) => sum + Number(row.size_bytes ?? 0), 0);
+}
+
+
+/**
+ * Throws if adding `extraBytes` would exceed the 750 GB/24h Google Drive upload
+ * quota. Call this before every upload.
+ */
+export async function checkDriveUploadQuota(extraBytes: number): Promise<void> {
+  if (extraBytes <= 0) return;
+  const used = await driveRecentUploadBytes();
+  if (used + extraBytes > DAILY_UPLOAD_LIMIT_BYTES) {
+    throw new DriveQuotaExceededError();
+  }
+}
+
+
+/** Records a successful upload so the rolling quota is tracked accurately. */
+async function logDriveUpload(bytes: number): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("drive_upload_log").insert({ size_bytes: bytes });
+  if (error) {
+    console.error("Failed to log drive upload", error);
+  }
+}
+
+
 /** Uploads raw bytes to Drive and returns the Drive file id. */
 export async function driveUpload(
   bytes: Uint8Array,
   name: string,
   mime = "application/octet-stream",
 ): Promise<string> {
+  await checkDriveUploadQuota(bytes.byteLength);
+
   const parents = [await ensureMediaFolder()];
   const boundary = `pxl${crypto.randomUUID().replace(/-/g, "")}`;
   const encoder = new TextEncoder();
@@ -96,8 +148,11 @@ export async function driveUpload(
     body: body as unknown as BodyInit,
   });
   const file = (await res.json()) as { id: string };
+
+  await logDriveUpload(bytes.byteLength);
   return file.id;
 }
+
 
 /** Downloads the raw bytes of a Drive file. */
 export async function driveDownload(fileId: string): Promise<Uint8Array> {

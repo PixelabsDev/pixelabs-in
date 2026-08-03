@@ -334,6 +334,24 @@ export type Database = {
         }
         Relationships: []
       }
+      drive_upload_log: {
+        Row: {
+          created_at: string
+          id: string
+          size_bytes: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          size_bytes: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          size_bytes?: number
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
