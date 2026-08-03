@@ -252,15 +252,18 @@ export function CallOverlay({
                 >
                   <SwitchCamera className="h-5 w-5" />
                 </Button>
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  aria-label={sharing ? "Stop screen sharing" : "Share your screen"}
-                  onClick={onToggleScreenShare}
-                  className={cn("h-12 w-12 rounded-full", sharing && "bg-primary text-primary-foreground")}
-                >
-                  <MonitorUp className="h-5 w-5" />
-                </Button>
+                {screenShareSupported && (
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    aria-label={sharing ? "Stop screen sharing" : "Share your screen"}
+                    onClick={onToggleScreenShare}
+                    className={cn("h-12 w-12 rounded-full", sharing && "bg-primary text-primary-foreground")}
+                  >
+                    <MonitorUp className="h-5 w-5" />
+                  </Button>
+                )}
+
               </>
             )}
 
