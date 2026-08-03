@@ -2,16 +2,22 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeft, Lock, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
+import { ArrowLeft, Lock, MoreHorizontal, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
-import { getConversation, sendDirectMessage } from "@/lib/messages.functions";
+import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages.functions";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 import { useCall, type CallPeer } from "@/components/CallProvider";
