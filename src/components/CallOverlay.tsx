@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, ShieldAlert, ShieldCheck, ShieldQuestion, Video, VideoOff } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { SasVerification } from "@/lib/call-sas";
 import type { CallPeer, CallStatus } from "@/components/CallProvider";
 
 interface Props {
@@ -13,6 +14,10 @@ interface Props {
   camOff: boolean;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
+  sas: { emoji: string[]; words: string[]; digits: string } | null;
+  sasState: SasVerification;
+  peerSas: SasVerification;
+  onConfirmSas: (result: "verified" | "mismatch") => void;
   onAccept: () => void;
   onHangup: () => void;
   onToggleMute: () => void;
