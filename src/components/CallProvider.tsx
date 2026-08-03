@@ -307,6 +307,49 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, [myId, sas, sasState, settleSas]);
 
+  // Connection quality: sample WebRTC stats every 2s while the call is live and
+  // warn once when the link degrades badly.
+  useEffect(() => {
+    if (status !== "connecting" && status !== "active") {
+      setQuality(null);
+      return;
+    }
+    const sample = createQualitySampler();
+    let warned = false;
+    let stopped = false;
+    const tick = async () => {
+      const pc = pcRef.current;
+      if (!pc || stopped) return;
+      try {
+        const next = await sample(pc);
+        if (stopped) return;
+        setQuality(next);
+        if (next.level === "poor" || next.level === "lost") {
+          if (!warned) {
+            warned = true;
+            toast.warning(
+              next.level === "lost"
+                ? "Connection dropped — trying to reconnect…"
+                : "Weak connection — audio or video may stutter.",
+            );
+          }
+        } else if (next.level === "good") {
+          warned = false;
+        }
+      } catch {
+        /* stats unavailable on this browser */
+      }
+    };
+    void tick();
+    const timer = window.setInterval(() => void tick(), 2000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [status]);
+
+
+
   // Incoming signalling
 
   useEffect(() => {
