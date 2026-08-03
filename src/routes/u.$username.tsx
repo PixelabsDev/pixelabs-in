@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { CalendarDays, MessageCircle } from "lucide-react";
+import { CalendarDays, Copy, MessageCircle } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
