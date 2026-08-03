@@ -101,6 +101,11 @@ function ChatPage() {
     refetchInterval: 15000,
   });
 
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ["dm"] });
+  }
+
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [thread.data?.messages.length]);
