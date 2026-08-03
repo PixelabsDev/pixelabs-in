@@ -82,6 +82,44 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
+/** Returns how many bytes have been uploaded to Drive in the last 24 hours. */
+async function recentUploadBytes(): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("drive_upload_log")
+    .select("size_bytes", { count: "exact", head: false })
+    .gte("created_at", since);
+  if (error) {
+    console.error("Failed to read drive upload log", error);
+    // If we can't verify the quota, fail closed to protect the account.
+    return DAILY_UPLOAD_LIMIT_BYTES;
+  }
+  return (data ?? []).reduce((sum, row) => sum + Number(row.size_bytes ?? 0), 0);
+}
+
+/**
+ * Throws if adding `extraBytes` would exceed the 750 GB/24h Google Drive upload
+ * quota. Call this before every upload.
+ */
+export async function checkDriveUploadQuota(extraBytes: number): Promise<void> {
+  if (extraBytes <= 0) return;
+  const used = await recentUploadBytes();
+  if (used + extraBytes > DAILY_UPLOAD_LIMIT_BYTES) {
+    throw new DriveQuotaExceededError();
+  }
+}
+
+/** Records a successful upload so the rolling quota is tracked accurately. */
+async function logDriveUpload(bytes: number): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("drive_upload_log").insert({ size_bytes: bytes });
+  if (error) {
+    console.error("Failed to log drive upload", error);
+  }
+}
+
+
 /** Uploads raw bytes to Drive and returns the Drive file id. */
 export async function driveUpload(
   bytes: Uint8Array,
