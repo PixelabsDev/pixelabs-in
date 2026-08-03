@@ -551,6 +551,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
           onToggleMute={toggleMute}
           onToggleCamera={toggleCamera}
           sharing={sharing}
+          quality={quality}
+
           onSwitchCamera={() => void switchCamera()}
           onToggleScreenShare={() => void toggleScreenShare()}
 
