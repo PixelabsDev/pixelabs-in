@@ -21,6 +21,47 @@ function callPeer(p: DMPartner): CallPeer {
   return { id: p.id, name: p.display_name ?? p.username ?? "Writer", avatar: p.avatar_url };
 }
 
+function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+
+  async function remove(scope: "me" | "everyone") {
+    setBusy(true);
+    try {
+      await deleteDirectMessage({ data: { messageId, scope } });
+      onDone();
+      toast.success(scope === "everyone" ? "Deleted for everyone" : "Deleted for you");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete the message.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="icon"
+          variant="ghost"
+          disabled={busy}
+          aria-label="Message options"
+          className="h-7 w-7 shrink-0 rounded-full text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={mine ? "start" : "end"}>
+        <DropdownMenuItem onClick={() => void remove("me")}>Delete for me</DropdownMenuItem>
+        {mine && (
+          <DropdownMenuItem className="text-destructive" onClick={() => void remove("everyone")}>
+            Delete for everyone
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export const Route = createFileRoute("/_authenticated/messages/$username")({
   head: ({ params }) => ({
     meta: [
