@@ -63,7 +63,7 @@ export function CallOverlay({
 
   const mismatch = sasState === "mismatch" || peerSas === "mismatch";
   const bothVerified = sasState === "verified" && peerSas === "verified";
-  const showSas = status === "active" && sas !== null;
+  const showSas = (status === "active" || status === "connecting") && sas !== null;
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-between overflow-y-auto bg-background/95 p-6 backdrop-blur">

@@ -116,17 +116,23 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") {
-          setStatus("active");
-          void computeSas(pc.localDescription?.sdp, pc.remoteDescription?.sdp).then((code) => {
-            if (code) setSas(code);
-          });
-        }
-        if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+        if (pc.connectionState === "connected") setStatus("active");
+        if (pc.connectionState === "failed") {
           toast.error("Call disconnected.");
           cleanup();
         }
       };
+      // Some browsers never report connectionState "connected" — fall back to ICE.
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+          setStatus("active");
+        }
+        if (pc.iceConnectionState === "failed") {
+          toast.error("Call disconnected.");
+          cleanup();
+        }
+      };
+
       pcRef.current = pc;
       return pc;
     },
@@ -216,7 +222,34 @@ export function CallProvider({ children }: { children: ReactNode }) {
     cleanup();
   }, [cleanup, myId, status]);
 
+  // Safety number: derive it as soon as both SDPs exist, on BOTH devices.
+  useEffect(() => {
+    if (sas) return;
+    if (status !== "connecting" && status !== "active") return;
+    let cancelled = false;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const pc = pcRef.current;
+      tries += 1;
+      if (!pc || tries > 40) {
+        if (tries > 40) clearInterval(timer);
+        return;
+      }
+      void computeSas(pc.localDescription?.sdp, pc.remoteDescription?.sdp).then((code) => {
+        if (!cancelled && code) {
+          setSas(code);
+          clearInterval(timer);
+        }
+      });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [sas, status]);
+
   // Incoming signalling
+
   useEffect(() => {
     if (!myId) return;
     const channel = subscribeInbox(myId, (signal: CallSignal) => {
