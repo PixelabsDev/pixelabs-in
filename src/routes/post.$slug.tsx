@@ -207,7 +207,7 @@ function PostPage() {
       <div className="prose-post mt-10">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
-          rehypePlugins={[rehypeRaw]}
+          rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
           components={{
             img: ({ node, ...props }) => (
               <img {...props} loading="lazy" alt={props.alt ?? ""} />
