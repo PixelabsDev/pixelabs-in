@@ -104,10 +104,12 @@ function ChatPage() {
   const queryClient = useQueryClient();
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const [plain, setPlain] = useState<Record<string, string | null>>({});
   useDmIdentity();
   const call = useCall();
   const endRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const thread = useQuery({
     queryKey: ["dm", "thread", username],
@@ -146,16 +148,19 @@ function ChatPage() {
 
   async function send() {
     const partner = thread.data?.partner;
-    if (!partner || !body.trim()) return;
+    if (!partner || (!body.trim() && !file)) return;
     if (!partnerKey) {
       toast.error("This person hasn't set up encrypted messaging yet. Ask them to open Messages once.");
       return;
     }
     setSending(true);
     try {
+      const attachment = file ? await uploadEncryptedAttachment(file, partnerKey, partner.id) : null;
       const { ciphertext, iv } = await encryptForPeer(partnerKey, body.trim());
-      await sendDirectMessage({ data: { recipientId: partner.id, ciphertext, iv } });
+      await sendDirectMessage({ data: { recipientId: partner.id, ciphertext, iv, attachment } });
       setBody("");
+      setFile(null);
+      if (fileRef.current) fileRef.current.value = "";
       await queryClient.invalidateQueries({ queryKey: ["dm"] });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not send the message.");
@@ -163,6 +168,7 @@ function ChatPage() {
       setSending(false);
     }
   }
+
 
   const partner = thread.data?.partner ?? null;
 
