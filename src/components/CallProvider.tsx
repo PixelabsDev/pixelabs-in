@@ -76,6 +76,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
     isCallerRef.current = false;
     setMuted(false);
     setCamOff(false);
+    setSas(null);
+    setSasState("pending");
+    setPeerSas("pending");
     setPeer(null);
     setStatus("idle");
   }, []);
