@@ -397,6 +397,78 @@ export function CallProvider({ children }: { children: ReactNode }) {
     });
   }, [localStream]);
 
+  /** Swap the outgoing video track without renegotiating the call. */
+  const replaceVideoTrack = useCallback((track: MediaStreamTrack) => {
+    const sender = pcRef.current?.getSenders().find((s) => s.track?.kind === "video");
+    if (sender) void sender.replaceTrack(track);
+  }, []);
+
+  const switchCamera = useCallback(async () => {
+    if (!video || sharing) return;
+    const next = facingRef.current === "user" ? "environment" : "user";
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: next } },
+        audio: false,
+      });
+      const track = cam.getVideoTracks()[0];
+      if (!track) return;
+      facingRef.current = next;
+      replaceVideoTrack(track);
+      setLocalStream((prev) => {
+        prev?.getVideoTracks().forEach((t) => t.stop());
+        const audio = prev?.getAudioTracks() ?? [];
+        return new MediaStream([...audio, track]);
+      });
+      setCamOff(false);
+    } catch {
+      toast.error("Could not switch the camera.");
+    }
+  }, [replaceVideoTrack, sharing, video]);
+
+  const stopScreenShare = useCallback(async () => {
+    shareRef.current?.getTracks().forEach((t) => t.stop());
+    shareRef.current = null;
+    setSharing(false);
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingRef.current } },
+        audio: false,
+      });
+      const track = cam.getVideoTracks()[0];
+      if (!track) return;
+      replaceVideoTrack(track);
+      setLocalStream((prev) => new MediaStream([...(prev?.getAudioTracks() ?? []), track]));
+    } catch {
+      /* camera unavailable after sharing — stay audio-only */
+    }
+  }, [replaceVideoTrack]);
+
+  const toggleScreenShare = useCallback(async () => {
+    if (!video) return;
+    if (sharing) {
+      await stopScreenShare();
+      return;
+    }
+    try {
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const track = display.getVideoTracks()[0];
+      if (!track) return;
+      shareRef.current = display;
+      replaceVideoTrack(track);
+      setLocalStream((prev) => {
+        prev?.getVideoTracks().forEach((t) => t.stop());
+        return new MediaStream([...(prev?.getAudioTracks() ?? []), track]);
+      });
+      setSharing(true);
+      setCamOff(false);
+      track.addEventListener("ended", () => void stopScreenShare());
+    } catch {
+      /* user cancelled the picker */
+    }
+  }, [replaceVideoTrack, sharing, stopScreenShare, video]);
+
+
   const value = useMemo<CallContextValue>(
     () => ({ status, startCall: (p, v) => void startCall(p, v) }),
     [startCall, status],
