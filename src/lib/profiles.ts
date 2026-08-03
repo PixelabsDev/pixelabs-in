@@ -212,3 +212,34 @@ export async function searchEverything(term: string, viewerId: string | null): P
     items: items.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
   };
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Look up people by @handle, display name, or raw user ID. */
+export async function findPeople(term: string): Promise<FeedAuthor[]> {
+  const raw = term.trim().replace(/^@/, "");
+  if (!raw) return [];
+
+  if (UUID_RE.test(raw)) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, display_name, username, avatar_url, verified")
+      .eq("id", raw)
+      .limit(1);
+    return (data ?? []) as FeedAuthor[];
+  }
+
+  const like = `%${raw}%`;
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, display_name, username, avatar_url, verified")
+    .or(`username.ilike.${like},display_name.ilike.${like}`)
+    .limit(20);
+
+  const rows = (data ?? []) as FeedAuthor[];
+  const lower = raw.toLowerCase();
+  return rows.sort((a, b) => {
+    const score = (p: FeedAuthor) => (p.username?.toLowerCase() === lower ? 0 : p.username?.toLowerCase().startsWith(lower) ? 1 : 2);
+    return score(a) - score(b);
+  });
+}

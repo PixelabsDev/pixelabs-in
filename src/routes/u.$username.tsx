@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { CalendarDays, MessageCircle } from "lucide-react";
+import { CalendarDays, Copy, MessageCircle } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
@@ -145,7 +146,22 @@ function PublicProfilePage() {
               {p.display_name ?? "Writer"}
               {p.verified && <VerifiedBadge className="h-5 w-5" />}
             </h1>
-            {p.username && <p className="truncate text-sm text-muted-foreground">@{p.username}</p>}
+            {p.username && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard
+                    .writeText(`@${p.username}`)
+                    .then(() => toast.success("User ID copied"))
+                    .catch(() => toast.error("Couldn't copy"));
+                }}
+                aria-label="Copy user ID"
+                className="inline-flex max-w-full items-center gap-1 truncate text-sm text-muted-foreground hover:text-foreground"
+              >
+                @{p.username}
+                <Copy className="h-3 w-3 shrink-0" />
+              </button>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {user && user.id !== p.id && p.username && (

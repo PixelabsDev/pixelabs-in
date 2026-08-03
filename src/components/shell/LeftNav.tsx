@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Home, Compass, Search, Newspaper, Bell, Bookmark, MessageCircle, UserRound, Shield, PenLine, Sparkles } from "lucide-react";
+import { Home, Compass, Search, Newspaper, Bell, Bookmark, MessageCircle, UserRound, UserRoundSearch, Shield, PenLine, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 
@@ -7,6 +7,7 @@ export const NAV_ITEMS = [
   { to: "/", label: "Home", icon: Home, exact: true },
   { to: "/explore", label: "Explore", icon: Compass, exact: false },
   { to: "/search", label: "Search", icon: Search, exact: false },
+  { to: "/people", label: "Find people", icon: UserRoundSearch, exact: false },
   { to: "/articles", label: "Articles", icon: Newspaper, exact: false },
   { to: "/messages", label: "Messages", icon: MessageCircle, exact: false },
   { to: "/notifications", label: "Notifications", icon: Bell, exact: false },
