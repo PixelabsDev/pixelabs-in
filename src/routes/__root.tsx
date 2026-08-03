@@ -149,12 +149,14 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <div className="flex min-h-screen flex-col bg-background pb-14 text-foreground lg:pb-0">
-          <Header />
-          <div className="flex-1"><Outlet /></div>
-          <Footer />
-          <BottomNav />
-        </div>
+        <CallProvider>
+          <div className="flex min-h-screen flex-col bg-background pb-14 text-foreground lg:pb-0">
+            <Header />
+            <div className="flex-1"><Outlet /></div>
+            <Footer />
+            <BottomNav />
+          </div>
+        </CallProvider>
         <Toaster />
       </ThemeProvider>
     </QueryClientProvider>
