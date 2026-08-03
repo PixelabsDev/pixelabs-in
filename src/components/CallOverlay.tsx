@@ -1,5 +1,17 @@
 import { useEffect, useRef } from "react";
-import { Mic, MicOff, Phone, PhoneOff, ShieldAlert, ShieldCheck, ShieldQuestion, Video, VideoOff } from "lucide-react";
+import {
+  Mic,
+  MicOff,
+  MonitorUp,
+  Phone,
+  PhoneOff,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldQuestion,
+  SwitchCamera,
+  Video,
+  VideoOff,
+} from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,6 +24,7 @@ interface Props {
   video: boolean;
   muted: boolean;
   camOff: boolean;
+  sharing: boolean;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
   sas?: { emoji: string[]; words: string[]; digits: string } | null;
@@ -21,7 +34,10 @@ interface Props {
   onHangup: () => void;
   onToggleMute: () => void;
   onToggleCamera: () => void;
+  onSwitchCamera: () => void;
+  onToggleScreenShare: () => void;
 }
+
 
 const LABEL: Record<CallStatus, string> = {
   idle: "",
