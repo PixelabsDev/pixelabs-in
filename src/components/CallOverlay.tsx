@@ -17,7 +17,6 @@ interface Props {
   sas: { emoji: string[]; words: string[]; digits: string } | null;
   sasState: SasVerification;
   peerSas: SasVerification;
-  onConfirmSas: (result: "verified" | "mismatch") => void;
   onAccept: () => void;
   onHangup: () => void;
   onToggleMute: () => void;
@@ -52,7 +51,6 @@ export function CallOverlay({
   sas,
   sasState,
   peerSas,
-  onConfirmSas,
   onAccept,
   onHangup,
   onToggleMute,
@@ -126,25 +124,13 @@ export function CallOverlay({
             <p className="mt-3 text-xs leading-snug text-destructive">
               The codes do not match. End the call — someone may be intercepting it.
             </p>
-          ) : sasState === "pending" ? (
-            <>
-              <p className="mt-3 text-xs leading-snug text-muted-foreground">
-                Read this out loud. If {peer.name} sees exactly the same code, the call is secure.
-              </p>
-              <div className="mt-3 flex justify-center gap-2">
-                <Button size="sm" onClick={() => onConfirmSas("verified")}>
-                  Codes match
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => onConfirmSas("mismatch")}>
-                  They don&apos;t match
-                </Button>
-              </div>
-            </>
+          ) : bothVerified ? (
+            <p className="mt-3 text-xs leading-snug text-muted-foreground">
+              Codes matched automatically — this call is end-to-end encrypted and verified.
+            </p>
           ) : (
             <p className="mt-3 text-xs leading-snug text-muted-foreground">
-              {peerSas === "verified"
-                ? "Both of you confirmed this call."
-                : `Waiting for ${peer.name} to confirm the code.`}
+              Checking that {peer.name} sees the same code…
             </p>
           )}
         </div>
