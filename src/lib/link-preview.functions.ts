@@ -48,10 +48,10 @@ export const fetchLinkPreview = createServerFn({ method: "GET" })
       });
       clearTimeout(timer);
 
-      if (!res.ok) return { url: data.url, domain, title: null, description: null, image: null };
+      if (!res.ok) return empty;
       const type = res.headers.get("content-type") ?? "";
       if (!type.includes("text/html")) {
-        return { url: data.url, domain, title: null, description: null, image: null };
+        return empty;
       }
       const html = (await res.text()).slice(0, 200_000);
 
@@ -73,6 +73,6 @@ export const fetchLinkPreview = createServerFn({ method: "GET" })
 
       return { url: data.url, domain, title, description, image };
     } catch {
-      return { url: data.url, domain, title: null, description: null, image: null };
+      return empty;
     }
   });
