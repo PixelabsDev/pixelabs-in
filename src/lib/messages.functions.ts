@@ -40,6 +40,8 @@ export interface DMMessage {
   iv: string;
   /** Only present for legacy server-encrypted messages. */
   body: string | null;
+  /** True when the sender deleted this message for everyone. */
+  deleted: boolean;
 }
 
 const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
