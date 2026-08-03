@@ -104,6 +104,7 @@ export function CallOverlay({
   onToggleScreenShare,
 
 }: Props) {
+  const screenShareSupported = useScreenShareSupported();
   const remoteRef = useStream(remoteStream);
   const localRef = useStream(localStream);
 
