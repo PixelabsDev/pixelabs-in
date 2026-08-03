@@ -1,6 +1,7 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { LeftNav } from "@/components/shell/LeftNav";
 import { RightSidebar } from "@/components/shell/RightSidebar";
+import { CallProvider } from "@/components/CallProvider";
 
 // Push permission prompt is post-paint UI; keep it out of the first bundle.
 const PushPrompt = lazy(() =>
