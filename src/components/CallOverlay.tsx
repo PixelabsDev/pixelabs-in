@@ -82,7 +82,6 @@ export function CallOverlay({
           />
         </div>
       )}
-      {!video && <audio ref={remoteRef as never} autoPlay className="hidden" />}
       {!video && remoteStream && <RemoteAudio stream={remoteStream} />}
 
       <div className="flex items-center gap-4 pb-10">
