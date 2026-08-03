@@ -1,0 +1,150 @@
+import { useEffect, useRef } from "react";
+import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { CallPeer, CallStatus } from "@/components/CallProvider";
+
+interface Props {
+  status: CallStatus;
+  peer: CallPeer;
+  video: boolean;
+  muted: boolean;
+  camOff: boolean;
+  localStream: MediaStream | null;
+  remoteStream: MediaStream | null;
+  onAccept: () => void;
+  onHangup: () => void;
+  onToggleMute: () => void;
+  onToggleCamera: () => void;
+}
+
+const LABEL: Record<CallStatus, string> = {
+  idle: "",
+  outgoing: "Calling…",
+  incoming: "Incoming call",
+  connecting: "Connecting…",
+  active: "Connected",
+  ended: "Call ended",
+};
+
+function useStream(stream: MediaStream | null) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.srcObject = stream;
+  }, [stream]);
+  return ref;
+}
+
+export function CallOverlay({
+  status,
+  peer,
+  video,
+  muted,
+  camOff,
+  localStream,
+  remoteStream,
+  onAccept,
+  onHangup,
+  onToggleMute,
+  onToggleCamera,
+}: Props) {
+  const remoteRef = useStream(remoteStream);
+  const localRef = useStream(localStream);
+
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-between bg-background/95 p-6 backdrop-blur">
+      <div className="flex flex-col items-center gap-3 pt-10 text-center">
+        <Avatar
+          profile={{ display_name: peer.name, avatar_url: peer.avatar, username: null }}
+          className="h-20 w-20"
+        />
+        <div>
+          <p className="text-lg font-semibold">{peer.name}</p>
+          <p className="text-sm text-muted-foreground">{LABEL[status]}</p>
+        </div>
+      </div>
+
+      {video && (
+        <div className="relative my-4 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-muted">
+          <video
+            ref={remoteRef}
+            autoPlay
+            playsInline
+            className="aspect-[3/4] w-full bg-black object-cover sm:aspect-video"
+          />
+          <video
+            ref={localRef}
+            autoPlay
+            playsInline
+            muted
+            className="absolute bottom-3 right-3 h-28 w-20 rounded-xl border border-border object-cover sm:h-32 sm:w-24"
+          />
+        </div>
+      )}
+      {!video && remoteStream && <RemoteAudio stream={remoteStream} />}
+
+      <div className="flex items-center gap-4 pb-10">
+        {status === "incoming" ? (
+          <>
+            <Button
+              size="icon"
+              aria-label="Decline call"
+              onClick={onHangup}
+              className="h-14 w-14 rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              <PhoneOff className="h-5 w-5" />
+            </Button>
+            <Button
+              size="icon"
+              aria-label="Accept call"
+              onClick={onAccept}
+              className="h-14 w-14 rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              <Phone className="h-5 w-5" />
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              size="icon"
+              variant="secondary"
+              aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+              onClick={onToggleMute}
+              className={cn("h-12 w-12 rounded-full", muted && "bg-muted-foreground/20")}
+            >
+              {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+            </Button>
+            {video && (
+              <Button
+                size="icon"
+                variant="secondary"
+                aria-label={camOff ? "Turn camera on" : "Turn camera off"}
+                onClick={onToggleCamera}
+                className={cn("h-12 w-12 rounded-full", camOff && "bg-muted-foreground/20")}
+              >
+                {camOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
+              </Button>
+            )}
+            <Button
+              size="icon"
+              aria-label="End call"
+              onClick={onHangup}
+              className="h-14 w-14 rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              <PhoneOff className="h-5 w-5" />
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RemoteAudio({ stream }: { stream: MediaStream }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.srcObject = stream;
+  }, [stream]);
+  return <audio ref={ref} autoPlay className="hidden" />;
+}

@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeft, Lock, SendHorizonal } from "lucide-react";
+import { ArrowLeft, Lock, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
@@ -14,6 +14,12 @@ import { cn } from "@/lib/utils";
 import { getConversation, sendDirectMessage } from "@/lib/messages.functions";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
 import { useDmIdentity } from "@/lib/useDmIdentity";
+import { useCall, type CallPeer } from "@/components/CallProvider";
+import type { DMPartner } from "@/lib/messages.functions";
+
+function callPeer(p: DMPartner): CallPeer {
+  return { id: p.id, name: p.display_name ?? p.username ?? "Writer", avatar: p.avatar_url };
+}
 
 export const Route = createFileRoute("/_authenticated/messages/$username")({
   head: ({ params }) => ({
@@ -39,6 +45,7 @@ function ChatPage() {
   const [sending, setSending] = useState(false);
   const [plain, setPlain] = useState<Record<string, string | null>>({});
   useDmIdentity();
+  const call = useCall();
   const endRef = useRef<HTMLDivElement>(null);
 
   const thread = useQuery({
@@ -128,6 +135,28 @@ function ChatPage() {
                 </Link>
               )}
             </div>
+            {thread.data?.canMessage && (
+              <>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={`Voice call ${partner.display_name ?? "user"}`}
+                  className="shrink-0 rounded-full"
+                  onClick={() => call.startCall(callPeer(partner), false)}
+                >
+                  <Phone className="h-4 w-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={`Video call ${partner.display_name ?? "user"}`}
+                  className="shrink-0 rounded-full"
+                  onClick={() => call.startCall(callPeer(partner), true)}
+                >
+                  <VideoIcon className="h-4 w-4" />
+                </Button>
+              </>
+            )}
             <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
           </header>
 

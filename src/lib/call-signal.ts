@@ -1,0 +1,48 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+
+/** Payload exchanged between the two peers over Supabase Realtime broadcast. */
+export type CallSignal =
+  | { type: "invite"; from: string; callId: string; video: boolean; name: string; avatar: string | null }
+  | { type: "offer"; from: string; callId: string; sdp: RTCSessionDescriptionInit }
+  | { type: "answer"; from: string; callId: string; sdp: RTCSessionDescriptionInit }
+  | { type: "ice"; from: string; callId: string; candidate: RTCIceCandidateInit }
+  | { type: "accept"; from: string; callId: string }
+  | { type: "decline"; from: string; callId: string }
+  | { type: "hangup"; from: string; callId: string };
+
+const EVENT = "call";
+
+export function inboxChannelName(userId: string) {
+  return `calls:${userId}`;
+}
+
+/** Subscribe to a user's own signalling inbox. */
+export function subscribeInbox(userId: string, onSignal: (s: CallSignal) => void): RealtimeChannel {
+  const channel = supabase.channel(inboxChannelName(userId), { config: { broadcast: { self: false } } });
+  channel.on("broadcast", { event: EVENT }, ({ payload }) => onSignal(payload as CallSignal));
+  channel.subscribe();
+  return channel;
+}
+
+const senders = new Map<string, RealtimeChannel>();
+
+/** Send a signal to another user's inbox (send-only channel, cached per peer). */
+export async function sendSignal(peerId: string, signal: CallSignal) {
+  let channel = senders.get(peerId);
+  if (!channel) {
+    channel = supabase.channel(inboxChannelName(peerId), { config: { broadcast: { self: false } } });
+    senders.set(peerId, channel);
+    await new Promise<void>((resolve) => {
+      channel!.subscribe((status) => {
+        if (status === "SUBSCRIBED") resolve();
+      });
+      setTimeout(resolve, 4000);
+    });
+  }
+  await channel.send({ type: "broadcast", event: EVENT, payload: signal });
+}
+
+export const ICE_SERVERS: RTCIceServer[] = [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+];

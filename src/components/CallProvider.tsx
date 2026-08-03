@@ -1,0 +1,289 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { toast } from "sonner";
+import { ICE_SERVERS, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import { useAuth } from "@/lib/useAuth";
+import { CallOverlay } from "@/components/CallOverlay";
+
+export interface CallPeer {
+  id: string;
+  name: string;
+  avatar: string | null;
+}
+
+export type CallStatus = "idle" | "outgoing" | "incoming" | "connecting" | "active" | "ended";
+
+interface CallContextValue {
+  status: CallStatus;
+  startCall: (peer: CallPeer, video: boolean) => void;
+}
+
+const CallContext = createContext<CallContextValue>({ status: "idle", startCall: () => {} });
+
+export function useCall() {
+  return useContext(CallContext);
+}
+
+export function CallProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const myId = user?.id ?? null;
+  const myName =
+    (user?.user_metadata?.display_name as string | undefined) ??
+    (user?.user_metadata?.username as string | undefined) ??
+    "Someone";
+  const myAvatar = (user?.user_metadata?.avatar_url as string | undefined) ?? null;
+
+  const [status, setStatus] = useState<CallStatus>("idle");
+  const [peer, setPeer] = useState<CallPeer | null>(null);
+  const [video, setVideo] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const callIdRef = useRef<string | null>(null);
+  const peerIdRef = useRef<string | null>(null);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+  const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const isCallerRef = useRef(false);
+
+  const cleanup = useCallback(() => {
+    pcRef.current?.getSenders().forEach((s) => s.track?.stop());
+    pcRef.current?.close();
+    pcRef.current = null;
+    setLocalStream((s) => {
+      s?.getTracks().forEach((t) => t.stop());
+      return null;
+    });
+    setRemoteStream(null);
+    callIdRef.current = null;
+    peerIdRef.current = null;
+    pendingIceRef.current = [];
+    pendingOfferRef.current = null;
+    isCallerRef.current = false;
+    setMuted(false);
+    setCamOff(false);
+    setPeer(null);
+    setStatus("idle");
+  }, []);
+
+  const getMedia = useCallback(async (wantVideo: boolean) => {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: wantVideo ? { facingMode: "user" } : false,
+    });
+    setLocalStream(stream);
+    return stream;
+  }, []);
+
+  const createPeerConnection = useCallback(
+    (peerId: string, callId: string, stream: MediaStream) => {
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      const remote = new MediaStream();
+      setRemoteStream(remote);
+      pc.ontrack = (event) => {
+        event.streams[0]?.getTracks().forEach((t) => remote.addTrack(t));
+        setRemoteStream(new MediaStream(remote.getTracks()));
+      };
+      pc.onicecandidate = (event) => {
+        if (event.candidate && myId) {
+          void sendSignal(peerId, {
+            type: "ice",
+            from: myId,
+            callId,
+            candidate: event.candidate.toJSON(),
+          });
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") setStatus("active");
+        if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+          toast.error("Call disconnected.");
+          cleanup();
+        }
+      };
+      pcRef.current = pc;
+      return pc;
+    },
+    [cleanup, myId],
+  );
+
+  const startCall = useCallback(
+    async (target: CallPeer, wantVideo: boolean) => {
+      if (!myId) return;
+      if (pcRef.current) {
+        toast.error("You're already on a call.");
+        return;
+      }
+      const callId = crypto.randomUUID();
+      callIdRef.current = callId;
+      peerIdRef.current = target.id;
+      isCallerRef.current = true;
+      setPeer(target);
+      setVideo(wantVideo);
+      setStatus("outgoing");
+      try {
+        const stream = await getMedia(wantVideo);
+        const pc = createPeerConnection(target.id, callId, stream);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await sendSignal(target.id, {
+          type: "invite",
+          from: myId,
+          callId,
+          video: wantVideo,
+          name: myName,
+          avatar: myAvatar,
+        });
+        await sendSignal(target.id, { type: "offer", from: myId, callId, sdp: offer });
+      } catch {
+        toast.error("Could not access your microphone or camera.");
+        cleanup();
+      }
+    },
+    [cleanup, createPeerConnection, getMedia, myAvatar, myId, myName],
+  );
+
+  const acceptCall = useCallback(async () => {
+    const peerId = peerIdRef.current;
+    const callId = callIdRef.current;
+    const offer = pendingOfferRef.current;
+    if (!peerId || !callId || !offer || !myId) return;
+    setStatus("connecting");
+    try {
+      const stream = await getMedia(video);
+      const pc = createPeerConnection(peerId, callId, stream);
+      await pc.setRemoteDescription(offer);
+      for (const candidate of pendingIceRef.current) await pc.addIceCandidate(candidate);
+      pendingIceRef.current = [];
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await sendSignal(peerId, { type: "answer", from: myId, callId, sdp: answer });
+    } catch {
+      toast.error("Could not access your microphone or camera.");
+      void sendSignal(peerId, { type: "decline", from: myId, callId });
+      cleanup();
+    }
+  }, [cleanup, createPeerConnection, getMedia, myId, video]);
+
+  const hangup = useCallback(() => {
+    const peerId = peerIdRef.current;
+    const callId = callIdRef.current;
+    if (peerId && callId && myId) {
+      void sendSignal(peerId, {
+        type: status === "incoming" ? "decline" : "hangup",
+        from: myId,
+        callId,
+      });
+    }
+    cleanup();
+  }, [cleanup, myId, status]);
+
+  // Incoming signalling
+  useEffect(() => {
+    if (!myId) return;
+    const channel = subscribeInbox(myId, (signal: CallSignal) => {
+      void (async () => {
+        switch (signal.type) {
+          case "invite": {
+            if (pcRef.current || callIdRef.current) {
+              void sendSignal(signal.from, { type: "decline", from: myId, callId: signal.callId });
+              return;
+            }
+            callIdRef.current = signal.callId;
+            peerIdRef.current = signal.from;
+            setPeer({ id: signal.from, name: signal.name, avatar: signal.avatar });
+            setVideo(signal.video);
+            setStatus("incoming");
+            break;
+          }
+          case "offer": {
+            if (signal.callId !== callIdRef.current) return;
+            pendingOfferRef.current = signal.sdp;
+            break;
+          }
+          case "answer": {
+            if (signal.callId !== callIdRef.current || !pcRef.current) return;
+            await pcRef.current.setRemoteDescription(signal.sdp);
+            for (const candidate of pendingIceRef.current) await pcRef.current.addIceCandidate(candidate);
+            pendingIceRef.current = [];
+            setStatus("connecting");
+            break;
+          }
+          case "ice": {
+            if (signal.callId !== callIdRef.current) return;
+            if (pcRef.current?.remoteDescription) await pcRef.current.addIceCandidate(signal.candidate);
+            else pendingIceRef.current.push(signal.candidate);
+            break;
+          }
+          case "decline": {
+            if (signal.callId !== callIdRef.current) return;
+            toast(`${peer?.name ?? "They"} declined the call.`);
+            cleanup();
+            break;
+          }
+          case "hangup": {
+            if (signal.callId !== callIdRef.current) return;
+            cleanup();
+            break;
+          }
+          default:
+            break;
+        }
+      })();
+    });
+    return () => {
+      void channel.unsubscribe();
+    };
+  }, [cleanup, myId, peer?.name]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((m) => {
+      localStream?.getAudioTracks().forEach((t) => (t.enabled = m));
+      return !m;
+    });
+  }, [localStream]);
+
+  const toggleCamera = useCallback(() => {
+    setCamOff((c) => {
+      localStream?.getVideoTracks().forEach((t) => (t.enabled = c));
+      return !c;
+    });
+  }, [localStream]);
+
+  const value = useMemo<CallContextValue>(
+    () => ({ status, startCall: (p, v) => void startCall(p, v) }),
+    [startCall, status],
+  );
+
+  return (
+    <CallContext.Provider value={value}>
+      {children}
+      {status !== "idle" && peer && (
+        <CallOverlay
+          status={status}
+          peer={peer}
+          video={video}
+          muted={muted}
+          camOff={camOff}
+          localStream={localStream}
+          remoteStream={remoteStream}
+          onAccept={() => void acceptCall()}
+          onHangup={hangup}
+          onToggleMute={toggleMute}
+          onToggleCamera={toggleCamera}
+        />
+      )}
+    </CallContext.Provider>
+  );
+}
