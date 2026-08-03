@@ -36,15 +36,18 @@ export const fetchLinkPreview = createServerFn({ method: "GET" })
   })
   .handler(async ({ data }): Promise<LinkPreviewData | null> => {
     const domain = new URL(data.url).hostname.replace(/^www\./, "");
+    const empty = { url: data.url, domain, title: null, description: null, image: null };
     try {
+      const { safeFetch } = await import("@/lib/url-guard.server");
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6000);
-      const res = await fetch(data.url, {
+      // safeFetch blocks loopback/link-local/private targets and re-checks redirects (SSRF).
+      const res = await safeFetch(data.url, {
         signal: controller.signal,
-        redirect: "follow",
         headers: { "user-agent": "Mozilla/5.0 (compatible; PixelabsBot/1.0)" },
       });
       clearTimeout(timer);
+
       if (!res.ok) return { url: data.url, domain, title: null, description: null, image: null };
       const type = res.headers.get("content-type") ?? "";
       if (!type.includes("text/html")) {
