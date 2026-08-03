@@ -10,6 +10,7 @@ export type CallSignal =
   | { type: "ice"; from: string; callId: string; candidate: RTCIceCandidateInit }
   | { type: "accept"; from: string; callId: string }
   | { type: "decline"; from: string; callId: string }
+  | { type: "sas"; from: string; callId: string; result: "verified" | "mismatch" }
   | { type: "hangup"; from: string; callId: string };
 
 const EVENT = "call";
