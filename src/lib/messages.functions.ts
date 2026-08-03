@@ -159,25 +159,29 @@ export const getConversation = createServerFn({ method: "POST" })
       supabase.from("dm_public_keys").select("public_key").eq("user_id", partner.id).maybeSingle(),
     ]);
 
-    const { data: rows } = await supabase
+    const { data: allRows } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at")
+      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
       .or(
         `and(sender_id.eq.${userId},recipient_id.eq.${partner.id}),and(sender_id.eq.${partner.id},recipient_id.eq.${userId})`,
       )
       .order("created_at", { ascending: true })
       .limit(300);
 
+    // Hide rows the current user deleted just for themselves.
+    const rows = (allRows ?? []).filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId));
+
     const messages: DMMessage[] = await Promise.all(
-      (rows ?? []).map(async (row) => ({
+      rows.map(async (row) => ({
         id: row.id,
         sender_id: row.sender_id,
         created_at: row.created_at,
         read_at: row.read_at,
         e2ee: row.e2ee,
-        ciphertext: row.ciphertext,
-        iv: row.iv,
-        body: row.e2ee ? null : await openMessage(row.ciphertext, row.iv),
+        ciphertext: row.deleted_at ? "" : row.ciphertext,
+        iv: row.deleted_at ? "" : row.iv,
+        body: row.deleted_at || row.e2ee ? null : await openMessage(row.ciphertext, row.iv),
+        deleted: Boolean(row.deleted_at),
       })),
     );
 
