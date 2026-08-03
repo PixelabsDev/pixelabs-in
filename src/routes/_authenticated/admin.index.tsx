@@ -128,13 +128,13 @@ function DriveStorage() {
             <div className="text-sm font-medium">Google Drive storage</div>
             <p className="text-xs text-muted-foreground">
               {data
-                ? `${formatBytes(data.usage)} used of ${formatBytes(data.limit)} · ${data.remaining} record(s) still on old storage`
+                ? `${formatBytes(data.usage)} used of ${formatBytes(data.limit)} · ${data.remaining} record(s) DM attachment(s) still on old storage`
                 : "Checking Drive…"}
             </p>
           </div>
         </div>
         <Button size="sm" onClick={runBatch} disabled={busy || data?.remaining === 0}>
-          {busy ? "Migrating…" : "Migrate old files"}
+          {busy ? "Migrating…" : "Migrate old DM files"}
         </Button>
       </div>
       {log && <p className="mt-3 text-xs text-muted-foreground">{log}</p>}
