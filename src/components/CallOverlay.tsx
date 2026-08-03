@@ -62,6 +62,7 @@ export function CallOverlay({
   video,
   muted,
   camOff,
+  sharing,
   localStream,
   remoteStream,
   sasState,
@@ -70,6 +71,9 @@ export function CallOverlay({
   onHangup,
   onToggleMute,
   onToggleCamera,
+  onSwitchCamera,
+  onToggleScreenShare,
+
 }: Props) {
   const remoteRef = useStream(remoteStream);
   const localRef = useStream(localStream);
