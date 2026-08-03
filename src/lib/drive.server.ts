@@ -126,6 +126,8 @@ export async function driveUpload(
   name: string,
   mime = "application/octet-stream",
 ): Promise<string> {
+  await checkDriveUploadQuota(bytes.byteLength);
+
   const parents = [await ensureMediaFolder()];
   const boundary = `pxl${crypto.randomUUID().replace(/-/g, "")}`;
   const encoder = new TextEncoder();
@@ -144,8 +146,11 @@ export async function driveUpload(
     body: body as unknown as BodyInit,
   });
   const file = (await res.json()) as { id: string };
+
+  await logDriveUpload(bytes.byteLength);
   return file.id;
 }
+
 
 /** Downloads the raw bytes of a Drive file. */
 export async function driveDownload(fileId: string): Promise<Uint8Array> {
