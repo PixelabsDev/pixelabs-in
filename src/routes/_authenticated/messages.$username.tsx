@@ -2,7 +2,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeft, Lock, MoreHorizontal, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  Lock,
+  MoreHorizontal,
+  Paperclip,
+  Phone,
+  SendHorizonal,
+  Video as VideoIcon,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
@@ -19,9 +29,12 @@ import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
 import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages.functions";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
+import { uploadEncryptedAttachment } from "@/lib/dm-attachments";
+import { DmAttachment } from "@/components/DmAttachment";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 import { useCall, type CallPeer } from "@/components/CallProvider";
 import type { DMPartner } from "@/lib/messages.functions";
+
 
 function callPeer(p: DMPartner): CallPeer {
   return { id: p.id, name: p.display_name ?? p.username ?? "Writer", avatar: p.avatar_url };
