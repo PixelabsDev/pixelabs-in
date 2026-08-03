@@ -108,9 +108,14 @@ export async function migrateBatch(limit = 5): Promise<MigrationProgress> {
       await db.from("direct_messages").update({ attachment_path: `drive:${id}` }).eq("id", dm.id);
       moved += 1;
     } catch (err) {
+      if (err instanceof DriveQuotaExceededError) {
+        errors.push(`message ${dm.id}: daily Drive upload quota reached (750 GB/24h)`);
+        return { moved, remaining: await migrationRemaining(), done: true, errors };
+      }
       errors.push(`message ${dm.id}: ${err instanceof Error ? err.message : "failed"}`);
     }
   }
+
 
   const remaining = await migrationRemaining();
   return { moved, remaining, done: remaining === 0 || moved === 0, errors };
