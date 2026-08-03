@@ -390,7 +390,7 @@ export const deleteDirectMessage = createServerFn({ method: "POST" })
 
     const { data: row } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, deleted_for")
+      .select("id, sender_id, recipient_id, deleted_for, attachment_path")
       .eq("id", data.messageId)
       .maybeSingle();
     if (!row) throw new Error("Message not found.");
@@ -400,11 +400,30 @@ export const deleteDirectMessage = createServerFn({ method: "POST" })
       if (row.sender_id !== userId) throw new Error("Only the sender can delete for everyone.");
       const { error } = await supabase
         .from("direct_messages")
-        .update({ deleted_at: new Date().toISOString(), ciphertext: "", iv: "" })
+        .update({
+          deleted_at: new Date().toISOString(),
+          ciphertext: "",
+          iv: "",
+          attachment_path: null,
+          attachment_iv: null,
+          attachment_name: null,
+          attachment_kind: null,
+          attachment_mime: null,
+          attachment_size: null,
+        })
         .eq("id", row.id);
       if (error) throw new Error(error.message);
+      if (row.attachment_path) {
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          await supabaseAdmin.storage.from(ATTACHMENT_BUCKET).remove([row.attachment_path]);
+        } catch {
+          // storage cleanup failures must not block the delete
+        }
+      }
       return { ok: true };
     }
+
 
     const current = ((row.deleted_for ?? []) as string[]).filter(Boolean);
     if (!current.includes(userId)) current.push(userId);
