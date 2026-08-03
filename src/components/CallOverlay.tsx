@@ -119,7 +119,34 @@ export function CallOverlay({
             )}
           </span>
         )}
+
+        {(status === "active" || status === "connecting") && quality && (
+          <span
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
+              QUALITY_STYLE[quality.level],
+            )}
+            title={`${quality.kbps} kbps · ${quality.loss}% packet loss${quality.rtt ? ` · ${quality.rtt} ms` : ""}`}
+          >
+            {quality.level === "lost" ? (
+              <WifiOff className="h-3.5 w-3.5" />
+            ) : (
+              <Signal className="h-3.5 w-3.5" />
+            )}
+            {QUALITY_LABEL[quality.level]}
+            <span className="opacity-70">
+              · {quality.kbps} kbps{quality.rtt ? ` · ${quality.rtt} ms` : ""}
+            </span>
+          </span>
+        )}
+
+        {quality?.level === "lost" && (
+          <p className="max-w-xs text-xs text-destructive">
+            Connection lost. Hold on — if it doesn&apos;t recover, the call will end.
+          </p>
+        )}
       </div>
+
 
 
 
