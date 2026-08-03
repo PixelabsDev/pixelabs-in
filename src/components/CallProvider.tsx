@@ -59,6 +59,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const isCallerRef = useRef(false);
+  const peerNameRef = useRef<string | null>(null);
 
   const cleanup = useCallback(() => {
     pcRef.current?.getSenders().forEach((s) => s.track?.stop());
@@ -79,6 +80,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     setSas(null);
     setSasState("pending");
     setPeerSas("pending");
+    peerNameRef.current = null;
     setPeer(null);
     setStatus("idle");
   }, []);
@@ -142,6 +144,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       callIdRef.current = callId;
       peerIdRef.current = target.id;
       isCallerRef.current = true;
+      peerNameRef.current = target.name;
       setPeer(target);
       setVideo(wantVideo);
       setStatus("outgoing");
@@ -226,6 +229,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             }
             callIdRef.current = signal.callId;
             peerIdRef.current = signal.from;
+            peerNameRef.current = signal.name;
             setPeer({ id: signal.from, name: signal.name, avatar: signal.avatar });
             setVideo(signal.video);
             setStatus("incoming");
@@ -287,7 +291,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => {
       void channel.unsubscribe();
     };
-  }, [cleanup, myId, peer?.name]);
+  }, [cleanup, myId]);
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {
