@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getIceServers } from "@/lib/ice.functions";
 
 /** Payload exchanged between the two peers over Supabase Realtime broadcast. */
 export type CallSignal =
