@@ -91,12 +91,12 @@ export const listConversations = createServerFn({ method: "GET" })
 
     const { data } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at")
+      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
       .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
       .order("created_at", { ascending: false })
       .limit(500);
 
-    const rows = data ?? [];
+    const rows = (data ?? []).filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId));
     const byPartner = new Map<string, { last: (typeof rows)[number]; unread: number }>();
     for (const row of rows) {
       const partnerId = row.sender_id === userId ? row.recipient_id : row.sender_id;
