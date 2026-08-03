@@ -160,6 +160,11 @@ function ChatPage() {
             <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
           </header>
 
+          <p className="mx-auto mt-3 flex max-w-md items-center justify-center gap-1.5 rounded-xl bg-muted/60 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
+            <Lock className="h-3 w-3 shrink-0" />
+            Messages and calls in this chat are end-to-end encrypted. No one outside this chat, not even Pixelabs, can read or listen to them.
+          </p>
+
           <div className="mt-4 space-y-2">
             {thread.data?.messages.length === 0 && (
               <p className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
@@ -169,28 +174,42 @@ function ChatPage() {
             {thread.data?.messages.map((m) => {
               const mine = m.sender_id === user?.id;
               return (
-                <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                <div key={m.id} className={cn("group flex items-center gap-1", mine ? "justify-end" : "justify-start")}>
+                  {mine && !m.deleted && <MessageMenu messageId={m.id} mine onDone={refresh} />}
                   <div
                     className={cn(
                       "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
-                      mine ? "bg-primary text-primary-foreground" : "border border-border bg-card",
+                      m.deleted
+                        ? "border border-dashed border-border text-muted-foreground italic"
+                        : mine
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border bg-card",
                     )}
                   >
                     <p className="whitespace-pre-wrap leading-relaxed">
-                      {plain[m.id] ??
-                        (m.e2ee
-                          ? "🔒 This message can only be read on the device it was sent to."
-                          : m.body)}
+                      {m.deleted
+                        ? "This message was deleted"
+                        : (plain[m.id] ??
+                          (m.e2ee
+                            ? "🔒 This message can only be read on the device it was sent to."
+                            : m.body))}
                     </p>
-                    <p className={cn("mt-1 text-[0.6rem]", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                    <p
+                      className={cn(
+                        "mt-1 text-[0.6rem]",
+                        mine && !m.deleted ? "text-primary-foreground/70" : "text-muted-foreground",
+                      )}
+                    >
                       {format(new Date(m.created_at), "d MMM, HH:mm")}
                     </p>
                   </div>
+                  {!mine && !m.deleted && <MessageMenu messageId={m.id} mine={false} onDone={refresh} />}
                 </div>
               );
             })}
             <div ref={endRef} />
           </div>
+
 
           {thread.data?.canMessage ? (
             <div className="sticky bottom-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-card p-2 lg:bottom-4">
