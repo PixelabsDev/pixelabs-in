@@ -261,7 +261,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
           }
           case "decline": {
             if (signal.callId !== callIdRef.current) return;
-            toast(`${peer?.name ?? "They"} declined the call.`);
+            toast(`${peerNameRef.current ?? "They"} declined the call.`);
+
             cleanup();
             break;
           }
