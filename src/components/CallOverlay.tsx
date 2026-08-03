@@ -144,7 +144,7 @@ export function CallOverlay({
       )}
       {!video && remoteStream && <RemoteAudio stream={remoteStream} />}
 
-      <div className="flex items-center gap-4 pb-10">
+      <div className="flex flex-wrap items-center justify-center gap-3 pb-10">
         {status === "incoming" ? (
           <>
             <Button
