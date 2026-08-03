@@ -259,3 +259,46 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+/**
+ * Deletes a direct message.
+ * - `scope: "me"` hides it only for the signed-in user.
+ * - `scope: "everyone"` (sender only) replaces it with a "deleted" tombstone for both sides.
+ */
+export const deleteDirectMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { messageId: string; scope: "me" | "everyone" }) => {
+    if (!data?.messageId) throw new Error("Message is required.");
+    if (data.scope !== "me" && data.scope !== "everyone") throw new Error("Invalid delete option.");
+    return { messageId: data.messageId, scope: data.scope };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: row } = await supabase
+      .from("direct_messages")
+      .select("id, sender_id, recipient_id, deleted_for")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    if (!row) throw new Error("Message not found.");
+    if (row.sender_id !== userId && row.recipient_id !== userId) throw new Error("Not allowed.");
+
+    if (data.scope === "everyone") {
+      if (row.sender_id !== userId) throw new Error("Only the sender can delete for everyone.");
+      const { error } = await supabase
+        .from("direct_messages")
+        .update({ deleted_at: new Date().toISOString(), ciphertext: "", iv: "" })
+        .eq("id", row.id);
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    }
+
+    const current = ((row.deleted_for ?? []) as string[]).filter(Boolean);
+    if (!current.includes(userId)) current.push(userId);
+    const { error } = await supabase
+      .from("direct_messages")
+      .update({ deleted_for: current })
+      .eq("id", row.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
