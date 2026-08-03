@@ -30,6 +30,16 @@ export interface DMConversation {
   unread: number;
 }
 
+export interface DMAttachment {
+  path: string;
+  iv: string;
+  /** "<ciphertext>.<iv>" of the original file name — the server cannot read it. */
+  name: string;
+  kind: "image" | "video" | "audio" | "pdf" | "file";
+  mime: string;
+  size: number;
+}
+
 export interface DMMessage {
   id: string;
   sender_id: string;
@@ -42,9 +52,35 @@ export interface DMMessage {
   body: string | null;
   /** True when the sender deleted this message for everyone. */
   deleted: boolean;
+  attachment: DMAttachment | null;
+}
+
+const ATTACHMENT_COLUMNS =
+  "attachment_path, attachment_iv, attachment_name, attachment_kind, attachment_mime, attachment_size";
+
+type AttachmentRow = {
+  attachment_path: string | null;
+  attachment_iv: string | null;
+  attachment_name: string | null;
+  attachment_kind: string | null;
+  attachment_mime: string | null;
+  attachment_size: number | null;
+};
+
+function toAttachment(row: AttachmentRow): DMAttachment | null {
+  if (!row.attachment_path || !row.attachment_iv) return null;
+  return {
+    path: row.attachment_path,
+    iv: row.attachment_iv,
+    name: row.attachment_name ?? "",
+    kind: (row.attachment_kind ?? "file") as DMAttachment["kind"],
+    mime: row.attachment_mime ?? "application/octet-stream",
+    size: row.attachment_size ?? 0,
+  };
 }
 
 const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
+
 
 /** Publishes this device's public key so others can encrypt messages to me. */
 export const publishDmPublicKey = createServerFn({ method: "POST" })
