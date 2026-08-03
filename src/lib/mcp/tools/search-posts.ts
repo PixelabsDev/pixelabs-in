@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
+import { pgLikePattern } from "@/lib/pg-filter";
 
 export default defineTool({
   name: "search_posts",
@@ -22,7 +23,7 @@ export default defineTool({
       .eq("published", true)
       .order("published_at", { ascending: false, nullsFirst: false })
       .limit(limit ?? 10);
-    if (query) request = request.or(`title.ilike.%${query}%,content.ilike.%${query}%`);
+    if (query) request = request.or(`title.ilike.${pgLikePattern(query)},content.ilike.${pgLikePattern(query)}`);
 
     const { data, error } = await request;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };

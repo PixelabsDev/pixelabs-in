@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { ArticleItem, FeedAuthor, FeedItem, NoteItem } from "@/lib/feed";
 import { readingMinutes } from "@/lib/feed";
+import { pgLikePattern } from "@/lib/pg-filter";
 
 export interface PublicProfile extends FeedAuthor {
   verified?: boolean;
@@ -158,12 +159,13 @@ export async function searchEverything(term: string, viewerId: string | null): P
   const q = term.trim();
   if (!q) return { people: [], items: [] };
   const like = `%${q}%`;
+  const safeLike = pgLikePattern(q);
 
   const [people, notes, posts] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, display_name, username, avatar_url, verified")
-      .or(`display_name.ilike.${like},username.ilike.${like}`)
+      .or(`display_name.ilike.${safeLike},username.ilike.${safeLike}`)
       .limit(8),
     supabase
       .from("notes")
@@ -178,7 +180,7 @@ export async function searchEverything(term: string, viewerId: string | null): P
       .select("id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)")
       .eq("published", true)
       .eq("is_private", false)
-      .or(`title.ilike.${like},excerpt.ilike.${like}`)
+      .or(`title.ilike.${safeLike},excerpt.ilike.${safeLike}`)
       .order("published_at", { ascending: false })
       .limit(20),
   ]);
@@ -229,7 +231,7 @@ export async function findPeople(term: string): Promise<FeedAuthor[]> {
     return (data ?? []) as FeedAuthor[];
   }
 
-  const like = `%${raw}%`;
+  const like = pgLikePattern(raw);
   const { data } = await supabase
     .from("profiles")
     .select("id, display_name, username, avatar_url, verified")
