@@ -128,6 +128,28 @@ function ChatPage() {
                 </Link>
               )}
             </div>
+            {thread.data?.canMessage && (
+              <>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={`Voice call ${partner.display_name ?? "user"}`}
+                  className="shrink-0 rounded-full"
+                  onClick={() => call.startCall(callPeer(partner), false)}
+                >
+                  <Phone className="h-4 w-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={`Video call ${partner.display_name ?? "user"}`}
+                  className="shrink-0 rounded-full"
+                  onClick={() => call.startCall(callPeer(partner), true)}
+                >
+                  <VideoIcon className="h-4 w-4" />
+                </Button>
+              </>
+            )}
             <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
           </header>
 
