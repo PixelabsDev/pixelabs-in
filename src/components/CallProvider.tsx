@@ -54,6 +54,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [sas, setSas] = useState<{ emoji: string[]; words: string[]; digits: string } | null>(null);
   const [sasState, setSasState] = useState<SasVerification>("pending");
   const [peerSas, setPeerSas] = useState<SasVerification>("pending");
+  const [quality, setQuality] = useState<CallQuality | null>(null);
+
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef<string | null>(null);
