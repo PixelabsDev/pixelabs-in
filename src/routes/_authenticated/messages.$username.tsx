@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeft, Lock, SendHorizonal } from "lucide-react";
+import { ArrowLeft, Lock, Phone, SendHorizonal, Video as VideoIcon } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
