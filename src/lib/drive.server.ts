@@ -105,11 +105,12 @@ export async function driveRecentUploadBytes(): Promise<number> {
  */
 export async function checkDriveUploadQuota(extraBytes: number): Promise<void> {
   if (extraBytes <= 0) return;
-  const used = await recentUploadBytes();
+  const used = await driveRecentUploadBytes();
   if (used + extraBytes > DAILY_UPLOAD_LIMIT_BYTES) {
     throw new DriveQuotaExceededError();
   }
 }
+
 
 /** Records a successful upload so the rolling quota is tracked accurately. */
 async function logDriveUpload(bytes: number): Promise<void> {
