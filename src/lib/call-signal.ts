@@ -55,11 +55,12 @@ let icePromise: Promise<RTCIceServer[]> | null = null;
  * Falls back to STUN-only if the lookup fails, so calls still work on open networks.
  */
 export function loadIceServers(): Promise<RTCIceServer[]> {
-  if (!icePromise) {
-    icePromise = getIceServers()
-      .then((servers) => (Array.isArray(servers) && servers.length > 0 ? servers : ICE_SERVERS))
-      .catch(() => ICE_SERVERS);
-  }
-  return icePromise;
+  const existing = icePromise;
+  if (existing) return existing;
+  const next = getIceServers()
+    .then((servers: RTCIceServer[]) => (servers?.length ? servers : ICE_SERVERS))
+    .catch(() => ICE_SERVERS);
+  icePromise = next;
+  return next;
 }
 
