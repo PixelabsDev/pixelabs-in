@@ -63,6 +63,13 @@ function SearchPage() {
           className="h-11 rounded-xl pl-9"
         />
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Know someone&apos;s user ID?{" "}
+        <Link to="/people" search={{ q: undefined }} className="font-medium text-foreground hover:underline">
+          Find people by @user ID
+        </Link>
+      </p>
+
 
       {!q && (
         <p className="mt-6 rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
