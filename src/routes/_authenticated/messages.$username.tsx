@@ -45,6 +45,7 @@ function ChatPage() {
   const [sending, setSending] = useState(false);
   const [plain, setPlain] = useState<Record<string, string | null>>({});
   useDmIdentity();
+  const call = useCall();
   const endRef = useRef<HTMLDivElement>(null);
 
   const thread = useQuery({
