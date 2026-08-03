@@ -8,14 +8,17 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldQuestion,
+  Signal,
   SwitchCamera,
   Video,
   VideoOff,
+  WifiOff,
 } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SasVerification } from "@/lib/call-sas";
+import type { CallQuality, QualityLevel } from "@/lib/call-quality";
 import type { CallPeer, CallStatus } from "@/components/CallProvider";
 
 interface Props {
@@ -25,6 +28,7 @@ interface Props {
   muted: boolean;
   camOff: boolean;
   sharing: boolean;
+  quality: CallQuality | null;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
   sas?: { emoji: string[]; words: string[]; digits: string } | null;
@@ -38,6 +42,19 @@ interface Props {
   onToggleScreenShare: () => void;
 }
 
+const QUALITY_LABEL: Record<QualityLevel, string> = {
+  good: "Strong connection",
+  fair: "Fair connection",
+  poor: "Weak connection",
+  lost: "Connection lost",
+};
+
+const QUALITY_STYLE: Record<QualityLevel, string> = {
+  good: "border-emerald-600/40 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  fair: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  poor: "border-destructive/40 bg-destructive/10 text-destructive",
+  lost: "border-destructive/60 bg-destructive/15 text-destructive",
+};
 
 const LABEL: Record<CallStatus, string> = {
   idle: "",
@@ -47,6 +64,7 @@ const LABEL: Record<CallStatus, string> = {
   active: "Connected",
   ended: "Call ended",
 };
+
 
 function useStream(stream: MediaStream | null) {
   const ref = useRef<HTMLVideoElement>(null);
