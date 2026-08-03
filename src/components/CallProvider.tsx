@@ -170,9 +170,19 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const acceptCall = useCallback(async () => {
     const peerId = peerIdRef.current;
     const callId = callIdRef.current;
-    const offer = pendingOfferRef.current;
-    if (!peerId || !callId || !offer || !myId) return;
+    if (!peerId || !callId || !myId) return;
     setStatus("connecting");
+    // The offer can land a moment after the invite — wait briefly for it.
+    let offer = pendingOfferRef.current;
+    for (let i = 0; !offer && i < 50; i += 1) {
+      await new Promise((r) => setTimeout(r, 100));
+      offer = pendingOfferRef.current;
+    }
+    if (!offer) {
+      toast.error("Could not connect to the caller.");
+      cleanup();
+      return;
+    }
     try {
       const stream = await getMedia(video);
       const pc = await createPeerConnection(peerId, callId, stream);
@@ -188,6 +198,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       cleanup();
     }
   }, [cleanup, createPeerConnection, getMedia, myId, video]);
+
 
   const hangup = useCallback(() => {
     const peerId = peerIdRef.current;
