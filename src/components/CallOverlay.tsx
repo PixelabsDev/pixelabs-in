@@ -48,7 +48,6 @@ export function CallOverlay({
   camOff,
   localStream,
   remoteStream,
-  sas,
   sasState,
   peerSas,
   onAccept,
@@ -61,7 +60,6 @@ export function CallOverlay({
 
   const mismatch = sasState === "mismatch" || peerSas === "mismatch";
   const bothVerified = sasState === "verified" && peerSas === "verified";
-  const showSas = status === "active" || status === "connecting";
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-between overflow-y-auto bg-background/95 p-6 backdrop-blur">
