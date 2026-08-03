@@ -133,3 +133,26 @@ export async function decryptFromPeer(
     return null;
   }
 }
+
+/** Encrypts arbitrary binary data (files) for a peer using the same conversation key. */
+export async function encryptBytesForPeer(theirPublicJwk: JsonWebKey, data: ArrayBuffer) {
+  const key = await conversationKey(theirPublicJwk);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
+  return { blob: new Blob([sealed], { type: "application/octet-stream" }), iv: bytesToBase64(iv) };
+}
+
+/** Decrypts binary data received from a peer. Returns null when the key does not match. */
+export async function decryptBytesFromPeer(
+  theirPublicJwk: JsonWebKey | null,
+  data: ArrayBuffer,
+  iv: string,
+): Promise<ArrayBuffer | null> {
+  if (!theirPublicJwk) return null;
+  try {
+    const key = await conversationKey(theirPublicJwk);
+    return await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(iv) }, key, data);
+  } catch {
+    return null;
+  }
+}
