@@ -11,6 +11,7 @@ export type CallSignal =
   | { type: "accept"; from: string; callId: string }
   | { type: "decline"; from: string; callId: string }
   | { type: "sas"; from: string; callId: string; result: "verified" | "mismatch" }
+  | { type: "sas-code"; from: string; callId: string; code: string }
   | { type: "hangup"; from: string; callId: string };
 
 const EVENT = "call";
