@@ -116,17 +116,23 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") {
-          setStatus("active");
-          void computeSas(pc.localDescription?.sdp, pc.remoteDescription?.sdp).then((code) => {
-            if (code) setSas(code);
-          });
-        }
-        if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+        if (pc.connectionState === "connected") setStatus("active");
+        if (pc.connectionState === "failed") {
           toast.error("Call disconnected.");
           cleanup();
         }
       };
+      // Some browsers never report connectionState "connected" — fall back to ICE.
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+          setStatus("active");
+        }
+        if (pc.iceConnectionState === "failed") {
+          toast.error("Call disconnected.");
+          cleanup();
+        }
+      };
+
       pcRef.current = pc;
       return pc;
     },
