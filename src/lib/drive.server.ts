@@ -1,7 +1,7 @@
 /**
  * Google Drive storage backend (server-only).
  *
- * All media bytes live in the connected Google Drive account. Files are
+ * DM attachments are uploaded to the connected Google Drive account. Files are
  * uploaded through the Lovable connector gateway with the `drive.file` scope,
  * so the app can only ever see the files it created itself.
  */
@@ -9,8 +9,18 @@
 const GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
 const FOLDER_NAME = "Pixelabs Media";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
+/** Google Drive per-account upload limit: 750 GB in any rolling 24-hour window. */
+const DAILY_UPLOAD_LIMIT_BYTES = 750 * 1024 * 1024 * 1024;
 
 let cachedFolderId: string | null = null;
+
+export class DriveQuotaExceededError extends Error {
+  constructor(message = "Daily Drive upload quota exceeded (750 GB/24h).") {
+    super(message);
+    this.name = "DriveQuotaExceededError";
+  }
+}
+
 
 function authHeaders(): Record<string, string> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
