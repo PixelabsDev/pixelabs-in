@@ -47,6 +47,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [video, setVideo] = useState(false);
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [sas, setSas] = useState<{ emoji: string[]; words: string[]; digits: string } | null>(null);
