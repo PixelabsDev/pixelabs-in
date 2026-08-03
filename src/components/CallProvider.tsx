@@ -232,10 +232,19 @@ export function CallProvider({ children }: { children: ReactNode }) {
             break;
           }
           case "offer": {
+            // Fallback: if the invite was missed, ring from the offer itself.
+            if (!callIdRef.current && !pcRef.current) {
+              callIdRef.current = signal.callId;
+              peerIdRef.current = signal.from;
+              setPeer({ id: signal.from, name: "Incoming call", avatar: null });
+              setVideo(/m=video/.test(signal.sdp.sdp ?? ""));
+              setStatus("incoming");
+            }
             if (signal.callId !== callIdRef.current) return;
             pendingOfferRef.current = signal.sdp;
             break;
           }
+
           case "answer": {
             if (signal.callId !== callIdRef.current || !pcRef.current) return;
             await pcRef.current.setRemoteDescription(signal.sdp);
