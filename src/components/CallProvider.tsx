@@ -271,6 +271,28 @@ export function CallProvider({ children }: { children: ReactNode }) {
     };
   }, [myId, sas, settleSas, status]);
 
+  // Realtime broadcast is transient, so keep sending the local code until the
+  // other device's code arrives. This prevents a dropped first packet from
+  // leaving only one side stuck on "not verified yet".
+  useEffect(() => {
+    if (!sas || sasState !== "pending" || !myId) return;
+    const sendCode = () => {
+      if (peerCodeRef.current) {
+        settleSas();
+        return;
+      }
+      const peerId = peerIdRef.current;
+      const callId = callIdRef.current;
+      const code = myCodeRef.current;
+      if (peerId && callId && code) {
+        void sendSignal(peerId, { type: "sas-code", from: myId, callId, code });
+      }
+    };
+    sendCode();
+    const timer = window.setInterval(sendCode, 1500);
+    return () => window.clearInterval(timer);
+  }, [myId, sas, sasState, settleSas]);
+
   // Incoming signalling
 
   useEffect(() => {
@@ -329,6 +351,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
           case "sas-code": {
             if (signal.callId !== callIdRef.current) return;
             peerCodeRef.current = signal.code;
+            const mine = myCodeRef.current;
+            const peerId = peerIdRef.current;
+            const callId = callIdRef.current;
+            if (mine && peerId && callId) {
+              void sendSignal(peerId, { type: "sas-code", from: myId, callId, code: mine });
+            }
             settleSas();
             break;
           }
