@@ -1,44 +1,37 @@
-## Goal
+# Cloudflare Caching / Cache Reserve Plan
 
-Mobile PageSpeed 75 → 90+. LCP 4.9s aur baaki 4 red flags fix karna. Accessibility 100, CLS 0.001, SEO 100 already theek hain — unko chhedna nahi.
+## Current state
+- Live site `pixelabs.in` responds with Cloudflare headers (`cf-ray`, `server: cloudflare`), but those come from **Lovable's own Cloudflare layer**, not the user's Cloudflare account.
+- DNS lookup returns `185.158.133.1` (Lovable origin IP). This means the user's Cloudflare zone is in **DNS-only / grey-cloud mode**.
+- **Cloudflare Cache Reserve** is enabled in the user's dashboard, but it shows **0 B stored** and **0 read/write operations** because it never receives the traffic to cache.
 
-## Kya problem hai (verified)
+## Why Cache Reserve is not working
+- Cache Reserve only stores cacheable responses when the zone is **proxied (orange cloud)**.
+- In DNS-only mode, requests go directly to Lovable's origin, bypassing the user's Cloudflare account entirely, so Cache Reserve cannot see or store anything.
+- Static assets (CSS, JS, images) are already heavily cached by Lovable's edge (`max-age=31536000, immutable`), but those are not being persisted in the user's Cache Reserve.
 
-- Storage me ek sample post image **1.4 MB PNG** hai, aur `cacheControl: max-age=3600` set hai. Yehi "Improve image delivery – 904 KiB" aur "Use efficient cache lifetimes" ki wajah hai.
-- Google Fonts stylesheet `__root.tsx` me blocking `<link rel="stylesheet">` hai → "Render-blocking requests 710 ms" + LCP delay.
-- "Reduce unused JavaScript 100 KiB" — home route ke saath aise components ship ho rahe hain jo pehle paint me chahiye hi nahi.
+## Options to enable the user's Cloudflare caching
+1. **Recommended: Enable Cloudflare proxy via CNAME-based verification in Lovable**
+   - Disconnect the current domain in Lovable project settings.
+   - Re-add the domain using **Advanced / CNAME verification** instead of A-record/IP verification.
+   - In Cloudflare DNS, set the required CNAME(s) to **Proxied (orange cloud)**.
+   - For the apex/root domain (`pixelabs.in`), use Cloudflare **CNAME flattening** or switch to `www.pixelabs.in` as the primary/custom domain to avoid apex-CNAME issues.
+   - Once traffic flows through the user's Cloudflare zone, Cache Reserve, page rules, and other Cloudflare features will start working.
 
-## Plan
+2. **Alternative: Keep current DNS-only setup and rely on Lovable's edge caching**
+   - Static assets are already cached for 1 year.
+   - HTML remains dynamic for auth/personalization.
+   - Cache Reserve is effectively unused but the site still performs well.
 
-### 1. Upload par image compression (sabse bada win)
-Ek shared helper `src/lib/image-compress.ts` banana: browser me canvas se image ko max 1600px longest side tak resize karke WebP (quality ~0.82) me convert karega; already-small ya GIF files as-is jayengi.
-Isko in sab upload paths me lagana:
-- `src/components/Composer.tsx` (post images)
-- `src/routes/_authenticated/new.tsx` (article cover)
-- `src/components/MarkdownEditor.tsx` (inline images)
-- profile avatar upload
-Expected: 1.4 MB → ~120–200 KB per image.
+## Risks to address if we proceed with option 1
+- SSL/TLS mode in Cloudflare must be set to **Full (strict)** or compatible to avoid HTTPS loops/certificate errors.
+- Lovable's origin must accept the proxied domain.
+- A brief downtime window may occur while DNS updates propagate.
+- Custom domain currently in use (`https://www.pixelabs.in` and `https://pixelabs.in`) must be re-verified.
 
-### 2. Cache lifetime
-Har upload call me `{ cacheControl: "31536000" }` pass karna, taaki naye assets 1 saal cache hon (abhi 1 ghanta).
-
-### 3. Display-size images
-`src/lib/image-url.ts` helper: signed storage URL ko `render/image/sign/...&width=…&quality=70` variant me badalna, plus `<img onError>` fallback original URL par. Build ke waqt ek live request se confirm karunga ki transform endpoint is project par enabled hai; agar nahi hai to sirf step 1+2 rahenge aur helper drop kar dunga (koi tooti hui image nahi).
-Feed images ko `sizes`/`srcset` bhi denge taaki mobile chhota variant le.
-
-### 4. Fonts unblock karna
-`__root.tsx` me Google Fonts CSS ko non-blocking banana (preload + async swap) aur `font-display: swap` retain karna. Fallback system font stack pehle se `styles.css` me hai, isliye text turant paint hoga — 710 ms render-block hat jayega.
-
-### 5. Unused JS trim
-Home route ke bundle se non-critical cheezein `React.lazy` / dynamic import par shift karna: image lightbox portal, link preview, poll, push prompt. Pehla paint sirf feed cards + shell load karega.
-
-### 6. Chhota fix saath me
-Home page ke topic chips par jo hydration mismatch aa raha hai (category chips server/client par mismatch) usko bhi theek kar dunga — ye extra client re-render karwa raha hai.
-
-## Verification
-
-Build ke baad Playwright se home page load karke: transferred image bytes, render-blocking requests, aur console/hydration errors check karunga; phir aap live URL par PageSpeed dobara chala kar confirm kar sakte hain.
-
-## Note
-
-Purani upload ki hui images (jo already 1.4 MB hain) step 1 se chhoti nahi hongi — unke liye step 3 (on-the-fly resize) hi kaam karega. Agar wo endpoint enabled nahi nikla, to purani heavy images ko ek baar re-compress karne ka alag migration script bhi bana sakte hain — bataiye to plan me add kar dunga.
+## What I will do if you approve
+- Inspect Lovable's current domain verification settings in the project.
+- Check whether Cloudflare DNS records currently have an orange-cloud option for the required records.
+- Draft the exact DNS changes needed for apex + www.
+- Coordinate the disconnect/reconnect flow in Lovable to use CNAME verification.
+- Verify after the switch that Cache Reserve begins recording storage and operations.
