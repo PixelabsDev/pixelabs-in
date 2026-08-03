@@ -47,6 +47,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [video, setVideo] = useState(false);
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [sas, setSas] = useState<{ emoji: string[]; words: string[]; digits: string } | null>(null);
@@ -62,6 +64,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const peerNameRef = useRef<string | null>(null);
   const myCodeRef = useRef<string | null>(null);
   const peerCodeRef = useRef<string | null>(null);
+  const facingRef = useRef<"user" | "environment">("user");
+  const shareRef = useRef<MediaStream | null>(null);
+
 
   const cleanup = useCallback(() => {
     pcRef.current?.getSenders().forEach((s) => s.track?.stop());
@@ -79,6 +84,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
     isCallerRef.current = false;
     setMuted(false);
     setCamOff(false);
+    shareRef.current?.getTracks().forEach((t) => t.stop());
+    shareRef.current = null;
+    setSharing(false);
+    facingRef.current = "user";
+
     myCodeRef.current = null;
     peerCodeRef.current = null;
     setSas(null);
@@ -397,6 +407,78 @@ export function CallProvider({ children }: { children: ReactNode }) {
     });
   }, [localStream]);
 
+  /** Swap the outgoing video track without renegotiating the call. */
+  const replaceVideoTrack = useCallback((track: MediaStreamTrack) => {
+    const sender = pcRef.current?.getSenders().find((s) => s.track?.kind === "video");
+    if (sender) void sender.replaceTrack(track);
+  }, []);
+
+  const switchCamera = useCallback(async () => {
+    if (!video || sharing) return;
+    const next = facingRef.current === "user" ? "environment" : "user";
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: next } },
+        audio: false,
+      });
+      const track = cam.getVideoTracks()[0];
+      if (!track) return;
+      facingRef.current = next;
+      replaceVideoTrack(track);
+      setLocalStream((prev) => {
+        prev?.getVideoTracks().forEach((t) => t.stop());
+        const audio = prev?.getAudioTracks() ?? [];
+        return new MediaStream([...audio, track]);
+      });
+      setCamOff(false);
+    } catch {
+      toast.error("Could not switch the camera.");
+    }
+  }, [replaceVideoTrack, sharing, video]);
+
+  const stopScreenShare = useCallback(async () => {
+    shareRef.current?.getTracks().forEach((t) => t.stop());
+    shareRef.current = null;
+    setSharing(false);
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingRef.current } },
+        audio: false,
+      });
+      const track = cam.getVideoTracks()[0];
+      if (!track) return;
+      replaceVideoTrack(track);
+      setLocalStream((prev) => new MediaStream([...(prev?.getAudioTracks() ?? []), track]));
+    } catch {
+      /* camera unavailable after sharing — stay audio-only */
+    }
+  }, [replaceVideoTrack]);
+
+  const toggleScreenShare = useCallback(async () => {
+    if (!video) return;
+    if (sharing) {
+      await stopScreenShare();
+      return;
+    }
+    try {
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const track = display.getVideoTracks()[0];
+      if (!track) return;
+      shareRef.current = display;
+      replaceVideoTrack(track);
+      setLocalStream((prev) => {
+        prev?.getVideoTracks().forEach((t) => t.stop());
+        return new MediaStream([...(prev?.getAudioTracks() ?? []), track]);
+      });
+      setSharing(true);
+      setCamOff(false);
+      track.addEventListener("ended", () => void stopScreenShare());
+    } catch {
+      /* user cancelled the picker */
+    }
+  }, [replaceVideoTrack, sharing, stopScreenShare, video]);
+
+
   const value = useMemo<CallContextValue>(
     () => ({ status, startCall: (p, v) => void startCall(p, v) }),
     [startCall, status],
@@ -421,6 +503,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
           onHangup={hangup}
           onToggleMute={toggleMute}
           onToggleCamera={toggleCamera}
+          sharing={sharing}
+          onSwitchCamera={() => void switchCamera()}
+          onToggleScreenShare={() => void toggleScreenShare()}
+
         />
       )}
     </CallContext.Provider>

@@ -1,5 +1,17 @@
 import { useEffect, useRef } from "react";
-import { Mic, MicOff, Phone, PhoneOff, ShieldAlert, ShieldCheck, ShieldQuestion, Video, VideoOff } from "lucide-react";
+import {
+  Mic,
+  MicOff,
+  MonitorUp,
+  Phone,
+  PhoneOff,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldQuestion,
+  SwitchCamera,
+  Video,
+  VideoOff,
+} from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,6 +24,7 @@ interface Props {
   video: boolean;
   muted: boolean;
   camOff: boolean;
+  sharing: boolean;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
   sas?: { emoji: string[]; words: string[]; digits: string } | null;
@@ -21,7 +34,10 @@ interface Props {
   onHangup: () => void;
   onToggleMute: () => void;
   onToggleCamera: () => void;
+  onSwitchCamera: () => void;
+  onToggleScreenShare: () => void;
 }
+
 
 const LABEL: Record<CallStatus, string> = {
   idle: "",
@@ -46,6 +62,7 @@ export function CallOverlay({
   video,
   muted,
   camOff,
+  sharing,
   localStream,
   remoteStream,
   sasState,
@@ -54,6 +71,9 @@ export function CallOverlay({
   onHangup,
   onToggleMute,
   onToggleCamera,
+  onSwitchCamera,
+  onToggleScreenShare,
+
 }: Props) {
   const remoteRef = useStream(remoteStream);
   const localRef = useStream(localStream);
@@ -124,7 +144,7 @@ export function CallOverlay({
       )}
       {!video && remoteStream && <RemoteAudio stream={remoteStream} />}
 
-      <div className="flex items-center gap-4 pb-10">
+      <div className="flex flex-wrap items-center justify-center gap-3 pb-10">
         {status === "incoming" ? (
           <>
             <Button
@@ -156,16 +176,38 @@ export function CallOverlay({
               {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
             </Button>
             {video && (
-              <Button
-                size="icon"
-                variant="secondary"
-                aria-label={camOff ? "Turn camera on" : "Turn camera off"}
-                onClick={onToggleCamera}
-                className={cn("h-12 w-12 rounded-full", camOff && "bg-muted-foreground/20")}
-              >
-                {camOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-              </Button>
+              <>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  aria-label={camOff ? "Turn camera on" : "Turn camera off"}
+                  onClick={onToggleCamera}
+                  className={cn("h-12 w-12 rounded-full", camOff && "bg-muted-foreground/20")}
+                >
+                  {camOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
+                </Button>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  disabled={sharing}
+                  aria-label="Switch between front and rear camera"
+                  onClick={onSwitchCamera}
+                  className="h-12 w-12 rounded-full"
+                >
+                  <SwitchCamera className="h-5 w-5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  aria-label={sharing ? "Stop screen sharing" : "Share your screen"}
+                  onClick={onToggleScreenShare}
+                  className={cn("h-12 w-12 rounded-full", sharing && "bg-primary text-primary-foreground")}
+                >
+                  <MonitorUp className="h-5 w-5" />
+                </Button>
+              </>
             )}
+
             <Button
               size="icon"
               aria-label="End call"
