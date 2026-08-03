@@ -10,9 +10,7 @@ const PUBLIC_BUCKET = "post-images";
 const DM_BUCKET = "dm-attachments";
 const STORAGE_URL_RE = /https?:\/\/[^\s"')]+\/object\/sign\/post-images\/([^?"'\s)]+)(\?[^\s"')]*)?/g;
 
-type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
-
-async function admin(): Promise<Admin> {
+async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
@@ -76,7 +74,11 @@ async function moveObject(
     .single();
   if (insErr || !row) throw new Error(insErr?.message ?? "could not register file");
 
-  await db.storage.from(bucket).remove([path]).catch?.(() => undefined);
+  try {
+    await db.storage.from(bucket).remove([path]);
+  } catch {
+    // leaving the original behind is harmless; the reference already points to Drive
+  }
   return row.id;
 }
 
@@ -104,11 +106,29 @@ export type MigrationProgress = {
   errors: string[];
 };
 
+/** Notes whose images still point at Cloud storage. */
+async function legacyNotes(limit: number) {
+  const db = await admin();
+  const { data } = await db
+    .from("notes")
+    .select("id, author_id, image_urls")
+    .not("image_urls", "is", null)
+    .order("created_at", { ascending: true })
+    .limit(500);
+  return (data ?? [])
+    .filter((n) => ((n.image_urls ?? []) as string[]).some((u) => u.includes("/post-images/")))
+    .slice(0, limit);
+}
+
+async function countLegacyNotes(): Promise<number> {
+  return (await legacyNotes(10_000)).length;
+}
+
 /** Counts everything still living in Cloud storage. */
 export async function migrationRemaining(): Promise<number> {
   const db = await admin();
   const [notes, posts, covers, profiles, dms] = await Promise.all([
-    db.from("notes").select("id", { count: "exact", head: true }).ilike("image_urls::text", "%/post-images/%"),
+    countLegacyNotes(),
     db.from("posts").select("id", { count: "exact", head: true }).ilike("content", "%/post-images/%"),
     db.from("posts").select("id", { count: "exact", head: true }).ilike("cover_image_url", "%/post-images/%"),
     db.from("profiles").select("id", { count: "exact", head: true }).ilike("avatar_url", "%/post-images/%"),
@@ -119,7 +139,7 @@ export async function migrationRemaining(): Promise<number> {
       .not("attachment_path", "like", "drive:%"),
   ]);
   return (
-    (notes.count ?? 0) + (posts.count ?? 0) + (covers.count ?? 0) + (profiles.count ?? 0) + (dms.count ?? 0)
+    notes + (posts.count ?? 0) + (covers.count ?? 0) + (profiles.count ?? 0) + (dms.count ?? 0)
   );
 }
 
@@ -129,12 +149,8 @@ export async function migrateBatch(limit = 5): Promise<MigrationProgress> {
   const errors: string[] = [];
   let moved = 0;
 
-  const { data: notes } = await db
-    .from("notes")
-    .select("id, author_id, image_urls")
-    .ilike("image_urls::text", "%/post-images/%")
-    .limit(limit);
-  for (const note of notes ?? []) {
+  const notes = await legacyNotes(limit);
+  for (const note of notes) {
     try {
       const urls = await Promise.all(
         ((note.image_urls ?? []) as string[]).map((url) => rewriteText(url, note.author_id)),
