@@ -282,6 +282,19 @@ export function CallProvider({ children }: { children: ReactNode }) {
     });
   }, [localStream]);
 
+  const confirmSas = useCallback(
+    (result: "verified" | "mismatch") => {
+      setSasState(result);
+      const peerId = peerIdRef.current;
+      const callId = callIdRef.current;
+      if (peerId && callId && myId) {
+        void sendSignal(peerId, { type: "sas", from: myId, callId, result });
+      }
+      if (result === "verified") toast.success("Call marked as verified.");
+    },
+    [myId],
+  );
+
   const value = useMemo<CallContextValue>(
     () => ({ status, startCall: (p, v) => void startCall(p, v) }),
     [startCall, status],
@@ -299,6 +312,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
           camOff={camOff}
           localStream={localStream}
           remoteStream={remoteStream}
+          sas={sas}
+          sasState={sasState}
+          peerSas={peerSas}
+          onConfirmSas={confirmSas}
           onAccept={() => void acceptCall()}
           onHangup={hangup}
           onToggleMute={toggleMute}
