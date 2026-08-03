@@ -114,7 +114,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") setStatus("active");
+        if (pc.connectionState === "connected") {
+          setStatus("active");
+          void computeSas(pc.localDescription?.sdp, pc.remoteDescription?.sdp).then((code) => {
+            if (code) setSas(code);
+          });
+        }
         if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
           toast.error("Call disconnected.");
           cleanup();
