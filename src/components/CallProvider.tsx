@@ -507,6 +507,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
       await stopScreenShare();
       return;
     }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
+      toast.error("Screen sharing isn't supported on this browser. Mobile Chrome/Safari block it — use a desktop browser.");
+      return;
+    }
     try {
       const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       const track = display.getVideoTracks()[0];
@@ -520,10 +524,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setSharing(true);
       setCamOff(false);
       track.addEventListener("ended", () => void stopScreenShare());
-    } catch {
-      /* user cancelled the picker */
+    } catch (err) {
+      const e = err as DOMException;
+      if (e?.name === "NotAllowedError") return; // user cancelled the picker
+      toast.error("Screen sharing isn't available on this device.");
     }
   }, [replaceVideoTrack, sharing, stopScreenShare, video]);
+
 
 
   const value = useMemo<CallContextValue>(

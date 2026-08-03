@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Mic,
   MicOff,
@@ -74,6 +74,15 @@ function useStream(stream: MediaStream | null) {
   return ref;
 }
 
+function useScreenShareSupported() {
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    setSupported(typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia);
+  }, []);
+  return supported;
+}
+
+
 export function CallOverlay({
   status,
   peer,
@@ -95,6 +104,7 @@ export function CallOverlay({
   onToggleScreenShare,
 
 }: Props) {
+  const screenShareSupported = useScreenShareSupported();
   const remoteRef = useStream(remoteStream);
   const localRef = useStream(localStream);
 
@@ -243,15 +253,18 @@ export function CallOverlay({
                 >
                   <SwitchCamera className="h-5 w-5" />
                 </Button>
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  aria-label={sharing ? "Stop screen sharing" : "Share your screen"}
-                  onClick={onToggleScreenShare}
-                  className={cn("h-12 w-12 rounded-full", sharing && "bg-primary text-primary-foreground")}
-                >
-                  <MonitorUp className="h-5 w-5" />
-                </Button>
+                {screenShareSupported && (
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    aria-label={sharing ? "Stop screen sharing" : "Share your screen"}
+                    onClick={onToggleScreenShare}
+                    className={cn("h-12 w-12 rounded-full", sharing && "bg-primary text-primary-foreground")}
+                  >
+                    <MonitorUp className="h-5 w-5" />
+                  </Button>
+                )}
+
               </>
             )}
 
