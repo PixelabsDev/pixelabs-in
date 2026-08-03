@@ -12,21 +12,23 @@ async function assertAdmin(ctx: { supabase: any; userId: string }) {
   if (!data) throw new Error("Forbidden");
 }
 
-/** Drive usage plus how much media is still waiting to be migrated. */
+/** Drive usage, 24-hour upload total, and how much media is still waiting to be migrated. */
 export const driveStorageStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context);
-    const [{ driveQuota }, { migrationRemaining }] = await Promise.all([
+    const [{ driveQuota, driveRecentUploadBytes }, { migrationRemaining }] = await Promise.all([
       import("@/lib/drive.server"),
       import("@/lib/drive-migrate.server"),
     ]);
-    const [quota, remaining] = await Promise.all([
+    const [quota, recentBytes, remaining] = await Promise.all([
       driveQuota().catch(() => ({ limit: 0, usage: 0 })),
+      driveRecentUploadBytes().catch(() => 0),
       migrationRemaining().catch(() => 0),
     ]);
-    return { ...quota, remaining };
+    return { ...quota, recentBytes, limitBytes: 750 * 1024 * 1024 * 1024, remaining };
   });
+
 
 /** Moves the next batch of existing files to Google Drive. */
 export const runDriveMigration = createServerFn({ method: "POST" })
