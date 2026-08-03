@@ -86,8 +86,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createPeerConnection = useCallback(
-    (peerId: string, callId: string, stream: MediaStream) => {
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    async (peerId: string, callId: string, stream: MediaStream) => {
+      const iceServers = await loadIceServers();
+      const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: "all" });
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       const remote = new MediaStream();
       setRemoteStream(remote);
