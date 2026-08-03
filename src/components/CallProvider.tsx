@@ -503,6 +503,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
           onHangup={hangup}
           onToggleMute={toggleMute}
           onToggleCamera={toggleCamera}
+          sharing={sharing}
+          onSwitchCamera={() => void switchCamera()}
+          onToggleScreenShare={() => void toggleScreenShare()}
+
         />
       )}
     </CallContext.Provider>
