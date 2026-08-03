@@ -176,16 +176,38 @@ export function CallOverlay({
               {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
             </Button>
             {video && (
-              <Button
-                size="icon"
-                variant="secondary"
-                aria-label={camOff ? "Turn camera on" : "Turn camera off"}
-                onClick={onToggleCamera}
-                className={cn("h-12 w-12 rounded-full", camOff && "bg-muted-foreground/20")}
-              >
-                {camOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-              </Button>
+              <>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  aria-label={camOff ? "Turn camera on" : "Turn camera off"}
+                  onClick={onToggleCamera}
+                  className={cn("h-12 w-12 rounded-full", camOff && "bg-muted-foreground/20")}
+                >
+                  {camOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
+                </Button>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  disabled={sharing}
+                  aria-label="Switch between front and rear camera"
+                  onClick={onSwitchCamera}
+                  className="h-12 w-12 rounded-full"
+                >
+                  <SwitchCamera className="h-5 w-5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  aria-label={sharing ? "Stop screen sharing" : "Share your screen"}
+                  onClick={onToggleScreenShare}
+                  className={cn("h-12 w-12 rounded-full", sharing && "bg-primary text-primary-foreground")}
+                >
+                  <MonitorUp className="h-5 w-5" />
+                </Button>
+              </>
             )}
+
             <Button
               size="icon"
               aria-label="End call"
