@@ -14,7 +14,7 @@ interface Props {
   camOff: boolean;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
-  sas: { emoji: string[]; words: string[]; digits: string } | null;
+  sas?: { emoji: string[]; words: string[]; digits: string } | null;
   sasState: SasVerification;
   peerSas: SasVerification;
   onAccept: () => void;
