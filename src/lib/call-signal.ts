@@ -46,3 +46,19 @@ export async function sendSignal(peerId: string, signal: CallSignal) {
 export const ICE_SERVERS: RTCIceServer[] = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
 ];
+
+let icePromise: Promise<RTCIceServer[]> | null = null;
+
+/**
+ * Resolve ICE servers (STUN + TURN relay) once per session.
+ * Falls back to STUN-only if the lookup fails, so calls still work on open networks.
+ */
+export function loadIceServers(): Promise<RTCIceServer[]> {
+  if (!icePromise) {
+    icePromise = getIceServers()
+      .then((servers) => (Array.isArray(servers) && servers.length > 0 ? servers : ICE_SERVERS))
+      .catch(() => ICE_SERVERS);
+  }
+  return icePromise;
+}
+
