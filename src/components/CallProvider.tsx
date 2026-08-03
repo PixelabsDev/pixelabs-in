@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { ICE_SERVERS, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import { loadIceServers, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
 import { useAuth } from "@/lib/useAuth";
 import { CallOverlay } from "@/components/CallOverlay";
 
