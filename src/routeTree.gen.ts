@@ -16,6 +16,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ProRouteImport } from './routes/pro'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as PeopleRouteImport } from './routes/people'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
@@ -91,6 +92,11 @@ const ProRoute = ProRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleRoute = PeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
+  '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
   '/pro': typeof ProRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -368,6 +375,7 @@ export interface FileRoutesByTo {
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
+  '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
   '/pro': typeof ProRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -418,6 +426,7 @@ export interface FileRoutesById {
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
+  '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
   '/pro': typeof ProRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -469,6 +478,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/mcp'
     | '/notifications'
+    | '/people'
     | '/privacy'
     | '/pro'
     | '/reset-password'
@@ -518,6 +528,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/mcp'
     | '/notifications'
+    | '/people'
     | '/privacy'
     | '/pro'
     | '/reset-password'
@@ -567,6 +578,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/mcp'
     | '/notifications'
+    | '/people'
     | '/privacy'
     | '/pro'
     | '/reset-password'
@@ -618,6 +630,7 @@ export interface RootRouteChildren {
   GuidelinesRoute: typeof GuidelinesRoute
   McpRoute: typeof McpRoute
   NotificationsRoute: typeof NotificationsRoute
+  PeopleRoute: typeof PeopleRoute
   PrivacyRoute: typeof PrivacyRoute
   ProRoute: typeof ProRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -694,6 +707,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people': {
+      id: '/people'
+      path: '/people'
+      fullPath: '/people'
+      preLoaderRoute: typeof PeopleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -1042,6 +1062,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidelinesRoute: GuidelinesRoute,
   McpRoute: McpRoute,
   NotificationsRoute: NotificationsRoute,
+  PeopleRoute: PeopleRoute,
   PrivacyRoute: PrivacyRoute,
   ProRoute: ProRoute,
   ResetPasswordRoute: ResetPasswordRoute,
