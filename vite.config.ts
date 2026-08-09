@@ -28,7 +28,60 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
-    plugins: [mcpPlugin()],
+    plugins: [
+      mcpPlugin(),
+      // Offline support. The generated worker also loads the push handlers so a
+      // single registration covers both offline caching and notifications.
+      VitePWA({
+        registerType: "autoUpdate",
+        injectRegister: null,
+        manifest: false,
+        devOptions: { enabled: false },
+        workbox: {
+          swDest: "sw.js",
+          importScripts: ["/push-sw.js"],
+          globPatterns: ["**/*.{js,css,woff2,png,svg,ico}"],
+          navigateFallback: "/",
+          navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//, /^\/\.mcp/, /^\/mcp/, /^\/lovable\//],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          runtimeCaching: [
+            {
+              // HTML navigations: always try the network first so signed-in
+              // pages are never served stale from cache.
+              urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
+              handler: "NetworkFirst",
+              options: {
+                cacheName: "pixelabs-pages",
+                networkTimeoutSeconds: 4,
+                expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 },
+              },
+            },
+            {
+              // Hashed build assets are immutable — safe to serve cache-first.
+              urlPattern: ({ url, request }: { url: URL; request: Request }) =>
+                url.origin === self.location.origin &&
+                url.pathname.startsWith("/assets/") &&
+                (request.destination === "script" || request.destination === "style"),
+              handler: "CacheFirst",
+              options: {
+                cacheName: "pixelabs-assets",
+                expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              },
+            },
+            {
+              urlPattern: ({ request }: { request: Request }) => request.destination === "image",
+              handler: "StaleWhileRevalidate",
+              options: {
+                cacheName: "pixelabs-images",
+                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              },
+            },
+          ],
+        },
+      }),
+    ],
     resolve: {
       alias: [
         {
