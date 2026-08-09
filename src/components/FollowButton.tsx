@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserPlus, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { notifyFollow } from "@/lib/notify.functions";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 
@@ -47,6 +48,7 @@ export function FollowButton({
           .from("follows")
           .insert({ follower_id: me, following_id: userId });
         if (error) throw error;
+        void notifyFollow({ data: { targetUserId: userId } }).catch(() => undefined);
       }
     },
     onSuccess: async () => {
