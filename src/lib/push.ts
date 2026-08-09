@@ -1,4 +1,5 @@
 import { savePushSubscription, removePushSubscription } from "./push.functions";
+import { activeSwUrl } from "./pwa";
 
 export const VAPID_PUBLIC_KEY =
   "BKGKqts2Y4ko2mcN5_z60dTwjE9V6Wbde1leIPJ-lvAuD1dEwEy3ifvNwC5oEuyfmTVBKWIb1Pp78st11L-3ruY";
@@ -27,9 +28,10 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 async function getRegistration(): Promise<ServiceWorkerRegistration> {
-  const existing = await navigator.serviceWorker.getRegistration("/sw.js");
-  if (existing) return existing;
-  return navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  const url = activeSwUrl();
+  const existing = await navigator.serviceWorker.getRegistration("/");
+  if (existing && (existing.active?.scriptURL ?? "").endsWith(url)) return existing;
+  return navigator.serviceWorker.register(url, { scope: "/" });
 }
 
 function keyToB64(sub: PushSubscription, name: "p256dh" | "auth"): string {
@@ -74,7 +76,7 @@ export async function enablePushNotifications(): Promise<{ ok: boolean; reason?:
 
 export async function disablePushNotifications(): Promise<void> {
   if (!pushSupported()) return;
-  const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+  const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {
     await removePushSubscription({ data: { endpoint: sub.endpoint } }).catch(() => undefined);
@@ -84,7 +86,7 @@ export async function disablePushNotifications(): Promise<void> {
 
 export async function isPushEnabled(): Promise<boolean> {
   if (!pushSupported() || Notification.permission !== "granted") return false;
-  const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+  const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   return !!sub;
 }

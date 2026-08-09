@@ -18,6 +18,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { CallProvider } from "@/components/CallProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
+import { registerServiceWorker } from "@/lib/pwa";
 
 const FONT_CSS_HREF =
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
@@ -146,6 +147,10 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  useEffect(() => {
+    void registerServiceWorker();
+  }, []);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
