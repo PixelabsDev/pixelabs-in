@@ -44,6 +44,7 @@ import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/em
 import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
 import { Route as AuthenticatedMessagesUsernameRouteImport } from './routes/_authenticated/messages.$username'
 import { Route as AuthenticatedEditSlugRouteImport } from './routes/_authenticated/edit.$slug'
+import { Route as AuthenticatedAdminVisitorsRouteImport } from './routes/_authenticated/admin.visitors'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin.reports'
 import { Route as AuthenticatedAdminPostsRouteImport } from './routes/_authenticated/admin.posts'
@@ -239,6 +240,12 @@ const AuthenticatedEditSlugRoute = AuthenticatedEditSlugRouteImport.update({
   path: '/edit/$slug',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminVisitorsRoute =
+  AuthenticatedAdminVisitorsRouteImport.update({
+    id: '/visitors',
+    path: '/visitors',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -364,6 +371,7 @@ export interface FileRoutesByFullPath {
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/visitors': typeof AuthenticatedAdminVisitorsRoute
   '/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/messages/$username': typeof AuthenticatedMessagesUsernameRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
@@ -415,6 +423,7 @@ export interface FileRoutesByTo {
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/visitors': typeof AuthenticatedAdminVisitorsRoute
   '/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/messages/$username': typeof AuthenticatedMessagesUsernameRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
@@ -469,6 +478,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/admin/visitors': typeof AuthenticatedAdminVisitorsRoute
   '/_authenticated/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/_authenticated/messages/$username': typeof AuthenticatedMessagesUsernameRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
@@ -523,6 +533,7 @@ export interface FileRouteTypes {
     | '/admin/posts'
     | '/admin/reports'
     | '/admin/users'
+    | '/admin/visitors'
     | '/edit/$slug'
     | '/messages/$username'
     | '/api/media/upload'
@@ -574,6 +585,7 @@ export interface FileRouteTypes {
     | '/admin/posts'
     | '/admin/reports'
     | '/admin/users'
+    | '/admin/visitors'
     | '/edit/$slug'
     | '/messages/$username'
     | '/api/media/upload'
@@ -627,6 +639,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/posts'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/users'
+    | '/_authenticated/admin/visitors'
     | '/_authenticated/edit/$slug'
     | '/_authenticated/messages/$username'
     | '/api/media/upload'
@@ -931,6 +944,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEditSlugRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/visitors': {
+      id: '/_authenticated/admin/visitors'
+      path: '/visitors'
+      fullPath: '/admin/visitors'
+      preLoaderRoute: typeof AuthenticatedAdminVisitorsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/users': {
       id: '/_authenticated/admin/users'
       path: '/users'
@@ -1052,6 +1072,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminPostsRoute: typeof AuthenticatedAdminPostsRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedAdminVisitorsRoute: typeof AuthenticatedAdminVisitorsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminTicketsIdRoute: typeof AuthenticatedAdminTicketsIdRoute
   AuthenticatedAdminTicketsIndexRoute: typeof AuthenticatedAdminTicketsIndexRoute
@@ -1063,6 +1084,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminPostsRoute: AuthenticatedAdminPostsRoute,
   AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+  AuthenticatedAdminVisitorsRoute: AuthenticatedAdminVisitorsRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminTicketsIdRoute: AuthenticatedAdminTicketsIdRoute,
   AuthenticatedAdminTicketsIndexRoute: AuthenticatedAdminTicketsIndexRoute,

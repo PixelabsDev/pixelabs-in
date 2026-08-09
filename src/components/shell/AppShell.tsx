@@ -7,6 +7,10 @@ const PushPrompt = lazy(() =>
   import("@/components/PushPrompt").then((m) => ({ default: m.PushPrompt })),
 );
 
+const LocationConsent = lazy(() =>
+  import("@/components/LocationConsent").then((m) => ({ default: m.LocationConsent })),
+);
+
 /**
  * Three-column app shell: left navigation, centre canvas, right context panel.
  * Below `lg` it collapses to a single column (bottom nav lives in the root).
@@ -20,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="min-w-0 pt-4">
         <Suspense fallback={null}>
           <PushPrompt />
+          <LocationConsent />
         </Suspense>
         {children}
       </main>

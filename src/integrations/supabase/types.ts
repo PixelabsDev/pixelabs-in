@@ -1164,6 +1164,60 @@ export type Database = {
         }
         Relationships: []
       }
+      visitor_locations: {
+        Row: {
+          accuracy_m: number | null
+          city: string | null
+          consent: boolean
+          country: string | null
+          created_at: string
+          id: string
+          ip: string | null
+          latitude: number | null
+          longitude: number | null
+          path: string | null
+          precise: boolean
+          region: string | null
+          timezone: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          accuracy_m?: number | null
+          city?: string | null
+          consent?: boolean
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          path?: string | null
+          precise?: boolean
+          region?: string | null
+          timezone?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          accuracy_m?: number | null
+          city?: string | null
+          consent?: boolean
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          path?: string | null
+          precise?: boolean
+          region?: string | null
+          timezone?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
