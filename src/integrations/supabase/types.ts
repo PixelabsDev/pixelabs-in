@@ -1164,6 +1164,60 @@ export type Database = {
         }
         Relationships: []
       }
+      visitor_locations: {
+        Row: {
+          accuracy_m: number | null
+          city: string | null
+          consent: boolean
+          country: string | null
+          created_at: string
+          id: string
+          ip: string | null
+          latitude: number | null
+          longitude: number | null
+          path: string | null
+          precise: boolean
+          region: string | null
+          timezone: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          accuracy_m?: number | null
+          city?: string | null
+          consent?: boolean
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          path?: string | null
+          precise?: boolean
+          region?: string | null
+          timezone?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          accuracy_m?: number | null
+          city?: string | null
+          consent?: boolean
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          path?: string | null
+          precise?: boolean
+          region?: string | null
+          timezone?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1178,6 +1232,7 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_mutual_follow: { Args: { _a: string; _b: string }; Returns: boolean }
       is_pro: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
