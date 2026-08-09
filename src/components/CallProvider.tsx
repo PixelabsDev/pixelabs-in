@@ -13,6 +13,7 @@ import { loadIceServers, sendSignal, subscribeInbox, type CallSignal } from "@/l
 import { computeSas, type SasVerification } from "@/lib/call-sas";
 import { createQualitySampler, type CallQuality } from "@/lib/call-quality";
 
+import { notifyIncomingCall, clearCallNotification } from "@/lib/notify.functions";
 import { useAuth } from "@/lib/useAuth";
 import { CallOverlay } from "@/components/CallOverlay";
 
@@ -72,7 +73,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const shareRef = useRef<MediaStream | null>(null);
 
 
+  /** Dismiss any ringing notification still showing on this device. */
+  const closeCallNotifications = useCallback(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.ready
+      .then((reg) => reg.getNotifications())
+      .then((list) => list.forEach((n) => { if (n.tag?.startsWith("call-")) n.close(); }))
+      .catch(() => undefined);
+  }, []);
+
   const cleanup = useCallback(() => {
+    closeCallNotifications();
     pcRef.current?.getSenders().forEach((s) => s.track?.stop());
     pcRef.current?.close();
     pcRef.current = null;
@@ -101,7 +112,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     peerNameRef.current = null;
     setPeer(null);
     setStatus("idle");
-  }, []);
+  }, [closeCallNotifications]);
 
   const getMedia = useCallback(async (wantVideo: boolean) => {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -186,6 +197,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
           avatar: myAvatar,
         });
         await sendSignal(target.id, { type: "offer", from: myId, callId, sdp: offer });
+        // Ring their phone even if the app isn't open.
+        void notifyIncomingCall({
+          data: { recipientId: target.id, callId, video: wantVideo },
+        }).catch(() => undefined);
       } catch {
         toast.error("Could not access your microphone or camera.");
         cleanup();
@@ -236,6 +251,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
         from: myId,
         callId,
       });
+      if (isCallerRef.current) {
+        void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(() => undefined);
+      }
     }
     cleanup();
   }, [cleanup, myId, status]);
@@ -439,6 +457,19 @@ export function CallProvider({ children }: { children: ReactNode }) {
       void channel.unsubscribe();
     };
   }, [cleanup, myId, settleSas]);
+
+  // Answer / Reject tapped inside the system notification.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; action?: string; kind?: string } | null;
+      if (!data || data.type !== "notification-action" || data.kind !== "call") return;
+      if (data.action === "answer") void acceptCall();
+      if (data.action === "decline") hangup();
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [acceptCall, hangup]);
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {

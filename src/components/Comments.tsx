@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { notifyComment } from "@/lib/notify.functions";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,6 +68,7 @@ export function Comments({ postId }: { postId: string }) {
       .insert({ post_id: postId, author_id: user.id, content: text });
     setSubmitting(false);
     if (error) return toast.error(error.message);
+    void notifyComment({ data: { postId, preview: text.slice(0, 300) } }).catch(() => undefined);
     setContent("");
     load();
   }

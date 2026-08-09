@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Heart, MessageCircle, Repeat2, Bookmark, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { notifyNoteLike } from "@/lib/notify.functions";
 import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +71,7 @@ export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, re
       setLiked(true); setLikes((n) => n + 1);
       const { error } = await supabase.from("note_likes").insert({ note_id: id, user_id: user.id });
       if (error) { setLiked(false); setLikes((n) => Math.max(0, n - 1)); toast.error(error.message); }
+      else void notifyNoteLike({ data: { noteId: id } }).catch(() => undefined);
     }
   }
 
