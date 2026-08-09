@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/Avatar";
 import type { Category } from "@/lib/feed";
 import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
+import { notifyNoteReply } from "@/lib/notify.functions";
 import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 
 const MAX_LEN = 1000;
@@ -91,6 +92,12 @@ export function Composer({
           choices.map((label, position) => ({ note_id: created.id, label: label.slice(0, 80), position })),
         );
         if (pollError) throw pollError;
+      }
+
+      if (created && parentId && !isPrivate) {
+        void notifyNoteReply({
+          data: { parentNoteId: parentId, preview: body.trim().slice(0, 300) },
+        }).catch(() => undefined);
       }
 
       if (created && !parentId && !isPrivate) {
