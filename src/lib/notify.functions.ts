@@ -1,22 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-async function actorName(
-  supabase: { from: (t: string) => any },
-  userId: string,
-): Promise<{ name: string; avatar?: string; username?: string }> {
-  const { data } = await supabase
-    .from("profiles")
-    .select("username, display_name, avatar_url")
-    .eq("id", userId)
-    .maybeSingle();
-  return {
-    name: data?.display_name ?? data?.username ?? "Someone",
-    avatar: data?.avatar_url ?? undefined,
-    username: data?.username ?? undefined,
-  };
-}
+import { actorName } from "./notify-helpers";
 
 /** Ring the callee's devices so they can answer or reject from the notification. */
 export const notifyIncomingCall = createServerFn({ method: "POST" })
