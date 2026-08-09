@@ -100,6 +100,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "google-site-verification", content: "S9S2vs1DL_OqJeRbvVDycnjYV4usmd-RRpN8EAtfjyI" },
+      // PWA / install prompt
+      { name: "theme-color", content: "#0a0a0a" },
+      { name: "application-name", content: "Pixelabs" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "Pixelabs" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
