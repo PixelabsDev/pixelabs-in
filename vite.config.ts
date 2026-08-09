@@ -42,8 +42,6 @@ export default defineConfig({
           swDest: "dist/client/sw.js",
           importScripts: ["/push-sw.js"],
           globPatterns: ["**/*.{js,css,woff2,png,svg,ico}"],
-          navigateFallback: "/",
-          navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//, /^\/\.mcp/, /^\/mcp/, /^\/lovable\//],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
