@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="min-w-0 pt-4">
         <Suspense fallback={null}>
           <PushPrompt />
+          <LocationConsent />
         </Suspense>
         {children}
       </main>
