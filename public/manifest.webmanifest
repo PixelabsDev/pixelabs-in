@@ -1,0 +1,23 @@
+{
+  "name": "Pixelabs.in — read, write, discuss",
+  "short_name": "Pixelabs",
+  "description": "A friendly home for quick thoughts and long-form stories. Post, read, discuss, and publish articles in one place.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "categories": ["social", "news", "productivity"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New post", "url": "/new" },
+    { "name": "Messages", "url": "/messages" },
+    { "name": "Notifications", "url": "/notifications" }
+  ]
+}

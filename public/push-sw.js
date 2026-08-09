@@ -1,7 +1,6 @@
-/* Pixelabs.in service worker — web push notifications */
-
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+/* Pixelabs.in — web push notification handlers.
+   Loaded standalone in dev/preview, and via importScripts() from the
+   generated offline service worker in production. */
 
 self.addEventListener("push", (event) => {
   let payload = {};
@@ -14,7 +13,7 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Pixelabs.in";
   const options = {
     body: payload.body || "",
-    icon: payload.icon || "/favicon.svg",
+    icon: payload.icon || "/icon-192.png",
     badge: "/favicon.svg",
     image: payload.image || undefined,
     tag: payload.tag || undefined,

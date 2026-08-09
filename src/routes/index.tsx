@@ -13,7 +13,7 @@ const TABS: { value: FeedTab; label: string }[] = [
 ];
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { tab?: FeedTab; topic?: string } => ({
     tab: (["for-you", "following", "articles"] as const).includes(search.tab as FeedTab)
       ? (search.tab as FeedTab)
       : ("for-you" as FeedTab),
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/")({
       },
     ],
   }),
-  loaderDeps: ({ search }) => ({ tab: search.tab, topic: search.topic }),
+  loaderDeps: ({ search }) => ({ tab: search.tab ?? ("for-you" as FeedTab), topic: search.topic }),
   loader: async ({ context, deps }) => {
     // Prime the cache on the server so the first paint already contains the feed
     // (big LCP win vs. fetching only after hydration). "following" is per-user,
@@ -62,7 +62,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { tab, topic } = Route.useSearch();
+  const { tab = "for-you" as FeedTab, topic } = Route.useSearch();
   const categories = useQuery({ queryKey: ["categories"], queryFn: fetchCategories });
   const activeCategory = categories.data?.find((c) => c.slug === topic) ?? null;
 

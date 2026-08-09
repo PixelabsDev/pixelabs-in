@@ -3,9 +3,14 @@
 //   - tanstackStart, viteReact, tailwindcss, tsConfigPaths, nitro (build-only using cloudflare as a default target),
 //     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
 //     error logger plugins, and sandbox detection (port/host/strictPort).
+// or the app will break with duplicate plugins:
+//   - tanstackStart, viteReact, tailwindcss, tsConfigPaths, nitro (build-only using cloudflare as a default target),
+//     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
+//     error logger plugins, and sandbox detection (port/host/strictPort).
 import path from "node:path";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+import { VitePWA } from "vite-plugin-pwa";
 import { loadEnv } from "vite";
 
 // Load all env vars (no prefix) into process.env for server-side code only.
@@ -23,7 +28,61 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
-    plugins: [mcpPlugin()],
+    plugins: [
+      mcpPlugin(),
+      // Offline support. The generated worker also loads the push handlers so a
+      // single registration covers both offline caching and notifications.
+      VitePWA({
+        registerType: "autoUpdate",
+        injectRegister: null,
+        manifest: false,
+        devOptions: { enabled: false },
+        workbox: {
+          globDirectory: "dist/client",
+          swDest: "dist/client/sw.js",
+          importScripts: ["/push-sw.js"],
+          globPatterns: ["**/*.{js,css,woff2,png,svg,ico}"],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          runtimeCaching: [
+            {
+              // HTML navigations: always try the network first so signed-in
+              // pages are never served stale from cache.
+              urlPattern: ({ url, request }: { url: URL; request: Request }) =>
+                request.mode === "navigate" &&
+                !/^\/(~oauth|api|mcp|lovable|\.mcp|\.well-known)/.test(url.pathname),
+              handler: "NetworkFirst",
+              options: {
+                cacheName: "pixelabs-pages",
+                networkTimeoutSeconds: 4,
+                expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 },
+              },
+            },
+            {
+              // Hashed build assets are immutable — safe to serve cache-first.
+              urlPattern: ({ url, request }: { url: URL; request: Request }) =>
+                url.origin === self.location.origin &&
+                url.pathname.startsWith("/assets/") &&
+                (request.destination === "script" || request.destination === "style"),
+              handler: "CacheFirst",
+              options: {
+                cacheName: "pixelabs-assets",
+                expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              },
+            },
+            {
+              urlPattern: ({ request }: { request: Request }) => request.destination === "image",
+              handler: "StaleWhileRevalidate",
+              options: {
+                cacheName: "pixelabs-images",
+                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              },
+            },
+          ],
+        },
+      }),
+    ],
     resolve: {
       alias: [
         {
