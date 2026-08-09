@@ -10,6 +10,16 @@ self.addEventListener("push", (event) => {
     payload = { title: "Pixelabs.in", body: event.data ? event.data.text() : "" };
   }
 
+  // A "close" push clears an earlier notification (e.g. a cancelled call).
+  if (payload.close && payload.tag) {
+    event.waitUntil(
+      self.registration.getNotifications({ tag: payload.tag }).then((list) => {
+        list.forEach((n) => n.close());
+      })
+    );
+    return;
+  }
+
   const title = payload.title || "Pixelabs.in";
   const options = {
     body: payload.body || "",
@@ -17,7 +27,11 @@ self.addEventListener("push", (event) => {
     badge: "/favicon.svg",
     image: payload.image || undefined,
     tag: payload.tag || undefined,
-    data: { url: payload.url || "/" },
+    renotify: Boolean(payload.tag),
+    requireInteraction: Boolean(payload.requireInteraction),
+    vibrate: payload.requireInteraction ? [300, 150, 300, 150, 300] : [120],
+    actions: Array.isArray(payload.actions) ? payload.actions.slice(0, 2) : undefined,
+    data: { url: payload.url || "/", kind: payload.kind || null, callId: payload.callId || null },
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
@@ -25,15 +39,25 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/";
+  const data = event.notification.data || {};
+  const action = event.action || "";
+  const url = data.url || "/";
+
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      const message = action
+        ? { type: "notification-action", action, kind: data.kind, callId: data.callId }
+        : null;
+
       for (const client of clientList) {
         if ("focus" in client) {
-          client.navigate(url);
+          if (message) client.postMessage(message);
+          // Declining a call should not yank the user away from what they're doing.
+          if (action !== "decline") client.navigate(url);
           return client.focus();
         }
       }
+      if (action === "decline") return undefined;
       return self.clients.openWindow(url);
     })
   );
