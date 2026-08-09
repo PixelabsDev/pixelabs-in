@@ -104,7 +104,7 @@ export async function broadcastPublishedContent(
 /** Send a push notification to every device of a single user. */
 export async function pushToUser(
   userId: string,
-  message: { title: string; body?: string; url?: string; tag?: string; icon?: string },
+  message: import("./push.server").PushMessage,
 ): Promise<{ sent: number; failed: number }> {
   const { data: subscriptions } = await supabaseAdmin
     .from("push_subscriptions")

@@ -127,6 +127,11 @@ export interface PushMessage {
   tag?: string;
   image?: string;
   icon?: string;
+  kind?: string;
+  callId?: string;
+  requireInteraction?: boolean;
+  close?: boolean;
+  actions?: { action: string; title: string }[];
 }
 
 export async function sendWebPush(
