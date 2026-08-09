@@ -38,7 +38,8 @@ export default defineConfig({
         manifest: false,
         devOptions: { enabled: false },
         workbox: {
-          swDest: "sw.js",
+          globDirectory: "dist/client",
+          swDest: "dist/client/sw.js",
           importScripts: ["/push-sw.js"],
           globPatterns: ["**/*.{js,css,woff2,png,svg,ico}"],
           navigateFallback: "/",
