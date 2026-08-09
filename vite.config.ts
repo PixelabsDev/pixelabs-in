@@ -49,7 +49,9 @@ export default defineConfig({
             {
               // HTML navigations: always try the network first so signed-in
               // pages are never served stale from cache.
-              urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
+              urlPattern: ({ url, request }: { url: URL; request: Request }) =>
+                request.mode === "navigate" &&
+                !/^\/(~oauth|api|mcp|lovable|\.mcp|\.well-known)/.test(url.pathname),
               handler: "NetworkFirst",
               options: {
                 cacheName: "pixelabs-pages",
