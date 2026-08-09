@@ -1232,7 +1232,6 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
-      is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_mutual_follow: { Args: { _a: string; _b: string }; Returns: boolean }
       is_pro: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
