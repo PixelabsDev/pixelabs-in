@@ -50,105 +50,24 @@ jobs:
 
       - name: Configure SWA routing for SSR
         run: |
-          # Ensure index.html exists (Azure SWA requires it to accept deployment)
-          if [ ! -f ".output/public/index.html" ]; then
+          # Ensure index.html exists (Azure SWA requires it)
+          if [ ! -f ".output/public/index.html" ] || [ ! -s ".output/public/index.html" ]; then
             echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pixelabs</title></head><body><div id="root"></div></body></html>' > .output/public/index.html
           fi
 
-          # Create staticwebapp.config.json with routes that force ALL navigation
-          # requests to the SSR function. Routes take priority over static files.
+          # Create staticwebapp.config.json with catch-all route to SSR
           cat > .output/public/staticwebapp.config.json << 'CONFIG'
           {
             "routes": [
               {
-                "route": "/",
-                "rewrite": "/api/index"
+                "route": "/assets/*",
+                "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
               },
               {
-                "route": "/post/*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/u/*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/note/*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/edit/*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/auth/*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/admin*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/messages*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/support*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/explore*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/notifications*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/bookmarks*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/search*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/people*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/pro*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/new*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/terms*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/privacy*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/guidelines*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/unsubscribe*",
-                "rewrite": "/api/index"
-              },
-              {
-                "route": "/reset-password*",
+                "route": "/*",
                 "rewrite": "/api/index"
               }
-            ],
-            "navigationFallback": {
-              "rewrite": "/api/index",
-              "exclude": ["/assets/*", "/*.ico", "/*.png", "/*.svg", "/*.webmanifest", "/*.woff2", "/*.js", "/*.css", "/sw.js", "/push-sw.js", "/robots.txt", "/llms.txt", "/manifest.webmanifest", "/staticwebapp.config.json"]
-            }
+            ]
           }
           CONFIG
 
@@ -158,8 +77,14 @@ jobs:
           echo "=== staticwebapp.config.json ==="
           cat .output/public/staticwebapp.config.json
           echo ""
-          echo "=== index.html ==="
-          cat .output/public/index.html
+          echo "=== .output/server/functions/ contents ==="
+          ls -la .output/server/functions/
+          echo ""
+          echo "=== function.json ==="
+          cat .output/server/functions/function.json 2>/dev/null || echo "not found"
+          echo ""
+          echo "=== .output/server/functions/function.json ==="
+          cat .output/server/functions/function.json 2>/dev/null || echo "not found"
 
       - name: Build And Deploy
         id: builddeploy
