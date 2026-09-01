@@ -28,25 +28,21 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build
+      - name: Build with Azure SWA nitro preset
+        env:
+          # Override the Lovable default (cloudflare-module) so nitro outputs
+          # in Azure Static Web Apps format — static files + managed functions.
+          NITRO_PRESET: azure-swa
         run: bun run build
 
-      - name: Copy build output to dist for Azure SWA
+      - name: Prepare output for Azure SWA
         run: |
-          # nitro (TanStack Start) outputs to .output/public
-          # Azure Static Web Apps expects index.html in output_location
-          if [ -d ".output/public" ]; then
-            rm -rf dist
-            cp -r .output/public dist
-          elif [ -d "dist/client" ]; then
-            # Some vite-tanstack-config versions output to dist/client
-            rm -rf dist_tmp
-            cp -r dist/client dist_tmp
-            rm -rf dist
-            mv dist_tmp dist
-          fi
-          echo "=== dist contents ==="
-          ls -la dist/ || true
+          echo "=== .output structure ==="
+          find .output -maxdepth 2 -type f | head -30 || true
+          echo "=== .output/public ==="
+          ls -la .output/public/ || true
+          echo "=== .output/server ==="
+          ls -la .output/server/ || true
 
       - name: Build And Deploy
         id: builddeploy
@@ -55,10 +51,11 @@ jobs:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_WITTY_CLIFF_0A86D3810 }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           action: "upload"
-          app_location: "/"
-          api_location: ""
-          output_location: "dist"
+          app_location: ".output/public"
+          api_location: ".output/server"
+          output_location: ""
           skip_app_build: true
+          skip_api_build: true
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
