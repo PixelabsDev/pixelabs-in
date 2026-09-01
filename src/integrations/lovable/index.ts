@@ -2,16 +2,30 @@
 
 import { createLovableAuth } from "@lovable.dev/cloud-auth-js";
 import { supabase } from "../supabase/client";
-const lovableAuth = createLovableAuth();
 
 type SignInOptions = {
   redirect_uri?: string;
   extraParams?: Record<string, string>;
 };
 
+let _lovableAuth: ReturnType<typeof createLovableAuth> | undefined;
+
+function getLovableAuth() {
+  if (!_lovableAuth) {
+    try {
+      _lovableAuth = createLovableAuth();
+    } catch (e) {
+      console.error("[Lovable] Failed to create Lovable auth client:", e);
+      throw e;
+    }
+  }
+  return _lovableAuth;
+}
+
 export const lovable = {
   auth: {
     signInWithOAuth: async (provider: "google" | "apple" | "microsoft" | "lovable", opts?: SignInOptions) => {
+      const lovableAuth = getLovableAuth();
       const result = await lovableAuth.signInWithOAuth(provider, {
         redirect_uri: opts?.redirect_uri,
         extraParams: {
