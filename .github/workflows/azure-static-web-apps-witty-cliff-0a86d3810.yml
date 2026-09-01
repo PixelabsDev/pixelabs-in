@@ -30,19 +30,36 @@ jobs:
 
       - name: Build with Azure SWA nitro preset
         env:
-          # Override the Lovable default (cloudflare-module) so nitro outputs
-          # in Azure Static Web Apps format — static files + managed functions.
           NITRO_PRESET: azure-swa
         run: bun run build
 
-      - name: Prepare output for Azure SWA
+      - name: Fix Azure Functions language detection
         run: |
-          echo "=== .output structure ==="
-          find .output -maxdepth 2 -type f | head -30 || true
-          echo "=== .output/public ==="
-          ls -la .output/public/ || true
-          echo "=== .output/server ==="
-          ls -la .output/server/ || true
+          # nitro's azure-swa preset outputs a minimal package.json (16 bytes)
+          # Azure SWA needs Node.js language info to deploy managed functions
+          cat > .output/server/package.json << 'PKGJSON'
+          {
+            "name": "nitro-server",
+            "version": "1.0.0",
+            "description": "Nitro server for Azure Static Web Apps",
+            "main": "index.mjs",
+            "type": "module",
+            "engines": {
+              "node": ">=20.0.0"
+            }
+          }
+          PKGJSON
+          echo "=== .output/server/package.json ==="
+          cat .output/server/package.json
+          echo ""
+          echo "=== .output/server contents ==="
+          ls -la .output/server/
+          echo ""
+          echo "=== .output/server/functions contents ==="
+          ls .output/server/functions/ | head -10
+          echo ""
+          echo "=== .output/server/host.json ==="
+          cat .output/server/host.json
 
       - name: Build And Deploy
         id: builddeploy
@@ -55,7 +72,6 @@ jobs:
           api_location: ".output/server"
           output_location: ""
           skip_app_build: true
-          skip_api_build: true
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
