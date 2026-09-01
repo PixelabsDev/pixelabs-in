@@ -35,8 +35,6 @@ jobs:
 
       - name: Fix Azure Functions language detection
         run: |
-          # nitro's azure-swa preset outputs a minimal package.json (16 bytes)
-          # Azure SWA needs Node.js language info to deploy managed functions
           cat > .output/server/package.json << 'PKGJSON'
           {
             "name": "nitro-server",
@@ -52,20 +50,17 @@ jobs:
 
       - name: Configure SWA routing for SSR
         run: |
-          echo "=== ALL function files ==="
-          ls -la .output/server/functions/
-          echo ""
-          echo "=== Check for existing staticwebapp.config.json ==="
-          find .output -name "staticwebapp.config.json" -exec echo "Found: {}" \; -exec cat {} \;
-          echo ""
-          # Copy or create staticwebapp.config.json in public directory
-          # Azure SWA looks for this file in app_location (.output/public/)
-          # Without it, navigation requests return empty page (no index.html in SSR apps)
+          # Remove the empty 0-byte index.html that nitro generates
+          # Azure SWA serves it directly instead of routing to SSR function
+          if [ -f ".output/public/index.html" ] && [ ! -s ".output/public/index.html" ]; then
+            echo "Removing empty index.html (0 bytes) so SWA uses navigation fallback"
+            rm .output/public/index.html
+          fi
+
+          # Create staticwebapp.config.json for SSR routing
           if [ -f ".output/server/staticwebapp.config.json" ]; then
-            echo "Copying server config to public"
             cp .output/server/staticwebapp.config.json .output/public/staticwebapp.config.json
           else
-            echo "Creating new staticwebapp.config.json for SSR routing"
             cat > .output/public/staticwebapp.config.json << 'CONFIG'
           {
             "navigationFallback": {
@@ -75,15 +70,12 @@ jobs:
           }
           CONFIG
           fi
-          echo ""
-          echo "=== Final .output/public/staticwebapp.config.json ==="
-          cat .output/public/staticwebapp.config.json
-          echo ""
+
           echo "=== .output/public/ contents ==="
           ls -la .output/public/
           echo ""
-          echo "=== .output/server/ contents ==="
-          ls -la .output/server/
+          echo "=== staticwebapp.config.json ==="
+          cat .output/public/staticwebapp.config.json
 
       - name: Build And Deploy
         id: builddeploy
