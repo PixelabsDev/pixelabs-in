@@ -49,17 +49,41 @@ jobs:
             }
           }
           PKGJSON
-          echo "=== .output/server/package.json ==="
-          cat .output/server/package.json
+
+      - name: Configure SWA routing for SSR
+        run: |
+          echo "=== ALL function files ==="
+          ls -la .output/server/functions/
           echo ""
-          echo "=== .output/server contents ==="
+          echo "=== Check for existing staticwebapp.config.json ==="
+          find .output -name "staticwebapp.config.json" -exec echo "Found: {}" \; -exec cat {} \;
+          echo ""
+          # Copy or create staticwebapp.config.json in public directory
+          # Azure SWA looks for this file in app_location (.output/public/)
+          # Without it, navigation requests return empty page (no index.html in SSR apps)
+          if [ -f ".output/server/staticwebapp.config.json" ]; then
+            echo "Copying server config to public"
+            cp .output/server/staticwebapp.config.json .output/public/staticwebapp.config.json
+          else
+            echo "Creating new staticwebapp.config.json for SSR routing"
+            cat > .output/public/staticwebapp.config.json << 'CONFIG'
+          {
+            "navigationFallback": {
+              "rewrite": "/api/index",
+              "exclude": ["/assets/*", "/*.ico", "/*.png", "/*.svg", "/*.json", "/*.txt", "/*.webmanifest", "/*.woff2"]
+            }
+          }
+          CONFIG
+          fi
+          echo ""
+          echo "=== Final .output/public/staticwebapp.config.json ==="
+          cat .output/public/staticwebapp.config.json
+          echo ""
+          echo "=== .output/public/ contents ==="
+          ls -la .output/public/
+          echo ""
+          echo "=== .output/server/ contents ==="
           ls -la .output/server/
-          echo ""
-          echo "=== .output/server/functions contents ==="
-          ls .output/server/functions/ | head -10
-          echo ""
-          echo "=== .output/server/host.json ==="
-          cat .output/server/host.json
 
       - name: Build And Deploy
         id: builddeploy
