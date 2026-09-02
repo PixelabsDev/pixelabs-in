@@ -37,11 +37,9 @@ jobs:
         run: |
           set +e
 
-          # Ensure .output/public exists
           mkdir -p .output/public
 
-          # Use staticwebapp_config.json from repo root if it exists,
-          # otherwise create a default one.
+          # staticwebapp_config.json
           if [ -f staticwebapp_config.json ]; then
             cp staticwebapp_config.json .output/public/staticwebapp_config.json
             echo "Copied staticwebapp_config.json from repo root"
@@ -49,30 +47,18 @@ jobs:
             echo "staticwebapp_config.json already in .output/public/"
           else
             echo "Creating default staticwebapp_config.json"
-            cat > .output/public/staticwebapp_config.json << 'SWACFG'
-          {
-            "navigationFallback": { "rewrite": "/api/server" },
-            "platform": { "apiRuntime": "node:22" },
-            "routes": []
-          }
-          SWACFG
+            echo '{"navigationFallback":{"rewrite":"/api/server"},"platform":{"apiRuntime":"node:22"},"routes":[]}' > .output/public/staticwebapp_config.json
           fi
 
-          # Add cache header for assets
           node -e "
             const fs = require('fs');
             const p = '.output/public/staticwebapp_config.json';
             const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
             cfg.routes = cfg.routes || [];
-            cfg.routes.unshift({
-              route: '/assets/*',
-              headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
-            });
+            cfg.routes.unshift({ route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } });
             fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
-            console.log('Updated staticwebapp_config.json with assets cache header');
           "
 
-          # Rename functions folder to match rewrite target /api/server
           mv .output/server/functions .output/server/server
 
           # Patch index.mjs: fix URL, headers, body stream bugs
@@ -94,7 +80,7 @@ jobs:
             'body: Buffer.from(await response.arrayBuffer()),'
           );
           fs.writeFileSync(p, s);
-          console.log('Patched nitro azure-swa runtime (url, headers, body)');
+          console.log('Patched index.mjs (url, headers, body)');
           PATCHJS
           node /tmp/patch-swa.mjs
 
@@ -102,7 +88,6 @@ jobs:
           cat > /tmp/patch-all-swa.mjs << 'PATCHALL'
           import fs from 'node:fs';
           import path from 'node:path';
-
           function patchFile(filePath) {
             let s = fs.readFileSync(filePath, 'utf8');
             let changed = false;
@@ -114,76 +99,30 @@ jobs:
               s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
               changed = true;
             }
-            if (changed) {
-              fs.writeFileSync(filePath, s);
-              console.log('Patched: ' + filePath);
-            }
+            if (changed) { fs.writeFileSync(filePath, s); console.log('Patched: ' + filePath); }
           }
-
           function walk(dir) {
             const entries = fs.readdirSync(dir, { withFileTypes: true });
             for (const entry of entries) {
               const fullPath = path.join(dir, entry.name);
-              if (entry.isDirectory()) {
-                walk(fullPath);
-              } else if (entry.name.endsWith('.mjs') && entry.name !== 'index.mjs') {
-                patchFile(fullPath);
-              }
+              if (entry.isDirectory()) walk(fullPath);
+              else if (entry.name.endsWith('.mjs') && entry.name !== 'index.mjs') patchFile(fullPath);
             }
           }
-
           walk('.output/server');
-          console.log('Done patching all server .mjs files');
           PATCHALL
           node /tmp/patch-all-swa.mjs
 
-          # CRITICAL FIX: Ensure content-type header on responses.
-          # TanStack Start client throws "Invariant failed: expected
-          # content-type header to be set" if the header is missing.
-          cat > /tmp/patch-headers.mjs << 'PATCHHDR'
-          import fs from 'node:fs';
-          const p = '.output/server/server/index.mjs';
-          let s = fs.readFileSync(p, 'utf8');
-          let patched = false;
+          # DEBUG: Print first 3000 chars of patched index.mjs to verify patches
+          echo "=== PATCHED index.mjs (first 3000 chars) ==="
+          head -c 3000 .output/server/server/index.mjs
+          echo ""
+          echo "=== END index.mjs preview ==="
 
-          if (s.includes('return response;')) {
-            s = s.replaceAll(
-              'return response;',
-              'if (response instanceof Response && !response.headers.get("content-type")) { const bodyText = await response.clone().text(); response = new Response(bodyText, { status: response.status, statusText: response.statusText, headers: response.headers }); response.headers.set("content-type", "text/html; charset=utf-8"); } return response;'
-            );
-            patched = true;
-            console.log('Patched: content-type enforcement on return response;');
-          }
+          # Function app root package.json
+          echo '{"name":"nitro-server","version":"1.0.0","private":true,"type":"module","engines":{"node":">=20.0.0"}}' > .output/server/package.json
 
-          if (s.includes('return await normalizeCatastrophicSsrResponse(response);')) {
-            s = s.replaceAll(
-              'return await normalizeCatastrophicSsrResponse(response);',
-              'if (response instanceof Response && !response.headers.get("content-type")) { response.headers.set("content-type", "text/html; charset=utf-8"); } return await normalizeCatastrophicSsrResponse(response);'
-            );
-            patched = true;
-            console.log('Patched: content-type enforcement on normalizeCatastrophicSsrResponse;');
-          }
-
-          if (!patched) {
-            console.log('WARNING: Could not find return pattern for content-type patch');
-          }
-
-          fs.writeFileSync(p, s);
-          PATCHHDR
-          node /tmp/patch-headers.mjs
-
-          # Function app root package.json (ESM).
-          cat > .output/server/package.json << 'PKGJSON'
-          {
-            "name": "nitro-server",
-            "version": "1.0.0",
-            "private": true,
-            "type": "module",
-            "engines": { "node": ">=20.0.0" }
-          }
-          PKGJSON
-
-          # Ensure index.html exists
+          # Ensure index.html
           if [ ! -f ".output/public/index.html" ] || [ ! -s ".output/public/index.html" ]; then
             echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pixelabs</title></head><body><div id="root"></div></body></html>' > .output/public/index.html
           fi
