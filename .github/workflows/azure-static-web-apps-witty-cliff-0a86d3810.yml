@@ -39,7 +39,6 @@ jobs:
 
           mkdir -p .output/public
 
-          # staticwebapp_config.json
           if [ -f staticwebapp_config.json ]; then
             cp staticwebapp_config.json .output/public/staticwebapp_config.json
             echo "Copied staticwebapp_config.json from repo root"
@@ -84,32 +83,53 @@ jobs:
           PATCHJS
           node /tmp/patch-swa.mjs
 
-          # Patch h3+rou3+srvx.mjs with SAME patches as index.mjs
-          # This file handles h3 router internals and server function RPC calls
-          # go through it. The same body stream bug exists here.
+          # Patch h3+rou3+srvx.mjs — fix ALL body stream patterns
+          # This file uses different patterns: this.#response.body, this._response.body
           cat > /tmp/patch-h3.mjs << 'PATCHH3'
           import fs from 'node:fs';
           const p = '.output/server/server/_libs/h3+rou3+srvx.mjs';
           let s = fs.readFileSync(p, 'utf8');
           let changed = false;
 
-          // Patch body: response.body -> Buffer
+          // Pattern 1: body: response.body, (standard)
           if (s.includes('body: response.body,')) {
             s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
             changed = true;
             console.log('Patched h3: body: response.body, -> Buffer');
           }
+
+          // Pattern 2: body: response.body (without comma)
           if (s.includes('body: response.body')) {
             s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
             changed = true;
             console.log('Patched h3: body: response.body -> Buffer');
           }
 
+          // Pattern 3: body = this.#response.body (h3 internal)
+          if (s.includes('body = this.#response.body')) {
+            s = s.replaceAll(
+              'body = this.#response.body',
+              'body = this.#response.body ? Buffer.from(await this.#response.clone().arrayBuffer()) : undefined'
+            );
+            changed = true;
+            console.log('Patched h3: body = this.#response.body -> Buffer');
+          }
+
+          // Pattern 4: body = this._response.body (h3 internal alt)
+          if (s.includes('body = this._response.body')) {
+            s = s.replaceAll(
+              'body = this._response.body',
+              'body = this._response.body ? Buffer.from(await this._response.clone().arrayBuffer()) : undefined'
+            );
+            changed = true;
+            console.log('Patched h3: body = this._response.body -> Buffer');
+          }
+
           if (changed) {
             fs.writeFileSync(p, s);
             console.log('Patched h3+rou3+srvx.mjs successfully');
           } else {
-            console.log('h3+rou3+srvx.mjs: no body: response.body found (already patched or different pattern)');
+            console.log('h3+rou3+srvx.mjs: no body patterns found to patch');
           }
           PATCHH3
           node /tmp/patch-h3.mjs
@@ -129,6 +149,14 @@ jobs:
               s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
               changed = true;
             }
+            if (s.includes('body = this.#response.body')) {
+              s = s.replaceAll('body = this.#response.body', 'body = this.#response.body ? Buffer.from(await this.#response.clone().arrayBuffer()) : undefined');
+              changed = true;
+            }
+            if (s.includes('body = this._response.body')) {
+              s = s.replaceAll('body = this._response.body', 'body = this._response.body ? Buffer.from(await this._response.clone().arrayBuffer()) : undefined');
+              changed = true;
+            }
             if (changed) { fs.writeFileSync(filePath, s); console.log('Patched: ' + filePath); }
           }
           function walk(dir) {
@@ -143,15 +171,15 @@ jobs:
           PATCHALL
           node /tmp/patch-all-swa.mjs
 
-          # DEBUG: Show key parts of patched files
+          # DEBUG: Verify patches
           echo "=== index.mjs key patches ==="
           grep -n "new URL" .output/server/server/index.mjs | head -5
           grep -n "Buffer.from" .output/server/server/index.mjs | head -5
           grep -n "req.headers" .output/server/server/index.mjs | head -5
           echo ""
           echo "=== h3+rou3+srvx.mjs body patches ==="
-          grep -n "Buffer.from" .output/server/server/_libs/h3+rou3+srvx.mjs | head -5
-          grep -n "response.body" .output/server/server/_libs/h3+rou3+srvx.mjs | head -5
+          grep -n "Buffer.from" .output/server/server/_libs/h3+rou3+srvx.mjs | head -10
+          grep -n "response.body" .output/server/server/_libs/h3+rou3+srvx.mjs | head -10
           echo ""
 
           # Function app root package.json
