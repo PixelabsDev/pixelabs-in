@@ -35,44 +35,47 @@ jobs:
 
       - name: Prepare SWA output (fix routing + runtime)
         run: |
-          # Use staticwebapp_config.json from wherever nitro generated it.
-          # Nitro may put it in .output/public/ or at repo root.
+          set +e
+
+          # Ensure .output/public exists
+          mkdir -p .output/public
+
+          # Use staticwebapp_config.json from repo root if it exists,
+          # otherwise create a default one.
+          if [ -f staticwebapp_config.json ]; then
+            cp staticwebapp_config.json .output/public/staticwebapp_config.json
+            echo "Copied staticwebapp_config.json from repo root"
+          elif [ -f .output/public/staticwebapp_config.json ]; then
+            echo "staticwebapp_config.json already in .output/public/"
+          else
+            echo "Creating default staticwebapp_config.json"
+            cat > .output/public/staticwebapp_config.json << 'SWACFG'
+          {
+            "navigationFallback": { "rewrite": "/api/server" },
+            "platform": { "apiRuntime": "node:22" },
+            "routes": []
+          }
+          SWACFG
+          fi
+
+          # Add cache header for assets
           node -e "
             const fs = require('fs');
-            let cfg;
-            const paths = ['.output/public/staticwebapp_config.json', 'staticwebapp_config.json'];
-            let found = false;
-            for (const p of paths) {
-              try {
-                cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
-                console.log('Using config from: ' + p);
-                found = true;
-                break;
-              } catch (e) {}
-            }
-            if (!found) {
-              console.log('No staticwebapp_config.json found, creating default');
-              cfg = {
-                navigationFallback: { rewrite: '/api/server' },
-                platform: { apiRuntime: 'node:22' }
-              };
-            }
+            const p = '.output/public/staticwebapp_config.json';
+            const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
             cfg.routes = cfg.routes || [];
             cfg.routes.unshift({
               route: '/assets/*',
               headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
             });
-            fs.writeFileSync('.output/public/staticwebapp_config.json', JSON.stringify(cfg, null, 2));
+            fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
+            console.log('Updated staticwebapp_config.json with assets cache header');
           "
 
           # Rename functions folder to match rewrite target /api/server
           mv .output/server/functions .output/server/server
 
-          # Work around nitro azure-swa runtime bugs (patch index.mjs):
-          #  1. `new Request(url)` gets a relative URL -> Node throws -> HTTP 500.
-          #  2. incoming request headers are dropped (breaks cookies/auth/SSR).
-          #  3. `body: response.body` is a ReadableStream, which Azure serialises
-          #     as "{}" -> every page renders as a blank white screen.
+          # Patch index.mjs: fix URL, headers, body stream bugs
           cat > /tmp/patch-swa.mjs << 'PATCHJS'
           import fs from 'node:fs';
           const p = '.output/server/server/index.mjs';
@@ -95,7 +98,7 @@ jobs:
           PATCHJS
           node /tmp/patch-swa.mjs
 
-          # Patch ALL other .mjs files: body stream bug only (NOT new Request)
+          # Patch ALL other .mjs files: body stream bug only
           cat > /tmp/patch-all-swa.mjs << 'PATCHALL'
           import fs from 'node:fs';
           import path from 'node:path';
@@ -103,7 +106,6 @@ jobs:
           function patchFile(filePath) {
             let s = fs.readFileSync(filePath, 'utf8');
             let changed = false;
-
             if (s.includes('body: response.body,')) {
               s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
               changed = true;
@@ -112,7 +114,6 @@ jobs:
               s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
               changed = true;
             }
-
             if (changed) {
               fs.writeFileSync(filePath, s);
               console.log('Patched: ' + filePath);
@@ -132,20 +133,17 @@ jobs:
           }
 
           walk('.output/server');
-          console.log('Done patching all server .mjs files (body only, not Request)');
+          console.log('Done patching all server .mjs files');
           PATCHALL
           node /tmp/patch-all-swa.mjs
 
-          # CRITICAL FIX: Ensure response headers (especially content-type) are
-          # preserved when returning from the Azure function handler.
-          # TanStack Start's client-side code checks for content-type header
-          # and throws "Invariant failed: expected content-type header to be set"
-          # if it's missing. Azure SWA runtime sometimes strips this header.
+          # CRITICAL FIX: Ensure content-type header on responses.
+          # TanStack Start client throws "Invariant failed: expected
+          # content-type header to be set" if the header is missing.
           cat > /tmp/patch-headers.mjs << 'PATCHHDR'
           import fs from 'node:fs';
           const p = '.output/server/server/index.mjs';
           let s = fs.readFileSync(p, 'utf8');
-
           let patched = false;
 
           if (s.includes('return response;')) {
@@ -168,18 +166,9 @@ jobs:
 
           if (!patched) {
             console.log('WARNING: Could not find return pattern for content-type patch');
-            const lines = s.split('\n');
-            for (let i = 0; i < lines.length; i++) {
-              if (lines[i].includes('return') && lines[i].includes('response') && !lines[i].includes('//')) {
-                console.log(`Found potential return at line ${i+1}: ${lines[i].trim()}`);
-              }
-            }
           }
 
           fs.writeFileSync(p, s);
-          if (patched) {
-            console.log('Content-type header enforcement patch applied successfully');
-          }
           PATCHHDR
           node /tmp/patch-headers.mjs
 
@@ -194,19 +183,12 @@ jobs:
           }
           PKGJSON
 
-          # Ensure index.html exists (Azure SWA requires it)
+          # Ensure index.html exists
           if [ ! -f ".output/public/index.html" ] || [ ! -s ".output/public/index.html" ]; then
             echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pixelabs</title></head><body><div id="root"></div></body></html>' > .output/public/index.html
           fi
 
-          echo "=== staticwebapp.config.json ==="
-          cat .output/public/staticwebapp.config.json
-          echo ""
-          echo "=== .output/server/ contents ==="
-          ls -la .output/server/
-          echo ""
-          echo "=== function.json ==="
-          cat .output/server/server/function.json
+          echo "=== Done preparing SWA output ==="
 
       - name: Build And Deploy
         id: builddeploy
