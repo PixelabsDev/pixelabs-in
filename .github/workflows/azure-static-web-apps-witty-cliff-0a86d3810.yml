@@ -57,20 +57,33 @@ jobs:
           # the function name matches the rewrite target.
           mv .output/server/functions .output/server/server
 
-          # Work around a nitro azure-swa runtime bug: the generated handler
-          # calls `new Request(url)` with a relative URL, which crashes on
-          # Node ("Failed to parse URL from /") and returns HTTP 500 for every
-          # page. Patch the built handler to pass an absolute URL.
-          node -e "
-            const fs = require('fs');
-            const p = '.output/server/server/index.mjs';
-            let s = fs.readFileSync(p, 'utf8');
-            const before = s.length;
-            s = s.replace('new Request(url,', 'new Request(new URL(url, \"https://web.pixelabs.in\"),');
-            if (s.length === before) { console.error('FATAL: nitro Request patch did not apply'); process.exit(1); }
-            fs.writeFileSync(p, s);
-            console.log('Patched nitro azure-swa Request URL bug');
-          "
+          # Work around nitro azure-swa runtime bugs:
+          #  1. `new Request(url)` gets a relative URL -> Node throws -> HTTP 500.
+          #  2. incoming request headers are dropped (breaks cookies/auth/SSR).
+          #  3. `body: response.body` is a ReadableStream, which Azure serialises
+          #     as "{}" -> every page renders as a blank white screen.
+          cat > /tmp/patch-swa.mjs << 'PATCHJS'
+          import fs from 'node:fs';
+          const p = '.output/server/server/index.mjs';
+          let s = fs.readFileSync(p, 'utf8');
+          const apply = (from, to) => {
+            if (!s.includes(from)) { console.error('FATAL: patch target missing -> ' + from); process.exit(1); }
+            s = s.replace(from, to);
+          };
+          apply('new Request(url,', 'new Request(new URL(url, "https://web.pixelabs.in"),');
+          apply(
+            'body: req.bufferBody ?? req.rawBody',
+            'headers: req.headers, body: (req.method && req.method !== "GET" && req.method !== "HEAD") ? (req.bufferBody ?? req.rawBody) : undefined'
+          );
+          apply(
+            'body: response.body,',
+            'body: Buffer.from(await response.arrayBuffer()),'
+          );
+          fs.writeFileSync(p, s);
+          console.log('Patched nitro azure-swa runtime (url, headers, body)');
+          PATCHJS
+          node /tmp/patch-swa.mjs
+
 
           # Function app root package.json (ESM).
           cat > .output/server/package.json << 'PKGJSON'
