@@ -32,6 +32,20 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+function describeError(err: any, step: string): string {
+  const parts = [`Step: ${step}`];
+  if (err?.name) parts.push(`Type: ${err.name}`);
+  if (err?.message) parts.push(`Message: ${err.message}`);
+  if (err?.stack) parts.push(`Stack: ${err.stack.slice(0, 500)}`);
+  if (typeof err === "string") parts.push(`Raw: ${err}`);
+  if (err?.status) parts.push(`Status: ${err.status}`);
+  if (err?.code) parts.push(`Code: ${err.code}`);
+  try {
+    parts.push(`JSON: ${JSON.stringify(err, Object.getOwnPropertyNames(err)).slice(0, 800)}`);
+  } catch {}
+  return parts.join(" | ");
+}
+
 function AuthPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -44,6 +58,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [debugError, setDebugError] = useState<string | null>(null);
 
   // Turnstile (bot verification). Tokens are single-use — reset after each attempt.
   const [tsToken, setTsToken] = useState<string | null>(null);
@@ -116,6 +131,7 @@ function AuthPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setDebugError(null);
     try {
       const token = requireToken();
       if (mode === "signup") {
@@ -146,6 +162,9 @@ function AuthPage() {
         await navigateAfterSignIn();
       }
     } catch (err: any) {
+      const detail = describeError(err, mode === "signup" ? "signup" : mode === "forgot" ? "forgot" : "signin");
+      console.error("[AUTH DEBUG]", detail, err);
+      setDebugError(detail);
       toast.error(err?.message ?? "Something went wrong");
     } finally {
       resetTurnstile();
@@ -157,6 +176,7 @@ function AuthPage() {
     e?.preventDefault();
     if (!email) return;
     setBusy(true);
+    setDebugError(null);
     try {
       const token = requireToken();
       await checkRateLimitFn({ data: { email, action: "otp", turnstileToken: token } });
@@ -170,6 +190,9 @@ function AuthPage() {
       setOtpCode("");
       setResendIn(30);
     } catch (err: any) {
+      const detail = describeError(err, "sendOtp");
+      console.error("[AUTH DEBUG]", detail, err);
+      setDebugError(detail);
       toast.error(err?.message ?? "Couldn't send code");
     } finally {
       resetTurnstile();
@@ -181,6 +204,7 @@ function AuthPage() {
     e?.preventDefault();
     if (otpCode.length !== 6) return;
     setBusy(true);
+    setDebugError(null);
     try {
       const session = await verifyEmailOtpFn({
         data: { email, token: otpCode },
@@ -190,6 +214,9 @@ function AuthPage() {
       toast.success("Signed in.");
       await navigateAfterSignIn();
     } catch (err: any) {
+      const detail = describeError(err, "verifyOtp");
+      console.error("[AUTH DEBUG]", detail, err);
+      setDebugError(detail);
       toast.error(err?.message ?? "Invalid or expired code");
     } finally {
       setBusy(false);
@@ -198,16 +225,24 @@ function AuthPage() {
 
   async function google() {
     setBusy(true);
+    setDebugError(null);
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: `${window.location.origin}${safeRedirectPath() ?? ""}`,
       });
       if (result.error) {
+        const detail = describeError(result.error, "google");
+        console.error("[AUTH DEBUG]", detail, result.error);
+        setDebugError(detail);
         toast.error(result.error.message);
         return;
       }
       if (result.redirected) return;
       await navigateAfterSignIn();
+    } catch (err: any) {
+      const detail = describeError(err, "google");
+      console.error("[AUTH DEBUG]", detail, err);
+      setDebugError(detail);
     } finally {
       setBusy(false);
     }
@@ -234,6 +269,14 @@ function AuthPage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
       </div>
+
+      {debugError && (
+        <div className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-900">
+          <p className="font-bold mb-1">⚠ Login Error Details:</p>
+          <pre className="whitespace-pre-wrap break-all font-mono text-[10px]">{debugError}</pre>
+          <p className="mt-2 text-[10px] text-red-600">Screenshot this and share with admin.</p>
+        </div>
+      )}
 
       {/* Sign-in only: method tabs (password vs OTP). Signup & forgot stay password-only. */}
       {mode === "signin" && (
