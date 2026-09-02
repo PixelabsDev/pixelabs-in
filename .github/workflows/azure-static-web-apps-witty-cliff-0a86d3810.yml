@@ -57,6 +57,21 @@ jobs:
           # the function name matches the rewrite target.
           mv .output/server/functions .output/server/server
 
+          # Work around a nitro azure-swa runtime bug: the generated handler
+          # calls `new Request(url)` with a relative URL, which crashes on
+          # Node ("Failed to parse URL from /") and returns HTTP 500 for every
+          # page. Patch the built handler to pass an absolute URL.
+          node -e "
+            const fs = require('fs');
+            const p = '.output/server/server/index.mjs';
+            let s = fs.readFileSync(p, 'utf8');
+            const before = s.length;
+            s = s.replace('new Request(url,', 'new Request(new URL(url, \"https://web.pixelabs.in\"),');
+            if (s.length === before) { console.error('FATAL: nitro Request patch did not apply'); process.exit(1); }
+            fs.writeFileSync(p, s);
+            console.log('Patched nitro azure-swa Request URL bug');
+          "
+
           # Function app root package.json (ESM).
           cat > .output/server/package.json << 'PKGJSON'
           {
