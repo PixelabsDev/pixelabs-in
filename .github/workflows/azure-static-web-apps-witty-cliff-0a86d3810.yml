@@ -33,58 +33,69 @@ jobs:
           NITRO_PRESET: azure-swa
         run: bun run build
 
-      - name: Fix Azure Functions language detection
+      - name: Prepare SWA output (fix routing + runtime)
         run: |
+          # Nitro generates a correct staticwebapp.config.json at the repo root
+          # during the build (rewrites to /api/server + platform.apiRuntime
+          # node:22). Use it instead of a hand-written one — the previous custom
+          # config rewrote to /api/index (no such function) and dropped the
+          # Node 22 runtime, which caused the HTTP 500 on every page.
+          node -e "
+            const fs = require('fs');
+            const cfg = JSON.parse(fs.readFileSync('staticwebapp.config.json', 'utf8'));
+            cfg.routes = cfg.routes || [];
+            cfg.routes.unshift({
+              route: '/assets/*',
+              headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
+            });
+            fs.writeFileSync('.output/public/staticwebapp.config.json', JSON.stringify(cfg, null, 2));
+          "
+
+          # Azure names a function after the folder containing its function.json.
+          # Nitro emits it under .output/server/functions (name "functions") but
+          # its generated config rewrites to /api/server — rename the folder so
+          # the function name matches the rewrite target.
+          mv .output/server/functions .output/server/server
+
+          # Work around a nitro azure-swa runtime bug: the generated handler
+          # calls `new Request(url)` with a relative URL, which crashes on
+          # Node ("Failed to parse URL from /") and returns HTTP 500 for every
+          # page. Patch the built handler to pass an absolute URL.
+          node -e "
+            const fs = require('fs');
+            const p = '.output/server/server/index.mjs';
+            let s = fs.readFileSync(p, 'utf8');
+            const before = s.length;
+            s = s.replace('new Request(url,', 'new Request(new URL(url, \"https://web.pixelabs.in\"),');
+            if (s.length === before) { console.error('FATAL: nitro Request patch did not apply'); process.exit(1); }
+            fs.writeFileSync(p, s);
+            console.log('Patched nitro azure-swa Request URL bug');
+          "
+
+          # Function app root package.json (ESM).
           cat > .output/server/package.json << 'PKGJSON'
           {
             "name": "nitro-server",
             "version": "1.0.0",
-            "description": "Nitro server for Azure Static Web Apps",
-            "main": "index.mjs",
+            "private": true,
             "type": "module",
-            "engines": {
-              "node": ">=20.0.0"
-            }
+            "engines": { "node": ">=20.0.0" }
           }
           PKGJSON
 
-      - name: Configure SWA routing for SSR
-        run: |
           # Ensure index.html exists (Azure SWA requires it)
           if [ ! -f ".output/public/index.html" ] || [ ! -s ".output/public/index.html" ]; then
             echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pixelabs</title></head><body><div id="root"></div></body></html>' > .output/public/index.html
           fi
 
-          # Create staticwebapp.config.json with catch-all route to SSR
-          cat > .output/public/staticwebapp.config.json << 'CONFIG'
-          {
-            "routes": [
-              {
-                "route": "/assets/*",
-                "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
-              },
-              {
-                "route": "/*",
-                "rewrite": "/api/index"
-              }
-            ]
-          }
-          CONFIG
-
-          echo "=== .output/public/ contents ==="
-          ls -la .output/public/
-          echo ""
           echo "=== staticwebapp.config.json ==="
           cat .output/public/staticwebapp.config.json
           echo ""
-          echo "=== .output/server/functions/ contents ==="
-          ls -la .output/server/functions/
+          echo "=== .output/server/ contents ==="
+          ls -la .output/server/
           echo ""
           echo "=== function.json ==="
-          cat .output/server/functions/function.json 2>/dev/null || echo "not found"
-          echo ""
-          echo "=== .output/server/functions/function.json ==="
-          cat .output/server/functions/function.json 2>/dev/null || echo "not found"
+          cat .output/server/server/function.json
 
       - name: Build And Deploy
         id: builddeploy
