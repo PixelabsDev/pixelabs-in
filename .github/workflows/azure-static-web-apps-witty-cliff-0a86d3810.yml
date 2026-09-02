@@ -37,9 +37,7 @@ jobs:
         run: |
           # Nitro generates a correct staticwebapp.config.json at the repo root
           # during the build (rewrites to /api/server + platform.apiRuntime
-          # node:22). Use it instead of a hand-written one — the previous custom
-          # config rewrote to /api/index (no such function) and dropped the
-          # Node 22 runtime, which caused the HTTP 500 on every page.
+          # node:22). Use it instead of a hand-written one.
           node -e "
             const fs = require('fs');
             const cfg = JSON.parse(fs.readFileSync('staticwebapp.config.json', 'utf8'));
@@ -51,13 +49,10 @@ jobs:
             fs.writeFileSync('.output/public/staticwebapp.config.json', JSON.stringify(cfg, null, 2));
           "
 
-          # Azure names a function after the folder containing its function.json.
-          # Nitro emits it under .output/server/functions (name "functions") but
-          # its generated config rewrites to /api/server — rename the folder so
-          # the function name matches the rewrite target.
+          # Rename functions folder to match rewrite target /api/server
           mv .output/server/functions .output/server/server
 
-          # Work around nitro azure-swa runtime bugs:
+          # Work around nitro azure-swa runtime bugs (patch index.mjs):
           #  1. `new Request(url)` gets a relative URL -> Node throws -> HTTP 500.
           #  2. incoming request headers are dropped (breaks cookies/auth/SSR).
           #  3. `body: response.body` is a ReadableStream, which Azure serialises
@@ -84,6 +79,54 @@ jobs:
           PATCHJS
           node /tmp/patch-swa.mjs
 
+          # Also patch ALL other .mjs files in the server directory for the
+          # same body stream bug. Server function RPC calls (verifyTurnstileToken,
+          # checkAuthRateLimit, verifyEmailOtp, etc.) go through these files
+          # and their `body: response.body` also needs Buffer conversion
+          # to avoid Azure serializing the stream as "{}" (causes "Invariant failed").
+          cat > /tmp/patch-all-swa.mjs << 'PATCHALL'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          function patchFile(filePath) {
+            let s = fs.readFileSync(filePath, 'utf8');
+            let changed = false;
+
+            if (s.includes('body: response.body,')) {
+              s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
+              changed = true;
+            }
+            if (s.includes('body: response.body')) {
+              s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
+              changed = true;
+            }
+            if (s.includes('new Request(url,')) {
+              s = s.replaceAll('new Request(url,', 'new Request(new URL(url, "https://web.pixelabs.in"),');
+              changed = true;
+            }
+
+            if (changed) {
+              fs.writeFileSync(filePath, s);
+              console.log('Patched: ' + filePath);
+            }
+          }
+
+          function walk(dir) {
+            const entries = fs.readdirSync(dir, { withFileTypes: true });
+            for (const entry of entries) {
+              const fullPath = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                walk(fullPath);
+              } else if (entry.name.endsWith('.mjs') && entry.name !== 'index.mjs') {
+                patchFile(fullPath);
+              }
+            }
+          }
+
+          walk('.output/server');
+          console.log('Done patching all server .mjs files');
+          PATCHALL
+          node /tmp/patch-all-swa.mjs
 
           # Function app root package.json (ESM).
           cat > .output/server/package.json << 'PKGJSON'
