@@ -84,6 +84,36 @@ jobs:
           PATCHJS
           node /tmp/patch-swa.mjs
 
+          # Patch h3+rou3+srvx.mjs with SAME patches as index.mjs
+          # This file handles h3 router internals and server function RPC calls
+          # go through it. The same body stream bug exists here.
+          cat > /tmp/patch-h3.mjs << 'PATCHH3'
+          import fs from 'node:fs';
+          const p = '.output/server/server/_libs/h3+rou3+srvx.mjs';
+          let s = fs.readFileSync(p, 'utf8');
+          let changed = false;
+
+          // Patch body: response.body -> Buffer
+          if (s.includes('body: response.body,')) {
+            s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
+            changed = true;
+            console.log('Patched h3: body: response.body, -> Buffer');
+          }
+          if (s.includes('body: response.body')) {
+            s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
+            changed = true;
+            console.log('Patched h3: body: response.body -> Buffer');
+          }
+
+          if (changed) {
+            fs.writeFileSync(p, s);
+            console.log('Patched h3+rou3+srvx.mjs successfully');
+          } else {
+            console.log('h3+rou3+srvx.mjs: no body: response.body found (already patched or different pattern)');
+          }
+          PATCHH3
+          node /tmp/patch-h3.mjs
+
           # Patch ALL other .mjs files: body stream bug only
           cat > /tmp/patch-all-swa.mjs << 'PATCHALL'
           import fs from 'node:fs';
@@ -113,11 +143,16 @@ jobs:
           PATCHALL
           node /tmp/patch-all-swa.mjs
 
-          # DEBUG: Print first 3000 chars of patched index.mjs to verify patches
-          echo "=== PATCHED index.mjs (first 3000 chars) ==="
-          head -c 3000 .output/server/server/index.mjs
+          # DEBUG: Show key parts of patched files
+          echo "=== index.mjs key patches ==="
+          grep -n "new URL" .output/server/server/index.mjs | head -5
+          grep -n "Buffer.from" .output/server/server/index.mjs | head -5
+          grep -n "req.headers" .output/server/server/index.mjs | head -5
           echo ""
-          echo "=== END index.mjs preview ==="
+          echo "=== h3+rou3+srvx.mjs body patches ==="
+          grep -n "Buffer.from" .output/server/server/_libs/h3+rou3+srvx.mjs | head -5
+          grep -n "response.body" .output/server/server/_libs/h3+rou3+srvx.mjs | head -5
+          echo ""
 
           # Function app root package.json
           echo '{"name":"nitro-server","version":"1.0.0","private":true,"type":"module","engines":{"node":">=20.0.0"}}' > .output/server/package.json
