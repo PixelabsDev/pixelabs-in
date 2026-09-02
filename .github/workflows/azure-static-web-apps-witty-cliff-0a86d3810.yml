@@ -80,10 +80,12 @@ jobs:
           node /tmp/patch-swa.mjs
 
           # Also patch ALL other .mjs files in the server directory for the
-          # same body stream bug. Server function RPC calls (verifyTurnstileToken,
-          # checkAuthRateLimit, verifyEmailOtp, etc.) go through these files
+          # same body stream bug. Server function RPC calls go through these files
           # and their `body: response.body` also needs Buffer conversion
           # to avoid Azure serializing the stream as "{}" (causes "Invariant failed").
+          # IMPORTANT: Only patch body:response.body — do NOT patch new Request(url,)
+          # because that pattern in h3 internals is for a different purpose and
+          # patching it breaks the router.
           cat > /tmp/patch-all-swa.mjs << 'PATCHALL'
           import fs from 'node:fs';
           import path from 'node:path';
@@ -92,16 +94,15 @@ jobs:
             let s = fs.readFileSync(filePath, 'utf8');
             let changed = false;
 
+            // Only patch the body stream bug — NOT the new Request(url,) bug.
+            // The new Request(url,) fix is only for index.mjs (the Azure handler
+            // entry point), not for h3 router internals.
             if (s.includes('body: response.body,')) {
               s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
               changed = true;
             }
             if (s.includes('body: response.body')) {
               s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
-              changed = true;
-            }
-            if (s.includes('new Request(url,')) {
-              s = s.replaceAll('new Request(url,', 'new Request(new URL(url, "https://web.pixelabs.in"),');
               changed = true;
             }
 
@@ -124,7 +125,7 @@ jobs:
           }
 
           walk('.output/server');
-          console.log('Done patching all server .mjs files');
+          console.log('Done patching all server .mjs files (body only, not Request)');
           PATCHALL
           node /tmp/patch-all-swa.mjs
 
