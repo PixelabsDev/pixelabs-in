@@ -2,7 +2,6 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -241,18 +240,21 @@ function AuthPage() {
     setBusy(true);
     setDebugError(null);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}${safeRedirectPath() ?? ""}`,
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
       });
-      if (result.error) {
-        const detail = describeError(result.error, "google");
-        console.error("[AUTH DEBUG]", detail, result.error);
+      if (error) {
+        const detail = describeError(error, "google");
+        console.error("[AUTH DEBUG]", detail, error);
         setDebugError(detail);
-        toast.error(result.error.message);
+        toast.error(error.message);
         return;
       }
-      if (result.redirected) return;
-      await navigateAfterSignIn();
+      // supabase.auth.signInWithOAuth redirects the browser to Google.
+      // If we get here without error, the redirect is in progress.
     } catch (err: any) {
       const detail = describeError(err, "google");
       console.error("[AUTH DEBUG]", detail, err);
@@ -324,7 +326,7 @@ function AuthPage() {
             {otpStep === "email" ? (
               <form onSubmit={sendOtp} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="otp-email">Email</Label>
+                  <Label htmlFor="redirectTo">Email</Label>
                   <Input
                     id="otp-email"
                     type="email"
