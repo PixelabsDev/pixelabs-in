@@ -146,6 +146,7 @@ function AuthPage() {
           email,
           password,
           options: {
+            captchaToken: token,
             emailRedirectTo: `${window.location.origin}${safeRedirectPath() ?? ""}`,
             data: { display_name: name || email.split("@")[0] },
           },
@@ -156,6 +157,7 @@ function AuthPage() {
       } else if (mode === "forgot") {
         await safeServerFn(() => checkRateLimitFn({ data: { email, action: "reset", turnstileToken: token } }), "rate-limit");
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          captchaToken: token,
           redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw error;
@@ -163,7 +165,7 @@ function AuthPage() {
         setMode("signin");
       } else {
         await safeServerFn(() => verifyTurnstileFn({ data: { token } }), "turnstile-verify");
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: token } });
         if (error) throw error;
         await navigateAfterSignIn();
       }
@@ -188,7 +190,7 @@ function AuthPage() {
       await safeServerFn(() => checkRateLimitFn({ data: { email, action: "otp", turnstileToken: token } }), "rate-limit-otp");
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { shouldCreateUser: false },
+        options: { captchaToken: token, shouldCreateUser: false },
       });
       if (error) throw error;
       toast.success("Code sent. Check your inbox.");
@@ -284,7 +286,7 @@ function AuthPage() {
 
       {debugError && (
         <div className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-900">
-          <p className="font-bold mb-1">⚠ Login Error Details:</p>
+          <p className="font-bold mb-1">❗ Login Error Details:</p>
           <pre className="whitespace-pre-wrap break-all font-mono text-[10px]">{debugError}</pre>
           <p className="mt-2 text-[10px] text-red-600">Screenshot this and share with admin.</p>
         </div>
@@ -510,7 +512,7 @@ function PasswordSection({
                 </button>
               )}
             </div>
-            <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+            <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••••••••••" />
           </div>
         )}
         {turnstile}
