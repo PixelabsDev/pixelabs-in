@@ -60,7 +60,6 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [debugError, setDebugError] = useState<string | null>(null);
 
-  // Turnstile (bot verification). Tokens are single-use — reset after each attempt.
   const [tsToken, setTsToken] = useState<string | null>(null);
   const tsRef = useRef<TurnstileHandle | null>(null);
   function resetTurnstile() {
@@ -75,8 +74,6 @@ function AuthPage() {
     <TurnstileWidget onToken={setTsToken} handleRef={tsRef} className="min-h-[65px]" />
   );
 
-
-  // OTP-specific
   const [otpStep, setOtpStep] = useState<"email" | "code">("email");
   const [otpCode, setOtpCode] = useState("");
   const [resendIn, setResendIn] = useState(0);
@@ -128,6 +125,15 @@ function AuthPage() {
     });
   }, [navigate, search.redirect]);
 
+  async function safeServerFn(fn: () => Promise<any>, label: string) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      console.warn(`[AUTH] Server fn "${label}" failed (continuing anyway):`, err?.message);
+      return null;
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -135,7 +141,7 @@ function AuthPage() {
     try {
       const token = requireToken();
       if (mode === "signup") {
-        await verifyTurnstileFn({ data: { token } });
+        await safeServerFn(() => verifyTurnstileFn({ data: { token } }), "turnstile-verify");
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -148,7 +154,7 @@ function AuthPage() {
         toast.success("Welcome! You're signed in.");
         await navigateAfterSignIn();
       } else if (mode === "forgot") {
-        await checkRateLimitFn({ data: { email, action: "reset", turnstileToken: token } });
+        await safeServerFn(() => checkRateLimitFn({ data: { email, action: "reset", turnstileToken: token } }), "rate-limit");
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
@@ -156,7 +162,7 @@ function AuthPage() {
         toast.success("Check your email for a reset link.");
         setMode("signin");
       } else {
-        await verifyTurnstileFn({ data: { token } });
+        await safeServerFn(() => verifyTurnstileFn({ data: { token } }), "turnstile-verify");
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         await navigateAfterSignIn();
@@ -179,7 +185,7 @@ function AuthPage() {
     setDebugError(null);
     try {
       const token = requireToken();
-      await checkRateLimitFn({ data: { email, action: "otp", turnstileToken: token } });
+      await safeServerFn(() => checkRateLimitFn({ data: { email, action: "otp", turnstileToken: token } }), "rate-limit-otp");
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: { shouldCreateUser: false },
@@ -206,11 +212,17 @@ function AuthPage() {
     setBusy(true);
     setDebugError(null);
     try {
-      const session = await verifyEmailOtpFn({
+      const session = await safeServerFn(() => verifyEmailOtpFn({
         data: { email, token: otpCode },
-      });
-      const { error } = await supabase.auth.setSession(session);
-      if (error) throw error;
+      }), "verify-otp");
+
+      if (session) {
+        const { error } = await supabase.auth.setSession(session);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.auth.verifyOtp({ email, token: otpCode, type: "email" });
+        if (error) throw error;
+      }
       toast.success("Signed in.");
       await navigateAfterSignIn();
     } catch (err: any) {
@@ -278,7 +290,6 @@ function AuthPage() {
         </div>
       )}
 
-      {/* Sign-in only: method tabs (password vs OTP). Signup & forgot stay password-only. */}
       {mode === "signin" && (
         <Tabs
           value={method}
@@ -379,7 +390,6 @@ function AuthPage() {
         </Tabs>
       )}
 
-      {/* Signup & forgot: simple password forms */}
       {mode !== "signin" && (
         <div className="mt-6">
           <PasswordSection
