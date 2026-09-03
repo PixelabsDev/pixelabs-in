@@ -35,28 +35,32 @@ jobs:
 
       - name: Prepare SWA output (fix routing + runtime)
         run: |
-          # Nitro generates a correct staticwebapp.config.json at the repo root
-          # during the build (rewrites to /api/server + platform.apiRuntime
-          # node:22). Use it instead of a hand-written one.
+          set +e
+
+          mkdir -p .output/public
+
+          if [ -f staticwebapp_config.json ]; then
+            cp staticwebapp_config.json .output/public/staticwebapp_config.json
+            echo "Copied staticwebapp_config.json from repo root"
+          elif [ -f .output/public/staticwebapp_config.json ]; then
+            echo "staticwebapp_config.json already in .output/public/"
+          else
+            echo "Creating default staticwebapp_config.json"
+            echo '{"navigationFallback":{"rewrite":"/api/server"},"platform":{"apiRuntime":"node:22"},"routes":[]}' > .output/public/staticwebapp_config.json
+          fi
+
           node -e "
             const fs = require('fs');
-            const cfg = JSON.parse(fs.readFileSync('staticwebapp.config.json', 'utf8'));
+            const p = '.output/public/staticwebapp_config.json';
+            const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
             cfg.routes = cfg.routes || [];
-            cfg.routes.unshift({
-              route: '/assets/*',
-              headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
-            });
-            fs.writeFileSync('.output/public/staticwebapp.config.json', JSON.stringify(cfg, null, 2));
+            cfg.routes.unshift({ route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } });
+            fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
           "
 
-          # Rename functions folder to match rewrite target /api/server
           mv .output/server/functions .output/server/server
 
-          # Work around nitro azure-swa runtime bugs (patch index.mjs):
-          #  1. `new Request(url)` gets a relative URL -> Node throws -> HTTP 500.
-          #  2. incoming request headers are dropped (breaks cookies/auth/SSR).
-          #  3. `body: response.body` is a ReadableStream, which Azure serialises
-          #     as "{}" -> every page renders as a blank white screen.
+          # Patch index.mjs: fix URL, headers, body stream bugs
           cat > /tmp/patch-swa.mjs << 'PATCHJS'
           import fs from 'node:fs';
           const p = '.output/server/server/index.mjs';
@@ -75,28 +79,68 @@ jobs:
             'body: Buffer.from(await response.arrayBuffer()),'
           );
           fs.writeFileSync(p, s);
-          console.log('Patched nitro azure-swa runtime (url, headers, body)');
+          console.log('Patched index.mjs (url, headers, body)');
           PATCHJS
           node /tmp/patch-swa.mjs
 
-          # Also patch ALL other .mjs files in the server directory for the
-          # same body stream bug. Server function RPC calls go through these files
-          # and their `body: response.body` also needs Buffer conversion
-          # to avoid Azure serializing the stream as "{}" (causes "Invariant failed").
-          # IMPORTANT: Only patch body:response.body — do NOT patch new Request(url,)
-          # because that pattern in h3 internals is for a different purpose and
-          # patching it breaks the router.
+          # Patch h3+rou3+srvx.mjs — fix ALL body stream patterns
+          # This file uses different patterns: this.#response.body, this._response.body
+          cat > /tmp/patch-h3.mjs << 'PATCHH3'
+          import fs from 'node:fs';
+          const p = '.output/server/server/_libs/h3+rou3+srvx.mjs';
+          let s = fs.readFileSync(p, 'utf8');
+          let changed = false;
+
+          // Pattern 1: body: response.body, (standard)
+          if (s.includes('body: response.body,')) {
+            s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
+            changed = true;
+            console.log('Patched h3: body: response.body, -> Buffer');
+          }
+
+          // Pattern 2: body: response.body (without comma)
+          if (s.includes('body: response.body')) {
+            s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
+            changed = true;
+            console.log('Patched h3: body: response.body -> Buffer');
+          }
+
+          // Pattern 3: body = this.#response.body (h3 internal)
+          if (s.includes('body = this.#response.body')) {
+            s = s.replaceAll(
+              'body = this.#response.body',
+              'body = this.#response.body ? Buffer.from(await this.#response.clone().arrayBuffer()) : undefined'
+            );
+            changed = true;
+            console.log('Patched h3: body = this.#response.body -> Buffer');
+          }
+
+          // Pattern 4: body = this._response.body (h3 internal alt)
+          if (s.includes('body = this._response.body')) {
+            s = s.replaceAll(
+              'body = this._response.body',
+              'body = this._response.body ? Buffer.from(await this._response.clone().arrayBuffer()) : undefined'
+            );
+            changed = true;
+            console.log('Patched h3: body = this._response.body -> Buffer');
+          }
+
+          if (changed) {
+            fs.writeFileSync(p, s);
+            console.log('Patched h3+rou3+srvx.mjs successfully');
+          } else {
+            console.log('h3+rou3+srvx.mjs: no body patterns found to patch');
+          }
+          PATCHH3
+          node /tmp/patch-h3.mjs
+
+          # Patch ALL other .mjs files: body stream bug only
           cat > /tmp/patch-all-swa.mjs << 'PATCHALL'
           import fs from 'node:fs';
           import path from 'node:path';
-
           function patchFile(filePath) {
             let s = fs.readFileSync(filePath, 'utf8');
             let changed = false;
-
-            // Only patch the body stream bug — NOT the new Request(url,) bug.
-            // The new Request(url,) fix is only for index.mjs (the Azure handler
-            // entry point), not for h3 router internals.
             if (s.includes('body: response.body,')) {
               s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
               changed = true;
@@ -105,54 +149,48 @@ jobs:
               s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
               changed = true;
             }
-
-            if (changed) {
-              fs.writeFileSync(filePath, s);
-              console.log('Patched: ' + filePath);
+            if (s.includes('body = this.#response.body')) {
+              s = s.replaceAll('body = this.#response.body', 'body = this.#response.body ? Buffer.from(await this.#response.clone().arrayBuffer()) : undefined');
+              changed = true;
             }
+            if (s.includes('body = this._response.body')) {
+              s = s.replaceAll('body = this._response.body', 'body = this._response.body ? Buffer.from(await this._response.clone().arrayBuffer()) : undefined');
+              changed = true;
+            }
+            if (changed) { fs.writeFileSync(filePath, s); console.log('Patched: ' + filePath); }
           }
-
           function walk(dir) {
             const entries = fs.readdirSync(dir, { withFileTypes: true });
             for (const entry of entries) {
               const fullPath = path.join(dir, entry.name);
-              if (entry.isDirectory()) {
-                walk(fullPath);
-              } else if (entry.name.endsWith('.mjs') && entry.name !== 'index.mjs') {
-                patchFile(fullPath);
-              }
+              if (entry.isDirectory()) walk(fullPath);
+              else if (entry.name.endsWith('.mjs') && entry.name !== 'index.mjs') patchFile(fullPath);
             }
           }
-
           walk('.output/server');
-          console.log('Done patching all server .mjs files (body only, not Request)');
           PATCHALL
           node /tmp/patch-all-swa.mjs
 
-          # Function app root package.json (ESM).
-          cat > .output/server/package.json << 'PKGJSON'
-          {
-            "name": "nitro-server",
-            "version": "1.0.0",
-            "private": true,
-            "type": "module",
-            "engines": { "node": ">=20.0.0" }
-          }
-          PKGJSON
+          # DEBUG: Verify patches
+          echo "=== index.mjs key patches ==="
+          grep -n "new URL" .output/server/server/index.mjs | head -5
+          grep -n "Buffer.from" .output/server/server/index.mjs | head -5
+          grep -n "req.headers" .output/server/server/index.mjs | head -5
+          echo ""
+          echo "=== h3+rou3+srvx.mjs body patches ==="
+          grep -n "Buffer.from" .output/server/server/_libs/h3+rou3+srvx.mjs | head -10
+          grep -n "response.body" .output/server/server/_libs/h3+rou3+srvx.mjs | head -10
+          echo ""
 
-          # Ensure index.html exists (Azure SWA requires it)
+          # Function app root package.json
+          echo '{"name":"nitro-server","version":"1.0.0","private":true,"type":"module","engines":{"node":">=20.0.0"}}' > .output/server/package.json
+
+          # Ensure index.html
           if [ ! -f ".output/public/index.html" ] || [ ! -s ".output/public/index.html" ]; then
             echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pixelabs</title></head><body><div id="root"></div></body></html>' > .output/public/index.html
           fi
 
-          echo "=== staticwebapp.config.json ==="
-          cat .output/public/staticwebapp.config.json
-          echo ""
-          echo "=== .output/server/ contents ==="
-          ls -la .output/server/
-          echo ""
-          echo "=== function.json ==="
-          cat .output/server/server/function.json
+          echo "=== Done preparing SWA output ==="
 
       - name: Build And Deploy
         id: builddeploy
