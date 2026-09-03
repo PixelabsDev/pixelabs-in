@@ -136,7 +136,7 @@ function AuthPage() {
       const token = requireToken();
       if (mode === "signup") {
         await verifyTurnstileFn({ data: { token } });
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -145,8 +145,13 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        toast.success("Welcome! You're signed in.");
-        await navigateAfterSignIn();
+        if (data.session) {
+          toast.success("Welcome! You're signed in.");
+          await navigateAfterSignIn();
+        } else {
+          toast.success("Check your email to confirm your account.");
+          setMode("signin");
+        }
       } else if (mode === "forgot") {
         await checkRateLimitFn({ data: { email, action: "reset", turnstileToken: token } });
         const { error } = await supabase.auth.resetPasswordForEmail(email, {

@@ -35,29 +35,29 @@ jobs:
 
       - name: Prepare SWA output (fix routing + runtime)
         run: |
-          set +e
+          set -euo pipefail
 
           mkdir -p .output/public
 
-          if [ -f staticwebapp_config.json ]; then
-            cp staticwebapp_config.json .output/public/staticwebapp_config.json
-            echo "Copied staticwebapp_config.json from repo root"
-          elif [ -f .output/public/staticwebapp_config.json ]; then
-            echo "staticwebapp_config.json already in .output/public/"
-          else
-            echo "Creating default staticwebapp_config.json"
-            echo '{"navigationFallback":{"rewrite":"/api/server"},"platform":{"apiRuntime":"node:22"},"routes":[]}' > .output/public/staticwebapp_config.json
-          fi
+          # Azure only recognizes the dot-separated filename. Nitro generates
+          # this file at the repository root; the old underscore filename was
+          # silently ignored, leaving /auth and every other SSR route as 404.
+          test -s staticwebapp.config.json
+          cp staticwebapp.config.json .output/public/staticwebapp.config.json
+          echo "Copied staticwebapp.config.json from repo root"
 
           node -e "
             const fs = require('fs');
-            const p = '.output/public/staticwebapp_config.json';
+            const p = '.output/public/staticwebapp.config.json';
             const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
             cfg.routes = cfg.routes || [];
             cfg.routes.unshift({ route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } });
             fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
           "
 
+          test -d .output/server/functions
+          test -s .output/server/functions/function.json
+          test -s .output/server/functions/index.mjs
           mv .output/server/functions .output/server/server
 
           # Patch index.mjs: fix URL, headers, body stream bugs
@@ -189,6 +189,15 @@ jobs:
           if [ ! -f ".output/public/index.html" ] || [ ! -s ".output/public/index.html" ]; then
             echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pixelabs</title></head><body><div id="root"></div></body></html>' > .output/public/index.html
           fi
+
+          # Do not upload a deployment that Azure cannot route or execute.
+          node -e "
+            const fs = require('fs');
+            const cfg = JSON.parse(fs.readFileSync('.output/public/staticwebapp.config.json', 'utf8'));
+            if (cfg.navigationFallback?.rewrite !== '/api/server') throw new Error('Missing Azure SSR navigation fallback');
+          "
+          test -s .output/server/server/function.json
+          test -s .output/server/server/index.mjs
 
           echo "=== Done preparing SWA output ==="
 
