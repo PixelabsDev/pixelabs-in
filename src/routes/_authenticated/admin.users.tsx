@@ -59,6 +59,15 @@ function UsersPage() {
           className="max-w-sm"
         />
       </div>
+      {q.isPending && <p className="text-sm text-muted-foreground">Loading users…</p>}
+      {q.isError && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
+          <p className="font-medium text-destructive">Could not load users</p>
+          <p className="mt-1 text-muted-foreground">{(q.error as any)?.message ?? "Unknown error"}</p>
+          <Button size="sm" variant="outline" className="mt-3" onClick={() => q.refetch()}>Retry</Button>
+        </div>
+      )}
+      {q.isSuccess && !users.length && <p className="text-sm text-muted-foreground">No users found.</p>}
       <ul className="space-y-2">
         {users.map((u: any) => {
           const s = activeSanction(u.id);
@@ -70,6 +79,7 @@ function UsersPage() {
                   <div className="text-xs text-muted-foreground">@{u.username} · joined {new Date(u.created_at).toLocaleDateString()}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {u.verified && <Badge variant="secondary">Verified</Badge>}
                   {u.age_restricted && <Badge variant="outline">18+</Badge>}
                   {s && <Badge variant="destructive">{String(s.type).replace("_"," ")}</Badge>}
                 </div>

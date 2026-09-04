@@ -295,7 +295,7 @@ export const listAllUsers = createServerFn({ method: "GET" })
     await assertAdmin(context);
     let q = context.supabase
       .from("profiles")
-      .select("id, username, display_name, avatar_url, age_restricted, created_at")
+      .select("id, username, display_name, avatar_url, age_restricted, verified, created_at")
       .order("created_at", { ascending: false })
       .limit(200);
     if (data.search && data.search.trim()) {
