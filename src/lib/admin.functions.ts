@@ -407,3 +407,30 @@ export const adminDeletePost = createServerFn({ method: "POST" })
     await logAction(context.userId, "post_deleted", "post", data.postId, data.reason ?? null);
     return { ok: true };
   });
+
+export const listAllNotesForMod = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { data, error } = await context.supabase
+      .from("notes")
+      .select("id, body, author_id, is_private, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return data ?? [];
+  });
+
+export const adminDeleteNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    noteId: z.string().uuid(),
+    reason: z.string().max(2000).optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { error } = await context.supabase.from("notes").delete().eq("id", data.noteId);
+    if (error) throw error;
+    await logAction(context.userId, "note_deleted", "note", data.noteId, data.reason ?? null);
+    return { ok: true };
+  });
