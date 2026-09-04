@@ -28,7 +28,12 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 async function getRegistration(): Promise<ServiceWorkerRegistration> {
-  const url = activeSwUrl();
+  let url = activeSwUrl();
+  if (url === "/sw.js") {
+    // Fall back when the host doesn't serve the generated offline worker.
+    const head = await fetch(url, { method: "HEAD", cache: "no-store" }).catch(() => null);
+    if (!head?.ok) url = "/push-sw.js";
+  }
   const existing = await navigator.serviceWorker.getRegistration("/");
   if (existing && (existing.active?.scriptURL ?? "").endsWith(url)) return existing;
   return navigator.serviceWorker.register(url, { scope: "/" });
