@@ -19,12 +19,20 @@ export const Route = createFileRoute("/_authenticated/admin/posts")({
 
 function PostsModPage() {
   const fetchAll = useServerFn(listAllPostsForMod);
-  const q = useQuery({ queryKey: ["admin", "posts"], queryFn: () => fetchAll() });
+  const q = useQuery({ queryKey: ["admin", "posts"], queryFn: () => fetchAll(), retry: 1 });
 
   return (
     <div className="space-y-3">
       <h2 className="font-display text-lg font-semibold">Recent posts</h2>
-      {q.isLoading && <div className="text-sm text-muted-foreground">Loading…</div>}
+      {q.isPending && <div className="text-sm text-muted-foreground">Loading…</div>}
+      {q.isError && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
+          <p className="font-medium text-destructive">Could not load posts</p>
+          <p className="mt-1 text-muted-foreground">{(q.error as any)?.message ?? "Unknown error"}</p>
+          <Button size="sm" variant="outline" className="mt-3" onClick={() => q.refetch()}>Retry</Button>
+        </div>
+      )}
+      {q.isSuccess && !q.data.length && <p className="text-sm text-muted-foreground">No posts yet.</p>}
       <ul className="space-y-2">
         {(q.data ?? []).map((p: any) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-4">
