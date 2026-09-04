@@ -9,9 +9,18 @@ export const Route = createFileRoute("/_authenticated/admin/visitors")({
 
 function AdminVisitors() {
   const fetchVisits = useServerFn(adminListVisits);
-  const q = useQuery({ queryKey: ["admin", "visitors"], queryFn: () => fetchVisits() });
+  const q = useQuery({ queryKey: ["admin", "visitors"], queryFn: () => fetchVisits(), retry: 1 });
 
-  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading visits…</p>;
+  if (q.isPending) return <p className="text-sm text-muted-foreground">Loading visits…</p>;
+  if (q.isError) {
+    return (
+      <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
+        <p className="font-medium text-destructive">Could not load visits</p>
+        <p className="mt-1 text-muted-foreground">{(q.error as any)?.message ?? "Unknown error"}</p>
+        <button className="mt-3 text-primary underline underline-offset-2" onClick={() => q.refetch()}>Retry</button>
+      </div>
+    );
+  }
   const rows = q.data ?? [];
   if (!rows.length) return <p className="text-sm text-muted-foreground">No visits recorded yet.</p>;
 

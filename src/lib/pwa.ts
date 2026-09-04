@@ -57,7 +57,13 @@ export async function registerServiceWorker(): Promise<void> {
   }
 
   try {
-    await navigator.serviceWorker.register(OFFLINE_SW_URL, { scope: "/" });
+    // Some hosts (e.g. Azure Static Web Apps) don't ship the generated
+    // offline worker. Registering a missing script logs a 404 error, so
+    // probe it first and fall back to the push-only worker.
+    const head = await fetch(OFFLINE_SW_URL, { method: "HEAD", cache: "no-store" }).catch(() => null);
+    const url = head?.ok ? OFFLINE_SW_URL : PUSH_SW_URL;
+    if (url === PUSH_SW_URL) await unregisterOfflineSw();
+    await navigator.serviceWorker.register(url, { scope: "/" });
   } catch {
     /* registration failures must never break the app */
   }
