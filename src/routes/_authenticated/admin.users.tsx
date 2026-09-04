@@ -27,6 +27,7 @@ function UsersPage() {
   const q = useQuery({
     queryKey: ["admin", "users", search],
     queryFn: () => fetchAll({ data: { search } }),
+    retry: 1,
   });
 
   const users = q.data?.users ?? [];
