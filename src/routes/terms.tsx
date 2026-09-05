@@ -8,10 +8,10 @@ export const Route = createFileRoute("/terms")({
       { name: "description", content: "The terms that govern your use of Pixelabs.in — what you can post, how accounts work, and the limits of our service." },
       { property: "og:title", content: "Terms of Service — Pixelabs.in" },
       { property: "og:description", content: "The terms that govern your use of Pixelabs.in — what you can post, how accounts work, and our limits." },
-      { property: "og:url", content: "https://www.pixelabs.in/terms" },
+      { property: "og:url", content: "https://web.pixelabs.in/terms" },
       { name: "robots", content: "index,follow" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/terms" }],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/terms" }],
   }),
   component: TermsPage,
 });
