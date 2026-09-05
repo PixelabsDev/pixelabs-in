@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { CalendarDays, Copy, MessageCircle } from "lucide-react";
@@ -95,6 +95,7 @@ function PublicProfilePage() {
   const active: Tab = tab ?? "posts";
   const { user } = useAuth();
   const viewerId = user?.id ?? null;
+  const navigate = useNavigate();
 
   const profile = useQuery({
     queryKey: ["public-profile", username],
@@ -169,10 +170,19 @@ function PublicProfilePage() {
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             {user && user.id !== p.id && p.username && !blocked && (
-              <Button asChild size="icon" variant="outline" className="rounded-full">
-                <Link to="/messages/$username" params={{ username: p.username }} aria-label="Message">
-                  <MessageCircle className="h-4 w-4" />
-                </Link>
+              <Button
+                size="icon"
+                variant="outline"
+                className="rounded-full"
+                onClick={async () => {
+                  const { findOrCreateConversation } = await import("@/lib/chats");
+                  const id = await findOrCreateConversation(p.username!);
+                  if (id) navigate({ to: "/chats/$conversationId", params: { conversationId: id } });
+                  else toast.error("Could not start chat.");
+                }}
+                aria-label="Message"
+              >
+                <MessageCircle className="h-4 w-4" />
               </Button>
             )}
             {!blocked && <FollowButton userId={p.id} size="default" className="gap-1.5 rounded-full" />}
