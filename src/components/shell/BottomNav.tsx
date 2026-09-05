@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Home, Compass, PlusCircle, Bell, UserRound, MessageCircle, UserRoundSearch } from "lucide-react";
+import { Home, Compass, PlusCircle, Bell, UserRound, MessageCircle, UserRoundSearch, Shield } from "lucide-react";
+import { useAuth } from "@/lib/useAuth";
 
 const ITEMS = [
   { to: "/", label: "Home", icon: Home, exact: true },
@@ -13,10 +14,18 @@ const ITEMS = [
 
 
 export function BottomNav() {
+  const { isAdmin } = useAuth();
+  const items = isAdmin
+    ? [...ITEMS, { to: "/admin", label: "Admin", icon: Shield, exact: false } as const]
+    : ITEMS;
+
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md lg:hidden">
-      <ul className="mx-auto grid max-w-md grid-cols-7">
-        {ITEMS.map((item) => (
+      <ul
+        className="mx-auto grid max-w-md"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
+        {items.map((item) => (
           <li key={item.to}>
             <Link
               to={item.to}
