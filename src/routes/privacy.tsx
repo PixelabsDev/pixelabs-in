@@ -70,9 +70,8 @@ function PrivacyPage() {
           account confirmations, and important account notices.
         </li>
         <li>
-          To detect abuse, spam, and violations of our{" "}
-          <a href="/guidelines">Community Guidelines</a>, and to keep
-          Pixelabs.in safe.
+          To detect abuse, spam, and violations of our Community Guidelines, and
+          to keep Pixelabs.in safe.
         </li>
         <li>To enable direct messaging between users who follow each other.</li>
         <li>
@@ -103,7 +102,7 @@ function PrivacyPage() {
         may be sent to your email for passwordless sign-in or password reset.
       </p>
 
-      <h2>5. Bot protection (Cloudflare Turnstile)</h5>
+      <h2>5. Bot protection (Cloudflare Turnstile)</h2>
       <p>
         Sign-in and sign-up forms use Cloudflare Turnstile to verify that you are
         a human, not a bot. Turnstile processes a captcha token on your device.
@@ -274,7 +273,7 @@ function PrivacyPage() {
         </li>
         <li>
           To request a copy of your data or to request data deletion, email
-          {" "}<strong>hello@pixelabs.in</strong>.
+          <strong>hello@pixelabs.in</strong>.
         </li>
       </ul>
 
@@ -295,7 +294,7 @@ function PrivacyPage() {
 
       <h2>16. Contact</h2>
       <p>
-        Questions about your privacy or this policy? Email{" "}
+        Questions about your privacy or this policy? Email
         <strong>hello@pixelabs.in</strong>.
       </p>
     </LegalLayout>
