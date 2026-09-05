@@ -4,7 +4,7 @@
   "path": "/mcp",
   "auth": {
     "type": "oauth",
-    "issuer": "https://uwpyyujsprpbznmmnjqz.supabase.co/auth/v1",
+    "issuer": "https://jydvotfwvhealwwceiel.supabase.co/auth/v1",
     "accepted_audiences": [
       "authenticated"
     ]
@@ -163,7 +163,7 @@
               "description": "Full description of the issue or request."
             },
             "category": {
-              "description": "Ticket category (default question). pulse and data_deletion are always private.",
+              "description": "Ticket category (default question). pulsse and data_deletion are always private.",
               "type": "string",
               "enum": [
                 "question",
