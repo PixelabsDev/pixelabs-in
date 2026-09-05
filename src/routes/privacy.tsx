@@ -8,10 +8,10 @@ export const Route = createFileRoute("/privacy")({
       { name: "description", content: "How Pixelabs.in collects, uses, stores, and protects your personal information." },
       { property: "og:title", content: "Privacy Policy — Pixelabs.in" },
       { property: "og:description", content: "How Pixelabs.in collects, uses, stores, and protects your personal information." },
-      { property: "og:url", content: "https://www.pixelabs.in/privacy" },
+      { property: "og:url", content: "https://web.pixelabs.in/privacy" },
       { name: "robots", content: "index,follow" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/privacy" }],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/privacy" }],
   }),
   component: PrivacyPage,
 });
@@ -23,7 +23,7 @@ function PrivacyPage() {
       <p>
         This Privacy Policy explains how Pixelabs.in collects, uses, stores, and
         protects your personal information when you visit or use our website at
-        https://www.pixelabs.in. Pixelabs.in is a blogging and social publishing
+        https://web.pixelabs.in. Pixelabs.in is a blogging and social publishing
         platform where users can read, write, publish posts, comment, react to
         content, follow other writers, and send direct messages.
       </p>
