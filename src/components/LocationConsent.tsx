@@ -21,7 +21,9 @@ export function LocationConsent() {
 
     if (!sessionStorage.getItem(SESSION_KEY)) {
       sessionStorage.setItem(SESSION_KEY, "1");
-      void send({ data: { path: window.location.pathname, timezone: tz } }).catch(() => undefined);
+      void send({ data: { path: window.location.pathname, timezone: tz } })
+        .then((res) => console.log("[LocationConsent] recordVisit response:", res))
+        .catch((err) => console.error("[LocationConsent] recordVisit FAILED:", err));
     }
 
     const choice = localStorage.getItem(CHOICE_KEY);
@@ -48,7 +50,9 @@ export function LocationConsent() {
             accuracy: pos.coords.accuracy,
             consent: true,
           },
-        }).catch(() => undefined);
+        })
+          .then((res) => console.log("[LocationConsent] precise response:", res))
+          .catch((err) => console.error("[LocationConsent] precise FAILED:", err));
       },
       () => undefined,
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
@@ -104,4 +108,3 @@ export function LocationConsent() {
       </div>
     </div>
   );
-}
