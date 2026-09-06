@@ -16,6 +16,8 @@ const visitSchema = z.object({
 export const recordVisit = createServerFn({ method: "POST" })
   .inputValidator((d) => visitSchema.parse(d))
   .handler(async ({ data }) => {
+    console.log("[recordVisit] handler called", { path: data.path, timezone: data.timezone });
+
     const forwarded = getRequestHeader("x-forwarded-for");
     const ip =
       getRequestHeader("cf-connecting-ip") ??
@@ -36,7 +38,7 @@ export const recordVisit = createServerFn({ method: "POST" })
 
     const precise = typeof data.latitude === "number" && typeof data.longitude === "number";
 
-    await supabaseAdmin.from("visitor_locations").insert({
+    const { error } = await supabaseAdmin.from("visitor_locations").insert({
       user_id: userId,
       ip,
       country: getRequestHeader("cf-ipcountry") ?? null,
@@ -52,6 +54,12 @@ export const recordVisit = createServerFn({ method: "POST" })
       path: data.path ?? null,
     });
 
+    if (error) {
+      console.error("[recordVisit] INSERT FAILED:", JSON.stringify(error));
+      return { ok: false, error: error.message };
+    }
+
+    console.log("[recordVisit] insert OK");
     return { ok: true };
   });
 
