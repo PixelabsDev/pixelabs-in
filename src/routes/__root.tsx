@@ -28,6 +28,25 @@ const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.r
   FONT_CSS_HREF,
 )};l.media='print';l.onload=function(){l.media='all'};document.head.appendChild(l);})();`;
 
+/** Inline-styled noscript banner — renders without CSS bundle, matches Pixelabs branding. */
+const NOSCRIPT_BANNER = `
+<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0a0a0a;color:#e5e5e5;font-family:system-ui,-apple-system,sans-serif;padding:24px;z-index:99999;">
+  <div style="max-width:480px;text-align:center;">
+    <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
+    <h1 style="font-size:24px;font-weight:600;margin:0 0 12px;">JavaScript is required</h1>
+    <p style="font-size:15px;line-height:1.6;color:#a3a3a3;margin:0 0 8px;">
+      Pixelabs.in is an interactive publishing platform that needs JavaScript to load posts,
+      manage sessions, and render the feed. Please enable JavaScript in your browser settings
+      to continue.
+    </p>
+    <p style="font-size:13px;color:#737373;margin:16px 0 0;">
+      If you prefer not to enable JavaScript, you can still browse the static content on our
+      <a href="/terms" style="color:#525252;text-decoration:underline;">Terms</a> and
+      <a href="/privacy" style="color:#525252;text-decoration:underline;">Privacy</a> pages.
+    </p>
+  </div>
+</div>`;
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -139,6 +158,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         {children}
         <Scripts />
+        <noscript dangerouslySetInnerHTML={{ __html: NOSCRIPT_BANNER }} />
       </body>
     </html>
   );
