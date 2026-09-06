@@ -108,3 +108,4 @@ export function LocationConsent() {
       </div>
     </div>
   );
+}
