@@ -89,20 +89,24 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       }
     );
 
-    const { data, error } = await supabase.auth.getClaims(token);
-    if (error || !data?.claims) {
+    // Verify the JWT by asking the Supabase Auth server to resolve the user.
+    // getUser(token) is reliable across all JWT signing modes (symmetric HMAC
+    // and asymmetric RSA/ECC), whereas getClaims(token) can reject valid
+    // tokens on projects using symmetric signing.
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) {
       throw new Error('Unauthorized: Invalid token');
     }
 
-    if (!data.claims.sub) {
+    if (!data.user.id) {
       throw new Error('Unauthorized: No user ID found in token');
     }
 
     return next({
       context: {
         supabase,
-        userId: data.claims.sub,
-        claims: data.claims,
+        userId: data.user.id,
+        claims: undefined,
       },
     });
   },
