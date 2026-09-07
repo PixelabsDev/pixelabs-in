@@ -1,6 +1,6 @@
 import { encryptBytesForPeer, encryptForPeer } from "@/lib/e2ee";
 import { uploadMedia } from "@/lib/media-upload";
-import type { DMAttachment, PublicJwk } from "@/lib/messages.client";
+import type { DMAttachment, PublicJwk } from "@/lib/messages-api";
 
 export const MAX_DM_FILE_BYTES = 50 * 1024 * 1024;
 
