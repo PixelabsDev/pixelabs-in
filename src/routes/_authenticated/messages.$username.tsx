@@ -10,7 +10,7 @@ import {
   MoreHorizontal,
   Paperclip,
   Phone,
-  SendHorizonal,
+  SendHorizontal,
   Video as VideoIcon,
   X,
 } from "lucide-react";
@@ -64,7 +64,7 @@ function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boo
           type="button"
           disabled={busy}
           aria-label="Message options"
-          className="opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-foreground p-1"
+          className="opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:bg-muted hover:text-foreground p-1"
         >
           <MoreHorizontal className="h-3.5 w-3.5" />
         </button>
@@ -165,7 +165,7 @@ function ChatPage() {
   useEffect(() => {
     const messages = thread.data?.messages;
     if (!messages) return;
-    let cancelled = false;
+    let canceled = false;
     (async () => {
       const entries = await Promise.all(
         messages.map(async (m) => {
@@ -173,10 +173,10 @@ function ChatPage() {
           return [m.id, await decryptFromPeer(partnerKey, m.ciphertext, m.iv)] as const;
         }),
       );
-      if (!cancelled) setPlain(Object.fromEntries(entries));
+      if (!canceled) setPlain(Object.fromEntries(entries));
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [thread.data?.messages, partnerKey]);
 
@@ -218,7 +218,7 @@ function ChatPage() {
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-130px)] w-full max-w-2xl flex-col overflow-hidden lg:h-[calc(100dvh-90px)]">
-      {/* — Chat Header — */}
+      {/* Chat Header */}
       <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-card/95 px-3 py-2.5 backdrop-blur-md">
         <button
           type="button"
@@ -245,8 +245,8 @@ function ChatPage() {
             </Link>
           )}
         </div>
-        {/* Call buttons — always show if partner exists */}
-        {partner && (
+        {/* Call buttons — only show when mutual follow (canMessage) */}
+        {partner && canMessage && (
           <>
             <Button
               size="icon"
@@ -271,7 +271,7 @@ function ChatPage() {
         <Lock className="h-4 w-4 shrink-0 text-emerald-500" />
       </header>
 
-      {/* — Scrollable Messages — */}
+      {/* Scrollable Messages */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
         {/* Encryption notice */}
         <div className="mx-auto mb-4 flex max-w-sm items-center justify-center gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
@@ -329,8 +329,8 @@ function ChatPage() {
                       m.deleted
                         ? "border border-dashed border-border text-muted-foreground italic"
                         : mine
-                          ? "rounded-br-md bg-primary text-primary-foreground"
-                          : "rounded-bl-md border border-border bg-card",
+                        ? "rounded-br-md bg-primary text-primary-foreground"
+                        : "rounded-bl-md border border-border bg-card",
                     )}
                   >
                     {m.attachment && (
@@ -374,7 +374,7 @@ function ChatPage() {
         <div ref={endRef} />
       </div>
 
-      {/* — Input Bar — */}
+      {/* Input Bar */}
       <div className="border-t border-border bg-card px-2 py-2">
         {!canMessage && partner && (
           <p className="mb-1.5 text-center text-[0.7rem] text-muted-foreground">
@@ -444,7 +444,7 @@ function ChatPage() {
             onClick={send}
             disabled={sending || !canMessage || (!body.trim() && !file)}
           >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
           </Button>
         </div>
       </div>
