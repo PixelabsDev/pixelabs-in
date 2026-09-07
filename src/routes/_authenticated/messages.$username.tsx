@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import {
   ArrowLeft,
+  CheckCheck,
   Loader2,
   Lock,
   MoreHorizontal,
@@ -14,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { uploadEncryptedAttachment } from "@/lib/dm-attachments";
 import { DmAttachment } from "@/components/DmAttachment";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 import { useCall, type CallPeer } from "@/components/CallProvider";
+import { supabase } from "@/integrations/supabase/client";
 import type { DMPartner } from "@/lib/messages.functions";
 
 
@@ -59,16 +60,14 @@ function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boo
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          size="icon"
-          variant="ghost"
+        <button
+          type="button"
           disabled={busy}
           aria-label="Message options"
-          title="Delete message"
-          className="h-8 w-8 shrink-0 rounded-full border border-border bg-card text-muted-foreground shadow-sm"
+          className="opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-foreground p-1"
         >
-          <MoreHorizontal className="h-4 w-4" />
-        </Button>
+          <MoreHorizontal className="h-3.5 w-3.5" />
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={mine ? "start" : "end"}>
         <DropdownMenuItem className="cursor-pointer" onSelect={() => void remove("me")}>Delete for me</DropdownMenuItem>
@@ -88,10 +87,6 @@ export const Route = createFileRoute("/_authenticated/messages/$username")({
       { title: `Chat with @${params.username} — Pixelabs.in` },
       { name: "description", content: `Private encrypted conversation with @${params.username} on Pixelabs.in.` },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: `Chat with @${params.username} — Pixelabs.in` },
-      { property: "og:description", content: "Private encrypted conversation on Pixelabs.in." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ChatPage,
@@ -110,24 +105,64 @@ function ChatPage() {
   const call = useCall();
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const thread = useQuery({
     queryKey: ["dm", "thread", username],
     queryFn: () => getConversation({ data: { username } }),
-    refetchInterval: 15000,
+    refetchInterval: 30000,
   });
+
+  // Supabase Realtime: instant refresh on new messages
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`dm:${username}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "direct_messages",
+          filter: `recipient_id=eq.${user.id}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["dm", "thread", username] });
+          void queryClient.invalidateQueries({ queryKey: ["dm", "conversations"] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "direct_messages",
+          filter: `sender_id=eq.${user.id}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["dm", "thread", username] });
+          void queryClient.invalidateQueries({ queryKey: ["dm", "conversations"] });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user, username, queryClient]);
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ["dm"] });
   }
 
-
+  // Auto-scroll to bottom on new messages
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [thread.data?.messages.length]);
+    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [thread.data?.messages.length, plain]);
 
   const partnerKey = thread.data?.partnerPublicKey ?? null;
 
+  // Decrypt E2EE messages
   useEffect(() => {
     const messages = thread.data?.messages;
     if (!messages) return;
@@ -169,93 +204,124 @@ function ChatPage() {
     }
   }
 
-
   const partner = thread.data?.partner ?? null;
+  const messages = thread.data?.messages ?? [];
+  const canMessage = thread.data?.canMessage ?? false;
+
+  // Group messages by date for separators
+  const grouped: { date: string; items: typeof messages }[] = [];
+  for (const m of messages) {
+    const d = format(new Date(m.created_at), "d MMM yyyy");
+    const last = grouped[grouped.length - 1];
+    if (last && last.date === d) last.items.push(m);
+    else grouped.push({ date: d, items: [m] });
+  }
 
   return (
-    <AppShell>
-      <button
-        type="button"
-        onClick={() => navigate({ to: "/messages" })}
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" /> All messages
-      </button>
-
-      {thread.isPending && <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />}
-      {thread.data && !partner && (
-        <p className="py-12 text-center text-sm text-muted-foreground">This profile is unavailable.</p>
-      )}
-
-      {partner && (
-        <>
-          <header className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-            <Avatar profile={partner} className="h-10 w-10 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 truncate text-sm font-semibold">
-                {partner.display_name ?? "Writer"}
-                {partner.verified && <VerifiedBadge />}
-              </p>
-              {partner.username && (
-                <Link
-                  to="/u/$username"
-                  params={{ username: partner.username }}
-                  search={{ tab: undefined }}
-                  className="truncate text-xs text-muted-foreground hover:underline"
-                >
-                  @{partner.username}
-                </Link>
-              )}
-            </div>
-            {thread.data?.canMessage && (
-              <>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Voice call ${partner.display_name ?? "user"}`}
-                  className="shrink-0 rounded-full"
-                  onClick={() => call.startCall(callPeer(partner), false)}
-                >
-                  <Phone className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Video call ${partner.display_name ?? "user"}`}
-                  className="shrink-0 rounded-full"
-                  onClick={() => call.startCall(callPeer(partner), true)}
-                >
-                  <VideoIcon className="h-4 w-4" />
-                </Button>
-              </>
-            )}
-            <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
-          </header>
-
-          <p className="mx-auto mt-3 flex max-w-md items-center justify-center gap-1.5 rounded-xl bg-muted/60 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
-            <Lock className="h-3 w-3 shrink-0" />
-            Messages and calls in this chat are end-to-end encrypted. No one outside this chat, not even Pixelabs, can read or listen to them.
+    <div className="flex h-[calc(100dvh-130px)] flex-col lg:h-[calc(100dvh-90px)] lg:mx-auto lg:max-w-2xl">
+      {/* — Chat Header — */}
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-card/95 px-3 py-2.5 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => navigate({ to: "/messages" })}
+          aria-label="Back to messages"
+          className="shrink-0 rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        {partner && <Avatar profile={partner} className="h-9 w-9 shrink-0" />}
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1 truncate text-sm font-semibold">
+            {partner?.display_name ?? "Writer"}
+            {partner?.verified && <VerifiedBadge />}
           </p>
+          {partner?.username && (
+            <Link
+              to="/u/$username"
+              params={{ username: partner.username }}
+              search={{ tab: undefined }}
+              className="truncate text-xs text-muted-foreground hover:underline"
+            >
+              @{partner.username}
+            </Link>
+          )}
+        </div>
+        {canMessage && partner && (
+          <>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Voice call ${partner.display_name ?? "user"}`}
+              className="shrink-0 rounded-full"
+              onClick={() => call.startCall(callPeer(partner), false)}
+            >
+              <Phone className="h-[18px] w-[18px]" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Video call ${partner.display_name ?? "user"}`}
+              className="shrink-0 rounded-full"
+              onClick={() => call.startCall(callPeer(partner), true)}
+            >
+              <VideoIcon className="h-[18px] w-[18px]" />
+            </Button>
+          </>
+        )}
+        <Lock className="h-4 w-4 shrink-0 text-emerald-500" />
+      </header>
 
-          <div className="mt-4 space-y-2">
-            {thread.data?.messages.length === 0 && (
-              <p className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
-                No messages yet. Say hello.
-              </p>
-            )}
-            {thread.data?.messages.map((m) => {
+      {/* — Scrollable Messages — */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4">
+        {/* Encryption notice */}
+        <div className="mx-auto mb-4 flex max-w-sm items-center justify-center gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
+          <Lock className="h-3 w-3 shrink-0 text-emerald-500" />
+          Messages and calls are end-to-end encrypted. No one outside this chat, not even Pixelabs, can read or listen.
+        </div>
+
+        {thread.isPending && (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+
+        {thread.data && !partner && (
+          <p className="py-12 text-center text-sm text-muted-foreground">This profile is unavailable.</p>
+        )}
+
+        {messages.length === 0 && partner && (
+          <p className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+            No messages yet. Say hello 👋
+          </p>
+        )}
+
+        {grouped.map((group) => (
+          <div key={group.date}>
+            {/* Date separator */}
+            <div className="mx-auto my-3 w-fit rounded-full bg-muted/60 px-3 py-1 text-[0.65rem] font-medium text-muted-foreground">
+              {group.date}
+            </div>
+            {group.items.map((m) => {
               const mine = m.sender_id === user?.id;
               return (
-                <div key={m.id} className={cn("group flex items-center gap-1", mine ? "justify-end" : "justify-start")}>
-                  {mine && !m.deleted && <MessageMenu messageId={m.id} mine onDone={refresh} />}
+                <div
+                  key={m.id}
+                  className={cn(
+                    "group mb-1.5 flex items-end gap-1",
+                    mine ? "justify-end" : "justify-start",
+                  )}
+                >
+                  {!mine && !m.deleted && (
+                    <MessageMenu messageId={m.id} mine={false} onDone={refresh} />
+                  )}
                   <div
                     className={cn(
-                      "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+                      "relative max-w-[78%] rounded-2xl px-3 py-2 text-sm shadow-sm",
                       m.deleted
                         ? "border border-dashed border-border text-muted-foreground italic"
                         : mine
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-card",
+                          ? "rounded-br-md bg-primary text-primary-foreground"
+                          : "rounded-bl-md border border-border bg-card",
                     )}
                   >
                     {m.attachment && (
@@ -269,7 +335,7 @@ function ChatPage() {
                       </div>
                     )}
                     {(m.deleted || plain[m.id] || !m.attachment) && (
-                      <p className="whitespace-pre-wrap leading-relaxed">
+                      <p className="whitespace-pre-wrap break-words leading-relaxed">
                         {m.deleted
                           ? "This message was deleted"
                           : (plain[m.id] ??
@@ -278,99 +344,103 @@ function ChatPage() {
                               : m.body))}
                       </p>
                     )}
-                    <p
+                    <div
                       className={cn(
-                        "mt-1 text-[0.6rem]",
-                        mine && !m.deleted ? "text-primary-foreground/70" : "text-muted-foreground",
+                        "mt-0.5 flex items-center gap-1 text-[0.6rem]",
+                        mine && !m.deleted ? "text-primary-foreground/60" : "text-muted-foreground",
                       )}
                     >
-                      {format(new Date(m.created_at), "d MMM, HH:mm")}
-                    </p>
+                      {format(new Date(m.created_at), "HH:mm")}
+                      {mine && !m.deleted && <CheckCheck className="h-3 w-3" />}
+                    </div>
                   </div>
-                  {!mine && !m.deleted && <MessageMenu messageId={m.id} mine={false} onDone={refresh} />}
+                  {mine && !m.deleted && (
+                    <MessageMenu messageId={m.id} mine onDone={refresh} />
+                  )}
                 </div>
               );
             })}
-            <div ref={endRef} />
           </div>
+        ))}
+        <div ref={endRef} />
+      </div>
 
-
-          {thread.data?.canMessage ? (
-            <div className="sticky bottom-20 mt-4 rounded-2xl border border-border bg-card p-2 lg:bottom-4">
-              {file && (
-                <div className="mb-2 flex items-center gap-2 rounded-xl bg-muted/60 px-2.5 py-1.5 text-xs">
-                  <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                  <button
-                    type="button"
-                    aria-label="Remove attachment"
-                    className="text-muted-foreground hover:text-foreground"
-                    onClick={() => {
-                      setFile(null);
-                      if (fileRef.current) fileRef.current.value = "";
-                    }}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-              <div className="flex items-end gap-2">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  className="hidden"
-                  accept="image/*,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.txt,.zip"
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0] ?? null;
-                    if (picked && picked.size > 50 * 1024 * 1024) {
-                      toast.error("File is too large (max 50 MB).");
-                      e.target.value = "";
-                      return;
-                    }
-                    setFile(picked);
-                  }}
-                />
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="Attach a file"
-                  className="shrink-0 rounded-xl"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={sending}
-                >
-                  <Paperclip className="h-4 w-4" />
-                </Button>
-                <Textarea
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Write an encrypted message…"
-                  rows={1}
-                  className="min-h-[42px] resize-none border-0 bg-transparent focus-visible:ring-0"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void send();
-                    }
-                  }}
-                />
-                <Button
-                  size="icon"
-                  className="shrink-0 rounded-xl"
-                  onClick={send}
-                  disabled={sending || (!body.trim() && !file)}
-                >
-                  {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
-                </Button>
-              </div>
+      {/* — Input Bar — */}
+      {canMessage ? (
+        <div className="border-t border-border bg-card px-2 py-2">
+          {file && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl bg-muted/60 px-2.5 py-1.5 text-xs">
+              <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{file.name}</span>
+              <button
+                type="button"
+                aria-label="Remove attachment"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setFile(null);
+                  if (fileRef.current) fileRef.current.value = "";
+                }}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
-          ) : (
-
-            <p className="mt-4 rounded-2xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
-              You can message each other only when you both follow one another.
-            </p>
           )}
-        </>
+          <div className="flex items-end gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              className="hidden"
+              accept="image/*,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.txt,.zip"
+              onChange={(e) => {
+                const picked = e.target.files?.[0] ?? null;
+                if (picked && picked.size > 50 * 1024 * 1024) {
+                  toast.error("File is too large (max 50 MB).");
+                  e.target.value = "";
+                  return;
+                }
+                setFile(picked);
+              }}
+            />
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Attach a file"
+              className="shrink-0 rounded-full"
+              onClick={() => fileRef.current?.click()}
+              disabled={sending}
+            >
+              <Paperclip className="h-5 w-5 text-muted-foreground" />
+            </Button>
+            <Textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Type a message…"
+              rows={1}
+              className="min-h-[40px] flex-1 resize-none rounded-full border-border bg-background px-4 py-2 text-sm focus-visible:ring-1"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <Button
+              size="icon"
+              className="shrink-0 rounded-full h-10 w-10"
+              onClick={send}
+              disabled={sending || (!body.trim() && !file)}
+            >
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="border-t border-border bg-card px-4 py-3 text-center">
+          <p className="text-xs text-muted-foreground">
+            You can message each other only when you both follow one another.
+          </p>
+        </div>
       )}
-    </AppShell>
+    </div>
   );
 }
