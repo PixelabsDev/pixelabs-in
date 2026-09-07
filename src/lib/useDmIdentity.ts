@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { exportPublicKey } from "@/lib/e2ee";
-import { publishDmPublicKey } from "@/lib/messages.functions";
-import type { PublicJwk } from "@/lib/messages.functions";
+import { publishDmPublicKey } from "@/lib/messages.client";
+import type { PublicJwk } from "@/lib/messages.client";
 
 /**
  * Makes sure this device has a messaging keypair and that its public half is
@@ -15,9 +15,9 @@ export function useDmIdentity() {
     (async () => {
       try {
         const publicKey = (await exportPublicKey()) as PublicJwk;
-        await publishDmPublicKey({ data: { publicKey } });
-      } catch {
-        // key publishing is retried on the next visit
+        await publishDmPublicKey(publicKey);
+      } catch (err) {
+        console.error("[useDmIdentity] Failed to publish key:", err);
       }
       if (!cancelled) setReady(true);
     })();
