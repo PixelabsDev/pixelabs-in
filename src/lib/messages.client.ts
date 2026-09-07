@@ -45,6 +45,7 @@ export interface DMAttachment {
 export interface DMMessage {
   id: string;
   sender_id: string;
+  recipient_id: string;
   created_at: string;
   read_at: string | null;
   e2ee: boolean;
@@ -200,16 +201,17 @@ export async function getConversation(username: string): Promise<{
     .map((r) => {
       const deleted = r.deleted_at !== null;
       return {
-        id: r.id,
-        sender_id: r.sender_id,
-        created_at: r.created_at,
-        read_at: r.read_at,
-        e2ee: r.e2ee,
-        ciphertext: r.ciphertext,
-        iv: r.iv,
-        body: r.e2ee ? null : null, // legacy non-E2EE messages would need server decryption
+        id: r.id as string,
+        sender_id: r.sender_id as string,
+        recipient_id: r.recipient_id as string,
+        created_at: r.created_at as string,
+        read_at: (r.read_at as string | null) ?? null,
+        e2ee: r.e2ee as boolean,
+        ciphertext: r.ciphertext as string,
+        iv: r.iv as string,
+        body: null,
         deleted,
-        attachment: toAttachment(r as AttachmentRow),
+        attachment: toAttachment(r as unknown as AttachmentRow),
       };
     });
 
@@ -242,7 +244,7 @@ export async function sendDirectMessage(data: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const row: Record<string, unknown> = {
+  const insertData: Record<string, unknown> = {
     sender_id: user.id,
     recipient_id: data.recipientId,
     ciphertext: data.ciphertext,
@@ -250,14 +252,15 @@ export async function sendDirectMessage(data: {
     e2ee: true,
   };
   if (data.attachment) {
-    row.attachment_path = data.attachment.path;
-    row.attachment_iv = data.attachment.iv;
-    row.attachment_name = data.attachment.name;
-    row.attachment_kind = data.attachment.kind;
-    row.attachment_mime = data.attachment.mime;
-    row.attachment_size = data.attachment.size;
+    insertData.attachment_path = data.attachment.path;
+    insertData.attachment_iv = data.attachment.iv;
+    insertData.attachment_name = data.attachment.name;
+    insertData.attachment_kind = data.attachment.kind;
+    insertData.attachment_mime = data.attachment.mime;
+    insertData.attachment_size = data.attachment.size;
   }
-  const { error } = await supabase.from("direct_messages").insert(row);
+
+  const { error } = await supabase.from("direct_messages").insert(insertData);
   if (error) throw new Error(error.message);
 }
 
