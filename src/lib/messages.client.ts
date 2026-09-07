@@ -58,37 +58,14 @@ export interface DMMessage {
 
 const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
 
-type AttachmentRow = {
-  attachment_path: string | null;
-  attachment_iv: string | null;
-  attachment_name: string | null;
-  attachment_kind: string | null;
-  attachment_mime: string | null;
-  attachment_size: number | null;
-};
-
-function toAttachment(row: AttachmentRow): DMAttachment | null {
-  if (!row.attachment_path || !row.attachment_iv) return null;
-  return {
-    path: row.attachment_path,
-    iv: row.attachment_iv,
-    name: row.attachment_name ?? "",
-    kind: (row.attachment_kind ?? "file") as DMAttachment["kind"],
-    mime: row.attachment_mime ?? "application/octet-stream",
-    size: row.attachment_size ?? 0,
-  };
-}
-
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Get current user's ID from Supabase session */
 async function getCurrentUserId(): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
   return user.id;
 }
 
-/** Publishes this device's public key so others can encrypt messages to me. */
 export async function publishDmPublicKey(publicKey: PublicJwk): Promise<{ ok: boolean }> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
@@ -102,7 +79,6 @@ export async function publishDmPublicKey(publicKey: PublicJwk): Promise<{ ok: bo
   return { ok: true };
 }
 
-/** People the signed-in user can message: mutual follows only. */
 export async function listMessageablePeople(): Promise<DMPartner[]> {
   const userId = await getCurrentUserId();
   const [following, followers] = await Promise.all([
@@ -118,7 +94,6 @@ export async function listMessageablePeople(): Promise<DMPartner[]> {
   return (data ?? []) as unknown as DMPartner[];
 }
 
-/** List all conversations with last message preview */
 export async function listConversations(): Promise<DMConversation[]> {
   const userId = await getCurrentUserId();
   const { data } = await supabase
@@ -146,7 +121,7 @@ export async function listConversations(): Promise<DMConversation[]> {
   const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p as DMPartner]));
   const keyMap = new Map((keys ?? []).map((k: any) => [k.user_id, k.public_key as unknown as PublicJwk]));
 
-  const conversations = Array.from(byPartner.entries()).map(([partnerId, entry]) => ({
+  const conversations: DMConversation[] = Array.from(byPartner.entries()).map(([partnerId, entry]) => ({
     partner:
       profileMap.get(partnerId) ??
       ({ id: partnerId, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
@@ -156,13 +131,11 @@ export async function listConversations(): Promise<DMConversation[]> {
     last_iv: entry.last.deleted_at ? "" : entry.last.iv,
     last_e2ee: entry.last.deleted_at ? false : entry.last.e2ee,
     last_at: entry.last.created_at,
-    last_at: entry.last.created_at,
     unread: entry.unread,
   }));
   return conversations.sort((a, b) => (a.last_at < b.last_at ? 1 : -1));
 }
 
-/** Get conversation with a specific user by username */
 export async function getConversation(username: string): Promise<{
   partner: DMPartner | null;
   canMessage: boolean;
@@ -178,16 +151,13 @@ export async function getConversation(username: string): Promise<{
     .maybeSingle();
 
   if (!partner)
-    return {
-      partner: null,
-      canMessage: false,
-      partnerPublicKey: null,
-      messages: [],
-    };
+    return { partner: null, canMessage: false, partnerPublicKey: null, messages: [] };
+
+  const partnerId = (partner as any).id;
 
   const [{ data: mutual }, { data: keyRow }] = await Promise.all([
-    supabase.rpc("is_mutual_follow", { _a: userId, _b: partner.id }),
-    supabase.from("dm_public_keys").select("public_key").eq("user_id", partner.id).maybeSingle(),
+    supabase.rpc("is_mutual_follow", { _a: userId, _b: partnerId }),
+    supabase.from("dm_public_keys").select("public_key").eq("user_id", partnerId).maybeSingle(),
   ]);
 
   const { data: allRows } = await supabase
@@ -195,7 +165,7 @@ export async function getConversation(username: string): Promise<{
     .select(
       `id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at, attachment_path, attachment_iv, attachment_name, attachment_kind, attachment_mime, attachment_size`,
     )
-    .or(`and(sender_id.eq.${userId},recipient_id.eq.${partner.id}),and(sender_id.eq.${partner.id},recipient_id.eq.${userId})`)
+    .or(`and(sender_id.eq.${userId},recipient_id.eq.${partnerId}),and(sender_id.eq.${partnerId},recipient_id.eq.${userId})`)
     .order("created_at", { ascending: true })
     .limit(500);
 
@@ -203,6 +173,25 @@ export async function getConversation(username: string): Promise<{
     .filter((r: any) => !((r.deleted_for ?? []) as string[]).includes(userId))
     .map((r: any) => {
       const deleted = r.deleted_at !== null;
+      const attRow = {
+        attachment_path: r.attachment_path,
+        attachment_iv: r.attachment_iv,
+        attachment_name: r.attachment_name,
+        attachment_kind: r.attachment_kind,
+        attachment_mime: r.attachment_mime,
+        attachment_size: r.attachment_size,
+      };
+      let attachment: DMAttachment | null = null;
+      if (attRow.attachment_path && attRow.attachment_iv) {
+        attachment = {
+          path: attRow.attachment_path,
+          iv: attRow.attachment_iv,
+          name: attRow.attachment_name ?? "",
+          kind: (attRow.attachment_kind ?? "file") as DMAttachment["kind"],
+          mime: attRow.attachment_mime ?? "application/octet-stream",
+          size: attRow.attachment_size ?? 0,
+        };
+      }
       return {
         id: r.id as string,
         sender_id: r.sender_id as string,
@@ -214,7 +203,7 @@ export async function getConversation(username: string): Promise<{
         iv: r.iv as string,
         body: null,
         deleted,
-        attachment: toAttachment(r as unknown as AttachmentRow),
+        attachment,
       };
     });
 
@@ -237,7 +226,6 @@ export async function getConversation(username: string): Promise<{
   };
 }
 
-/** Send an encrypted message */
 export async function sendDirectMessage(data: {
   recipientId: string;
   ciphertext: string;
@@ -267,7 +255,6 @@ export async function sendDirectMessage(data: {
   if (error) throw new Error(error.message);
 }
 
-/** Delete a message for me or everyone */
 export async function deleteDirectMessage(data: {
   messageId: string;
   scope: "me" | "everyone";
@@ -288,7 +275,7 @@ export async function deleteDirectMessage(data: {
       .select("deleted_for")
       .eq("id", data.messageId)
       .maybeSingle();
-    const existing = (msg?.deleted_for ?? []) as string[];
+    const existing = ((msg as any)?.deleted_for ?? []) as string[];
     if (!existing.includes(user.id)) {
       const { error } = await supabase
         .from("direct_messages")
