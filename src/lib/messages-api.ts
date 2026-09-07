@@ -4,8 +4,8 @@
  * Security is enforced by Postgres RLS policies on direct_messages and dm_public_keys.
  *
  * NOTE: This file is named messages-api.ts (not messages.client.ts) because
- * TanStack Start's import-protection plugin blocks **/*.client.* files from
- * being imported in server-rendered route files.
+ * TanStack Start's import-protection plugin blocks files with a .client suffix
+ * from being imported in server-rendered route files.
  */
 import { supabase } from "@/integrations/supabase/client";
 
