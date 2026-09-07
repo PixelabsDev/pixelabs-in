@@ -6,7 +6,7 @@ import { Lock, MessagesSquare } from "lucide-react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { listConversations, listMessageablePeople } from "@/lib/messages.functions";
+import { listConversations, listMessageablePeople } from "@/lib/messages.client";
 import { decryptFromPeer } from "@/lib/e2ee";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 
