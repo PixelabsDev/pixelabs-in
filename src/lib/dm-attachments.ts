@@ -1,7 +1,6 @@
 import { encryptBytesForPeer, encryptForPeer } from "@/lib/e2ee";
 import { uploadMedia } from "@/lib/media-upload";
-import { createDmUpload } from "@/lib/messages.functions";
-import type { DMAttachment, PublicJwk } from "@/lib/messages.functions";
+import type { DMAttachment, PublicJwk } from "@/lib/messages.client";
 
 export const MAX_DM_FILE_BYTES = 50 * 1024 * 1024;
 
@@ -25,8 +24,6 @@ export async function uploadEncryptedAttachment(
   if (file.size > MAX_DM_FILE_BYTES) throw new Error("File is too large (max 50 MB).");
 
   const { blob, iv } = await encryptBytesForPeer(partnerKey as JsonWebKey, await file.arrayBuffer());
-  // Confirms the recipient is allowed to receive files before anything uploads.
-  await createDmUpload({ data: { recipientId, size: blob.size } });
 
   const { id } = await uploadMedia(blob, {
     name: "attachment",
