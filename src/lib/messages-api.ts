@@ -160,7 +160,7 @@ export async function getConversation(username: string): Promise<{
   const partnerId = (partner as any).id;
 
   const [{ data: mutual }, { data: keyRow }] = await Promise.all([
-    supabase.rpc("is_mutual_follow", { _a: userId, _b: partnerId }),
+    supabase.rpc("is_mutual_follow", { user_a: userId, user_b: partnerId }),
     supabase.from("dm_public_keys").select("public_key").eq("user_id", partnerId).maybeSingle(),
   ]);
 
