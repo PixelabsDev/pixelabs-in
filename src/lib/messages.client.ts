@@ -1,0 +1,294 @@
+/**
+ * Client-side messaging — bypasses Azure SWA server functions entirely.
+ * Uses the browser Supabase client with RLS for all operations.
+ * Security is enforced by Postgres RLS policies on direct_messages and dm_public_keys.
+ */
+import { supabase } from "@/integrations/supabase/client";
+
+export interface PublicJwk {
+  kty: string;
+  crv?: string;
+  x?: string;
+  y?: string;
+  ext?: boolean;
+  key_ops?: string[];
+}
+
+export interface DMPartner {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  verified: boolean;
+}
+
+export interface DMConversation {
+  partner: DMPartner;
+  partner_public_key: PublicJwk | null;
+  last_message: string | null;
+  last_ciphertext: string;
+  last_iv: string;
+  last_e2ee: boolean;
+  last_at: string;
+  unread: number;
+}
+
+export interface DMAttachment {
+  path: string;
+  iv: string;
+  name: string;
+  kind: "image" | "video" | "audio" | "pdf" | "file";
+  mime: string;
+  size: number;
+}
+
+export interface DMMessage {
+  id: string;
+  sender_id: string;
+  created_at: string;
+  read_at: string | null;
+  e2ee: boolean;
+  ciphertext: string;
+  iv: string;
+  body: string | null;
+  deleted: boolean;
+  attachment: DMAttachment | null;
+}
+
+const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
+
+type AttachmentRow = {
+  attachment_path: string | null;
+  attachment_iv: string | null;
+  attachment_name: string | null;
+  attachment_kind: string | null;
+  attachment_mime: string | null;
+  attachment_size: number | null;
+};
+
+function toAttachment(row: AttachmentRow): DMAttachment | null {
+  if (!row.attachment_path || !row.attachment_iv) return null;
+  return {
+    path: row.attachment_path,
+    iv: row.attachment_iv,
+    name: row.attachment_name ?? "",
+    kind: (row.attachment_kind ?? "file") as DMAttachment["kind"],
+    mime: row.attachment_mime ?? "application/octet-stream",
+    size: row.attachment_size ?? 0,
+  };
+}
+
+/** Get current user's ID from Supabase session */
+async function getCurrentUserId(): Promise<string> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+  return user.id;
+}
+
+/** Publishes this device's public key so others can encrypt messages to me. */
+export async function publishDmPublicKey(publicKey: PublicJwk): Promise<{ ok: boolean }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+  const { error } = await supabase
+    .from("dm_public_keys")
+    .upsert(
+      { user_id: user.id, public_key: publicKey as never, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" },
+    );
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+
+/** People the signed-in user can message: mutual follows only. */
+export async function listMessageablePeople(): Promise<DMPartner[]> {
+  const userId = await getCurrentUserId();
+  const [following, followers] = await Promise.all([
+    supabase.from("follows").select("following_id").eq("follower_id", userId),
+    supabase.from("follows").select("follower_id").eq("following_id", userId),
+  ]);
+  const followingIds = new Set((following.data ?? []).map((r) => r.following_id));
+  const mutual = (followers.data ?? [])
+    .map((r) => r.follower_id)
+    .filter((id) => followingIds.has(id));
+  if (!mutual.length) return [];
+  const { data } = await supabase.from("profiles").select(PROFILE_COLUMNS).in("id", mutual);
+  return (data ?? []) as DMPartner[];
+}
+
+/** List all conversations with last message preview */
+export async function listConversations(): Promise<DMConversation[]> {
+  const userId = await getCurrentUserId();
+  const { data } = await supabase
+    .from("direct_messages")
+    .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
+    .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  const rows = (data ?? []).filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId));
+  const byPartner = new Map<string, { last: (typeof rows)[number]; unread: number }>();
+  for (const row of rows) {
+    const partnerId = row.sender_id === userId ? row.recipient_id : row.sender_id;
+    const entry = byPartner.get(partnerId) ?? { last: row, unread: 0 };
+    if (row.recipient_id === userId && !row.read_at) entry.unread += 1;
+    byPartner.set(partnerId, entry);
+  }
+  if (!byPartner.size) return [];
+
+  const partnerIds = Array.from(byPartner.keys());
+  const [{ data: profiles }, { data: keys }] = await Promise.all([
+    supabase.from("profiles").select(PROFILE_COLUMNS).in("id", partnerIds),
+    supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
+  ]);
+  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p as DMPartner]));
+  const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as unknown as PublicJwk]));
+
+  const conversations = Array.from(byPartner.entries()).map(([partnerId, entry]) => ({
+    partner:
+      profileMap.get(partnerId) ??
+      ({ id: partnerId, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
+    partner_public_key: keyMap.get(partnerId) ?? null,
+    last_message: entry.last.deleted_at ? "This message was deleted" : null,
+    last_ciphertext: entry.last.deleted_at ? "" : entry.last.ciphertext,
+    last_iv: entry.last.deleted_at ? "" : entry.last.iv,
+    last_e2ee: entry.last.deleted_at ? false : entry.last.e2ee,
+    last_at: entry.last.created_at,
+    unread: entry.unread,
+  }));
+  return conversations.sort((a, b) => (a.last_at < b.last_at ? 1 : -1));
+}
+
+/** Get conversation with a specific user by username */
+export async function getConversation(username: string): Promise<{
+  partner: DMPartner | null;
+  canMessage: boolean;
+  partnerPublicKey: PublicJwk | null;
+  messages: DMMessage[];
+}> {
+  const userId = await getCurrentUserId();
+
+  const { data: partner } = await supabase
+    .from("profiles")
+    .select(PROFILE_COLUMNS)
+    .eq("username", username)
+    .maybeSingle();
+
+  if (!partner)
+    return {
+      partner: null,
+      canMessage: false,
+      partnerPublicKey: null,
+      messages: [],
+    };
+
+  const [{ data: mutual }, { data: keyRow }] = await Promise.all([
+    supabase.rpc("is_mutual_follow", { _a: userId, _b: partner.id }),
+    supabase.from("dm_public_keys").select("public_key").eq("user_id", partner.id).maybeSingle(),
+  ]);
+
+  const { data: allRows } = await supabase
+    .from("direct_messages")
+    .select(
+      `id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at, attachment_path, attachment_iv, attachment_name, attachment_kind, attachment_mime, attachment_size`,
+    )
+    .or(`and(sender_id.eq.${userId},recipient_id.eq.${partner.id}),and(sender_id.eq.${partner.id},recipient_id.eq.${userId})`)
+    .order("created_at", { ascending: true })
+    .limit(500);
+
+  const messages: DMMessage[] = (allRows ?? [])
+    .filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId))
+    .map((r) => {
+      const deleted = r.deleted_at !== null;
+      return {
+        id: r.id,
+        sender_id: r.sender_id,
+        created_at: r.created_at,
+        read_at: r.read_at,
+        e2ee: r.e2ee,
+        ciphertext: r.ciphertext,
+        iv: r.iv,
+        body: r.e2ee ? null : null, // legacy non-E2EE messages would need server decryption
+        deleted,
+        attachment: toAttachment(r as AttachmentRow),
+      };
+    });
+
+  // Mark received messages as read
+  const unreadIds = messages
+    .filter((m) => m.recipient_id === userId && !m.read_at && !m.deleted)
+    .map((m) => m.id);
+  if (unreadIds.length) {
+    await supabase
+      .from("direct_messages")
+      .update({ read_at: new Date().toISOString() })
+      .in("id", unreadIds);
+  }
+
+  return {
+    partner: partner as DMPartner,
+    canMessage: mutual === true,
+    partnerPublicKey: (keyRow?.public_key ?? null) as unknown as PublicJwk | null,
+    messages,
+  };
+}
+
+/** Send an encrypted message */
+export async function sendDirectMessage(data: {
+  recipientId: string;
+  ciphertext: string;
+  iv: string;
+  attachment?: DMAttachment | null;
+}): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const row: Record<string, unknown> = {
+    sender_id: user.id,
+    recipient_id: data.recipientId,
+    ciphertext: data.ciphertext,
+    iv: data.iv,
+    e2ee: true,
+  };
+  if (data.attachment) {
+    row.attachment_path = data.attachment.path;
+    row.attachment_iv = data.attachment.iv;
+    row.attachment_name = data.attachment.name;
+    row.attachment_kind = data.attachment.kind;
+    row.attachment_mime = data.attachment.mime;
+    row.attachment_size = data.attachment.size;
+  }
+  const { error } = await supabase.from("direct_messages").insert(row);
+  if (error) throw new Error(error.message);
+}
+
+/** Delete a message for me or everyone */
+export async function deleteDirectMessage(data: {
+  messageId: string;
+  scope: "me" | "everyone";
+}): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  if (data.scope === "everyone") {
+    const { error } = await supabase
+      .from("direct_messages")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.messageId)
+      .eq("sender_id", user.id);
+    if (error) throw new Error(error.message);
+  } else {
+    const { data: msg } = await supabase
+      .from("direct_messages")
+      .select("deleted_for")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    const existing = (msg?.deleted_for ?? []) as string[];
+    if (!existing.includes(user.id)) {
+      const { error } = await supabase
+        .from("direct_messages")
+        .update({ deleted_for: [...existing, user.id] })
+        .eq("id", data.messageId);
+      if (error) throw new Error(error.message);
+    }
+  }
+}
