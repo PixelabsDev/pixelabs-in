@@ -44,10 +44,10 @@ export const Route = createFileRoute("/u/$username")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "profile" },
-        { property: "og:url", content: `https://www.pixelabs.in/u/${params.username}` },
+        { property: "og:url", content: `https://web.pixelabs.in/u/${params.username}` },
         { name: "twitter:card", content: "summary" },
       ],
-      links: [{ rel: "canonical", href: `https://www.pixelabs.in/u/${params.username}` }],
+      links: [{ rel: "canonical", href: `https://web.pixelabs.in/u/${params.username}` }],
     };
   },
   component: PublicProfilePage,
@@ -174,11 +174,8 @@ function PublicProfilePage() {
                 size="icon"
                 variant="outline"
                 className="rounded-full"
-                onClick={async () => {
-                  const { findOrCreateConversation } = await import("@/lib/chats");
-                  const id = await findOrCreateConversation(p.username!);
-                  if (id) navigate({ to: "/chats/$conversationId", params: { conversationId: id } });
-                  else toast.error("Could not start chat.");
+                onClick={() => {
+                  navigate({ to: "/messages/$username", params: { username: p.username! } });
                 }}
                 aria-label="Message"
               >
