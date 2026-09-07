@@ -27,14 +27,14 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
-import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages.client";
+import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages-api";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
 import { uploadEncryptedAttachment } from "@/lib/dm-attachments";
 import { DmAttachment } from "@/components/DmAttachment";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 import { useCall, type CallPeer } from "@/components/CallProvider";
 import { supabase } from "@/integrations/supabase/client";
-import type { DMPartner } from "@/lib/messages.client";
+import type { DMPartner } from "@/lib/messages-api";
 
 
 function callPeer(p: DMPartner): CallPeer {
