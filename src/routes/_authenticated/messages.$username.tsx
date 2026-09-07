@@ -27,14 +27,14 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
-import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages.functions";
+import { deleteDirectMessage, getConversation, sendDirectMessage } from "@/lib/messages.client";
 import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
 import { uploadEncryptedAttachment } from "@/lib/dm-attachments";
 import { DmAttachment } from "@/components/DmAttachment";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 import { useCall, type CallPeer } from "@/components/CallProvider";
 import { supabase } from "@/integrations/supabase/client";
-import type { DMPartner } from "@/lib/messages.functions";
+import type { DMPartner } from "@/lib/messages.client";
 
 
 function callPeer(p: DMPartner): CallPeer {
@@ -47,7 +47,7 @@ function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boo
   async function remove(scope: "me" | "everyone") {
     setBusy(true);
     try {
-      await deleteDirectMessage({ data: { messageId, scope } });
+      await deleteDirectMessage({ messageId, scope });
       onDone();
       toast.success(scope === "everyone" ? "Deleted for everyone" : "Deleted for you");
     } catch (error) {
@@ -108,7 +108,7 @@ function ChatPage() {
 
   const thread = useQuery({
     queryKey: ["dm", "thread", username],
-    queryFn: () => getConversation({ data: { username } }),
+    queryFn: () => getConversation(username),
     refetchInterval: 30000,
   });
 
@@ -191,7 +191,7 @@ function ChatPage() {
     try {
       const attachment = file ? await uploadEncryptedAttachment(file, partnerKey, partner.id) : null;
       const { ciphertext, iv } = await encryptForPeer(partnerKey, body.trim());
-      await sendDirectMessage({ data: { recipientId: partner.id, ciphertext, iv, attachment } });
+      await sendDirectMessage({ recipientId: partner.id, ciphertext, iv, attachment });
       setBody("");
       setFile(null);
       if (fileRef.current) fileRef.current.value = "";
@@ -282,6 +282,15 @@ function ChatPage() {
         {thread.isPending && (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+
+        {thread.isError && (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <p className="text-sm text-muted-foreground">Could not load conversation.</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => refresh()}>
+              Try again
+            </Button>
           </div>
         )}
 
