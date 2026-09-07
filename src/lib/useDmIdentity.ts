@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { exportPublicKey } from "@/lib/e2ee";
-import { publishDmPublicKey } from "@/lib/messages.client";
-import type { PublicJwk } from "@/lib/messages.client";
+import { publishDmPublicKey } from "@/lib/messages-api";
+import type { PublicJwk } from "@/lib/messages-api";
 
 /**
  * Makes sure this device has a messaging keypair and that its public half is
