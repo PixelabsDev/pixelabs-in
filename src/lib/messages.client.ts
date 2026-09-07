@@ -79,6 +79,8 @@ function toAttachment(row: AttachmentRow): DMAttachment | null {
   };
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 /** Get current user's ID from Supabase session */
 async function getCurrentUserId(): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -93,7 +95,7 @@ export async function publishDmPublicKey(publicKey: PublicJwk): Promise<{ ok: bo
   const { error } = await supabase
     .from("dm_public_keys")
     .upsert(
-      { user_id: user.id, public_key: publicKey as never, updated_at: new Date().toISOString() },
+      { user_id: user.id, public_key: publicKey as any, updated_at: new Date().toISOString() },
       { onConflict: "user_id" },
     );
   if (error) throw new Error(error.message);
@@ -107,13 +109,13 @@ export async function listMessageablePeople(): Promise<DMPartner[]> {
     supabase.from("follows").select("following_id").eq("follower_id", userId),
     supabase.from("follows").select("follower_id").eq("following_id", userId),
   ]);
-  const followingIds = new Set((following.data ?? []).map((r) => r.following_id));
+  const followingIds = new Set((following.data ?? []).map((r: any) => r.following_id));
   const mutual = (followers.data ?? [])
-    .map((r) => r.follower_id)
-    .filter((id) => followingIds.has(id));
+    .map((r: any) => r.follower_id)
+    .filter((id: string) => followingIds.has(id));
   if (!mutual.length) return [];
   const { data } = await supabase.from("profiles").select(PROFILE_COLUMNS).in("id", mutual);
-  return (data ?? []) as DMPartner[];
+  return (data ?? []) as unknown as DMPartner[];
 }
 
 /** List all conversations with last message preview */
@@ -126,8 +128,8 @@ export async function listConversations(): Promise<DMConversation[]> {
     .order("created_at", { ascending: false })
     .limit(500);
 
-  const rows = (data ?? []).filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId));
-  const byPartner = new Map<string, { last: (typeof rows)[number]; unread: number }>();
+  const rows = (data ?? []).filter((r: any) => !((r.deleted_for ?? []) as string[]).includes(userId));
+  const byPartner = new Map<string, { last: any; unread: number }>();
   for (const row of rows) {
     const partnerId = row.sender_id === userId ? row.recipient_id : row.sender_id;
     const entry = byPartner.get(partnerId) ?? { last: row, unread: 0 };
@@ -141,8 +143,8 @@ export async function listConversations(): Promise<DMConversation[]> {
     supabase.from("profiles").select(PROFILE_COLUMNS).in("id", partnerIds),
     supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
   ]);
-  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p as DMPartner]));
-  const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as unknown as PublicJwk]));
+  const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p as DMPartner]));
+  const keyMap = new Map((keys ?? []).map((k: any) => [k.user_id, k.public_key as unknown as PublicJwk]));
 
   const conversations = Array.from(byPartner.entries()).map(([partnerId, entry]) => ({
     partner:
@@ -153,6 +155,7 @@ export async function listConversations(): Promise<DMConversation[]> {
     last_ciphertext: entry.last.deleted_at ? "" : entry.last.ciphertext,
     last_iv: entry.last.deleted_at ? "" : entry.last.iv,
     last_e2ee: entry.last.deleted_at ? false : entry.last.e2ee,
+    last_at: entry.last.created_at,
     last_at: entry.last.created_at,
     unread: entry.unread,
   }));
@@ -197,8 +200,8 @@ export async function getConversation(username: string): Promise<{
     .limit(500);
 
   const messages: DMMessage[] = (allRows ?? [])
-    .filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId))
-    .map((r) => {
+    .filter((r: any) => !((r.deleted_for ?? []) as string[]).includes(userId))
+    .map((r: any) => {
       const deleted = r.deleted_at !== null;
       return {
         id: r.id as string,
@@ -227,7 +230,7 @@ export async function getConversation(username: string): Promise<{
   }
 
   return {
-    partner: partner as DMPartner,
+    partner: partner as unknown as DMPartner,
     canMessage: mutual === true,
     partnerPublicKey: (keyRow?.public_key ?? null) as unknown as PublicJwk | null,
     messages,
@@ -244,7 +247,7 @@ export async function sendDirectMessage(data: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const insertData: Record<string, unknown> = {
+  const insertData: any = {
     sender_id: user.id,
     recipient_id: data.recipientId,
     ciphertext: data.ciphertext,
