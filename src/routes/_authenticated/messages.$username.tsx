@@ -105,7 +105,6 @@ function ChatPage() {
   const call = useCall();
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   const thread = useQuery({
     queryKey: ["dm", "thread", username],
@@ -218,9 +217,9 @@ function ChatPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-130px)] flex-col lg:h-[calc(100dvh-90px)] lg:mx-auto lg:max-w-2xl">
+    <div className="mx-auto flex h-[calc(100dvh-130px)] w-full max-w-2xl flex-col overflow-hidden lg:h-[calc(100dvh-90px)]">
       {/* — Chat Header — */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-card/95 px-3 py-2.5 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-card/95 px-3 py-2.5 backdrop-blur-md">
         <button
           type="button"
           onClick={() => navigate({ to: "/messages" })}
@@ -246,7 +245,8 @@ function ChatPage() {
             </Link>
           )}
         </div>
-        {canMessage && partner && (
+        {/* Call buttons — always show if partner exists */}
+        {partner && (
           <>
             <Button
               size="icon"
@@ -272,7 +272,7 @@ function ChatPage() {
       </header>
 
       {/* — Scrollable Messages — */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4">
+      <div className="flex-1 overflow-y-auto px-3 py-4">
         {/* Encryption notice */}
         <div className="mx-auto mb-4 flex max-w-sm items-center justify-center gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
           <Lock className="h-3 w-3 shrink-0 text-emerald-500" />
@@ -289,7 +289,7 @@ function ChatPage() {
           <p className="py-12 text-center text-sm text-muted-foreground">This profile is unavailable.</p>
         )}
 
-        {messages.length === 0 && partner && (
+        {messages.length === 0 && partner && !thread.isPending && (
           <p className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
             No messages yet. Say hello 👋
           </p>
@@ -366,81 +366,79 @@ function ChatPage() {
       </div>
 
       {/* — Input Bar — */}
-      {canMessage ? (
-        <div className="border-t border-border bg-card px-2 py-2">
-          {file && (
-            <div className="mb-2 flex items-center gap-2 rounded-xl bg-muted/60 px-2.5 py-1.5 text-xs">
-              <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{file.name}</span>
-              <button
-                type="button"
-                aria-label="Remove attachment"
-                className="text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setFile(null);
-                  if (fileRef.current) fileRef.current.value = "";
-                }}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-          <div className="flex items-end gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              className="hidden"
-              accept="image/*,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.txt,.zip"
-              onChange={(e) => {
-                const picked = e.target.files?.[0] ?? null;
-                if (picked && picked.size > 50 * 1024 * 1024) {
-                  toast.error("File is too large (max 50 MB).");
-                  e.target.value = "";
-                  return;
-                }
-                setFile(picked);
-              }}
-            />
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="Attach a file"
-              className="shrink-0 rounded-full"
-              onClick={() => fileRef.current?.click()}
-              disabled={sending}
-            >
-              <Paperclip className="h-5 w-5 text-muted-foreground" />
-            </Button>
-            <Textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="Type a message…"
-              rows={1}
-              className="min-h-[40px] flex-1 resize-none rounded-full border-border bg-background px-4 py-2 text-sm focus-visible:ring-1"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-            />
-            <Button
-              size="icon"
-              className="shrink-0 rounded-full h-10 w-10"
-              onClick={send}
-              disabled={sending || (!body.trim() && !file)}
-            >
-              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="border-t border-border bg-card px-4 py-3 text-center">
-          <p className="text-xs text-muted-foreground">
+      <div className="border-t border-border bg-card px-2 py-2">
+        {!canMessage && partner && (
+          <p className="mb-1.5 text-center text-[0.7rem] text-muted-foreground">
             You can message each other only when you both follow one another.
           </p>
+        )}
+        {file && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl bg-muted/60 px-2.5 py-1.5 text-xs">
+            <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{file.name}</span>
+            <button
+              type="button"
+              aria-label="Remove attachment"
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setFile(null);
+                if (fileRef.current) fileRef.current.value = "";
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        <div className="flex items-end gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            className="hidden"
+            accept="image/*,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.txt,.zip"
+            onChange={(e) => {
+              const picked = e.target.files?.[0] ?? null;
+              if (picked && picked.size > 50 * 1024 * 1024) {
+                toast.error("File is too large (max 50 MB).");
+                e.target.value = "";
+                return;
+              }
+              setFile(picked);
+            }}
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Attach a file"
+            className="shrink-0 rounded-full"
+            onClick={() => fileRef.current?.click()}
+            disabled={sending || !canMessage}
+          >
+            <Paperclip className="h-5 w-5 text-muted-foreground" />
+          </Button>
+          <Textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={canMessage ? "Type a message…" : "Follow each other to start messaging…"}
+            rows={1}
+            disabled={!canMessage}
+            className="min-h-[40px] flex-1 resize-none rounded-full border-border bg-background px-4 py-2 text-sm focus-visible:ring-1 disabled:opacity-50"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && canMessage) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <Button
+            size="icon"
+            className="shrink-0 rounded-full h-10 w-10"
+            onClick={send}
+            disabled={sending || !canMessage || (!body.trim() && !file)}
+          >
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
+          </Button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
