@@ -7,7 +7,7 @@ const ITEMS = [
   { to: "/explore", label: "Explore", icon: Compass, exact: false },
   { to: "/people", label: "People", icon: UserRoundSearch, exact: false },
   { to: "/new", label: "Create", icon: PlusCircle, exact: false },
-  { to: "/chats", label: "Chats", icon: MessageCircle, exact: false },
+  { to: "/messages", label: "Messages", icon: MessageCircle, exact: false },
   { to: "/notifications", label: "Alerts", icon: Bell, exact: false },
   { to: "/profile", label: "You", icon: UserRound, exact: false },
 ] as const;
