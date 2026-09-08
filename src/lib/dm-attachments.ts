@@ -1,5 +1,6 @@
-import { encryptBytesForPeer, encryptForPeer } from "@/lib/e2ee";
-import { uploadMedia } from "@/lib/media-upload";
+import { encryptBytesForPeer, encryptForPeer, decryptBytesFromPeer } from "@/lib/e2ee";
+import { uploadMedia, downloadMedia } from "@/lib/media-upload";
+import { supabase } from "@/integrations/supabase/client";
 import type { DMAttachment, PublicJwk } from "@/lib/messages-api";
 
 export const MAX_DM_FILE_BYTES = 50 * 1024 * 1024;
@@ -13,8 +14,8 @@ export function attachmentKind(mime: string, fileName: string): DMAttachment["ki
 }
 
 /**
- * Encrypts a file in the browser, uploads the ciphertext with a short-lived
- * signed URL and returns the metadata to attach to a message.
+ * Encrypts a file in the browser, uploads the ciphertext to Supabase Storage
+ * (dm-attachments bucket) and returns the metadata to attach to a message.
  */
 export async function uploadEncryptedAttachment(
   file: File,
@@ -31,7 +32,7 @@ export async function uploadEncryptedAttachment(
     visibility: "private",
     preEncrypted: true,
   });
-  const path = `drive:${id}`;
+  const path = `storage:${id}`;
 
   const sealedName = await encryptForPeer(partnerKey as JsonWebKey, file.name);
 
@@ -43,4 +44,39 @@ export async function uploadEncryptedAttachment(
     mime: file.type || "application/octet-stream",
     size: file.size,
   };
+}
+
+/**
+ * Downloads an encrypted attachment from Supabase Storage and decrypts it.
+ * Returns the decrypted Blob ready for display or download.
+ */
+export async function downloadEncryptedAttachment(
+  attachment: DMAttachment,
+  partnerKey: PublicJwk,
+): Promise<Blob> {
+  // path format: "storage:userId/uuid"
+  const storagePath = attachment.path.startsWith("storage:")
+    ? attachment.path.slice(8)
+    : attachment.path;
+
+  const encryptedBlob = await downloadMedia(storagePath);
+  const decrypted = await decryptBytesFromPeer(
+    partnerKey as JsonWebKey,
+    await encryptedBlob.arrayBuffer(),
+    attachment.iv,
+  );
+  if (!decrypted) throw new Error("Decryption failed — key mismatch");
+  return new Blob([decrypted], { type: attachment.mime });
+}
+
+/**
+ * Decrypts the attachment filename (sealed with the peer's public key).
+ */
+export async function decryptAttachmentName(
+  sealedName: string,
+  partnerKey: PublicJwk,
+): Promise<string> {
+  const [ciphertext, iv] = sealedName.split(".");
+  const { decryptFromPeer } = await import("@/lib/e2ee");
+  return (await decryptFromPeer(partnerKey as JsonWebKey, ciphertext, iv)) ?? "attachment";
 }
