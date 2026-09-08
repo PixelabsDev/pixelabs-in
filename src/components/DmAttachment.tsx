@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { decryptBytesFromPeer, decryptFromPeer } from "@/lib/e2ee";
-import { getDmAttachmentUrl } from "@/lib/messages.functions";
-import type { DMAttachment, PublicJwk } from "@/lib/messages.functions";
+import { decryptFromPeer } from "@/lib/e2ee";
+import { downloadEncryptedAttachment, decryptAttachmentName } from "@/lib/dm-attachments";
+import type { DMAttachment, PublicJwk } from "@/lib/messages-api";
 
 function prettySize(bytes: number) {
   if (!bytes) return "";
@@ -17,12 +17,11 @@ function prettySize(bytes: number) {
 
 /**
  * Renders an end-to-end encrypted attachment: the ciphertext is downloaded
- * with a short-lived signed URL and decrypted in the browser, then shown from
+ * directly from Supabase Storage and decrypted in the browser, then shown from
  * an in-memory blob URL. PDFs open in an in-app viewer (the browser's built-in
  * PDF engine) so nothing ever leaves the device unencrypted.
  */
 export function DmAttachment({
-  messageId,
   attachment,
   partnerKey,
   mine,
@@ -49,9 +48,7 @@ export function DmAttachment({
       const plain = await decryptFromPeer(partnerKey as JsonWebKey | null, ct, iv);
       if (!cancelled && plain) setName(plain);
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [attachment.name, partnerKey]);
 
   useEffect(
@@ -65,13 +62,8 @@ export function DmAttachment({
     if (url || loading) return;
     setLoading(true);
     try {
-      const { url: signed } = await getDmAttachmentUrl({ data: { messageId } });
-      const response = await fetch(signed);
-      if (!response.ok) throw new Error("Download failed.");
-      const sealed = await response.arrayBuffer();
-      const opened = await decryptBytesFromPeer(partnerKey as JsonWebKey | null, sealed, attachment.iv);
-      if (!opened) throw new Error("This file can only be opened on the device it was sent to.");
-      const blobUrl = URL.createObjectURL(new Blob([opened], { type: attachment.mime }));
+      const blob = await downloadEncryptedAttachment(attachment, partnerKey as PublicJwk);
+      const blobUrl = URL.createObjectURL(blob);
       urlRef.current = blobUrl;
       setUrl(blobUrl);
     } catch (error) {
@@ -85,7 +77,7 @@ export function DmAttachment({
   useEffect(() => {
     if (autoLoad) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoLoad, messageId, partnerKey]);
+  }, [autoLoad, attachment, partnerKey]);
 
   const meta = `${attachment.kind.toUpperCase()} · ${prettySize(attachment.size)}`;
 
