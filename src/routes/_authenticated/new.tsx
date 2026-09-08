@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
+import { HtmlEditor } from "@/components/HtmlEditor";
 import { uniqueSlug } from "@/lib/slug";
 import { toast } from "sonner";
 import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
@@ -29,7 +30,7 @@ interface Category {
   name: string;
 }
 
-const STARTER = `# Welcome to your story
+const MD_STARTER = `# Welcome to your story
 
 Open with a strong hook — a question, a bold claim, or a vivid scene. Tell readers why this matters in the first two sentences.
 
@@ -55,15 +56,44 @@ Sub-headings make long reads scannable. Try to cover:
 End with a takeaway or a question for your readers.
 `;
 
+const HTML_STARTER = `<h1>Welcome to your story</h1>
+
+<p>Open with a strong hook — a question, a bold claim, or a vivid scene. Tell readers why this matters in the first two sentences.</p>
+
+<h2>Why this topic matters</h2>
+
+<p>Use short paragraphs. Mix in <strong>bold</strong> for emphasis and <em>italics</em> for nuance. Aim for clarity over cleverness.</p>
+
+<h2>Break it into sections</h2>
+
+<p>Sub-headings make long reads scannable. Try to cover:</p>
+
+<ul>
+  <li>The problem you're exploring</li>
+  <li>What you discovered</li>
+  <li>Why the reader should care</li>
+  <li>What to do next</li>
+</ul>
+
+<blockquote>The best blog posts feel like a great conversation — they take you somewhere new and leave you smarter for it.</blockquote>
+
+<hr />
+
+<h2>Wrap it up</h2>
+
+<p>End with a takeaway or a question for your readers.</p>
+`;
+
 function NewPost() {
   const navigate = useNavigate();
   const [categories, setCategories] = useState<Category[]>([]);
   const [title, setTitle] = useState("");
   const [excerpt, setExcerpt] = useState("");
-  const [content, setContent] = useState(STARTER);
+  const [content, setContent] = useState(MD_STARTER);
   const [cover, setCover] = useState("");
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [editorMode, setEditorMode] = useState<"markdown" | "html">("markdown");
 
   // Draft handed over from a short post via "Expand to article".
   useEffect(() => {
@@ -90,6 +120,19 @@ function NewPost() {
     () => content.trim().split(/\s+/).filter(Boolean).length,
     [content],
   );
+
+  function switchEditorMode(mode: "markdown" | "html") {
+    if (mode === editorMode) return;
+    if (content.trim() && content !== MD_STARTER && content !== HTML_STARTER) {
+      const confirmed = window.confirm(
+        `Switching to ${mode === "html" ? "HTML" : "Markdown"} mode will keep your current content as-is. The editor toolbar will change. Continue?`
+      );
+      if (!confirmed) return;
+    } else {
+      setContent(mode === "html" ? HTML_STARTER : MD_STARTER);
+    }
+    setEditorMode(mode);
+  }
 
   async function uploadCover(file: File) {
     const okTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
@@ -235,7 +278,40 @@ function NewPost() {
           />
         </div>
 
-        <MarkdownEditor value={content} onChange={setContent} cover={cover} />
+        {/* Editor mode toggle */}
+        <div className="flex items-center gap-2">
+          <Label className="text-sm">Editor:</Label>
+          <div className="inline-flex rounded-md border border-border bg-card p-0.5">
+            <button
+              type="button"
+              onClick={() => switchEditorMode("markdown")}
+              className={`rounded px-3 py-1 text-sm font-medium transition-colors ${
+                editorMode === "markdown"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Markdown
+            </button>
+            <button
+              type="button"
+              onClick={() => switchEditorMode("html")}
+              className={`rounded px-3 py-1 text-sm font-medium transition-colors ${
+                editorMode === "html"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              HTML
+            </button>
+          </div>
+        </div>
+
+        {editorMode === "markdown" ? (
+          <MarkdownEditor value={content} onChange={setContent} cover={cover} />
+        ) : (
+          <HtmlEditor value={content} onChange={setContent} cover={cover} />
+        )}
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => navigate({ to: "/" })}>
