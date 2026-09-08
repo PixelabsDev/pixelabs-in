@@ -46,6 +46,11 @@ export async function sendSignal(peerId: string, signal: CallSignal) {
   await channel.send({ type: "broadcast", event: EVENT, payload: signal });
 }
 
+/**
+ * Fallback STUN-only servers used if the server lookup fails.
+ * STUN handles NAT traversal on open/normal networks.
+ * For strict firewalls, configure TURN via env vars.
+ */
 export const ICE_SERVERS: RTCIceServer[] = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
 ];
@@ -53,7 +58,7 @@ export const ICE_SERVERS: RTCIceServer[] = [
 let icePromise: Promise<RTCIceServer[]> | null = null;
 
 /**
- * Resolve ICE servers (STUN + TURN relay) once per session.
+ * Resolve ICE servers (STUN + optional TURN) once per session.
  * Falls back to STUN-only if the lookup fails, so calls still work on open networks.
  */
 export function loadIceServers(): Promise<RTCIceServer[]> {
@@ -65,4 +70,3 @@ export function loadIceServers(): Promise<RTCIceServer[]> {
   icePromise = next;
   return next;
 }
-
