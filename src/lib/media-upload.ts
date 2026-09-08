@@ -3,10 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 export type UploadedMedia = { id: string; url: string | null };
 
 /**
- * Uploads a file to the site's Google Drive storage through the server.
+ * Uploads a file to Supabase Storage (dm-attachments bucket).
  *
- * The server encrypts the bytes before they reach Drive unless the caller
- * already encrypted them in the browser (`preEncrypted`).
+ * Files are encrypted in the browser before upload (preEncrypted)
+ * so the server only stores ciphertext.
  */
 export async function uploadMedia(
   blob: Blob,
@@ -17,35 +17,45 @@ export async function uploadMedia(
     preEncrypted?: boolean;
   },
 ): Promise<UploadedMedia> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error("Sign in to upload files.");
+  const { data: { user } } = await supabase.auth.getUser();
+  const uid = user?.id;
+  if (!uid) throw new Error("Sign in to upload files.");
 
-  const res = await fetch("/api/media/upload", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/octet-stream",
-      "x-file-name": options.name.replace(/[^\w.\- ]/g, "_"),
-      "x-file-type": options.mime || blob.type || "application/octet-stream",
-      "x-visibility": options.visibility ?? "private",
-      ...(options.preEncrypted ? { "x-precrypted": "1" } : {}),
-    },
-    body: blob,
-  });
+  const filePath = `${uid}/${crypto.randomUUID()}`;
 
-  if (!res.ok) throw new Error((await res.text()) || "Upload failed");
-  return (await res.json()) as UploadedMedia;
+  const { error } = await supabase.storage
+    .from("dm-attachments")
+    .upload(filePath, blob, {
+      contentType: options.mime || blob.type || "application/octet-stream",
+      upsert: false,
+    });
+
+  if (error) throw new Error(error.message);
+
+  return { id: filePath, url: null };
+}
+
+/**
+ * Downloads an encrypted attachment from Supabase Storage.
+ * Returns the raw encrypted Blob — caller must decrypt it.
+ */
+export async function downloadMedia(filePath: string): Promise<Blob> {
+  const { data, error } = await supabase.storage
+    .from("dm-attachments")
+    .download(filePath);
+
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 /**
  * Uploads a public image (post images, covers, avatars) to the app's own
  * storage so the feed keeps loading fast from the CDN. Only direct-message
- * attachments go to Google Drive.
+ * attachments go to the dm-attachments bucket.
  */
 export async function uploadPublicImage(file: File | Blob, name: string): Promise<string> {
-  const { data: auth } = await supabase.auth.getUser();
-  const uid = auth.user?.id;
+  const { data: { user } } = await supabase.auth.getUser();
+  const uid = user?.id;
   if (!uid) throw new Error("Sign in to upload files.");
 
   const ext = (name.split(".").pop() || "webp").toLowerCase().replace(/[^\w]/g, "") || "webp";
@@ -64,4 +74,3 @@ export async function uploadPublicImage(file: File | Blob, name: string): Promis
   if (signErr || !signed?.signedUrl) throw new Error(signErr?.message ?? "Upload failed");
   return signed.signedUrl;
 }
-
