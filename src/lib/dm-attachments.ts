@@ -1,6 +1,5 @@
-import { encryptBytesForPeer, encryptForPeer, decryptBytesFromPeer } from "@/lib/e2ee";
+import { encryptBytesForPeer, encryptForPeer, decryptBytesFromPeer, decryptFromPeer } from "@/lib/e2ee";
 import { uploadMedia, downloadMedia } from "@/lib/media-upload";
-import { supabase } from "@/integrations/supabase/client";
 import type { DMAttachment, PublicJwk } from "@/lib/messages-api";
 
 export const MAX_DM_FILE_BYTES = 50 * 1024 * 1024;
@@ -54,7 +53,6 @@ export async function downloadEncryptedAttachment(
   attachment: DMAttachment,
   partnerKey: PublicJwk,
 ): Promise<Blob> {
-  // path format: "storage:userId/uuid"
   const storagePath = attachment.path.startsWith("storage:")
     ? attachment.path.slice(8)
     : attachment.path;
@@ -77,6 +75,5 @@ export async function decryptAttachmentName(
   partnerKey: PublicJwk,
 ): Promise<string> {
   const [ciphertext, iv] = sealedName.split(".");
-  const { decryptFromPeer } = await import("@/lib/e2ee");
   return (await decryptFromPeer(partnerKey as JsonWebKey, ciphertext, iv)) ?? "attachment";
 }
