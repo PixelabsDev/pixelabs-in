@@ -19,8 +19,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <LeftNav />
       </aside>
 
-      {/* Main content */}
-      <main className="min-h-screen pb-14 lg:pb-0">{children}</main>
+      {/* Main content — extra bottom padding on mobile for fixed bottom nav */}
+      <main className="min-h-[calc(100vh-3.5rem)] pb-20 lg:pb-6">{children}</main>
 
       {/* Right sidebar — desktop only, lazy loaded */}
       <aside className="hidden lg:block lg:border-l lg:border-border">
