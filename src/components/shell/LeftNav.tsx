@@ -1,6 +1,20 @@
-import { Link } from "@tanstack/react-router";
-import { Home, Compass, Search, Newspaper, Bell, Bookmark, MessageCircle, UserRound, UserRoundSearch, Shield, PenLine, Sparkles } from "lucide-react";
+import { Link, useLocation } from "@tanstack/react-router";
+import {
+  Home,
+  Compass,
+  Search,
+  Newspaper,
+  Bell,
+  Bookmark,
+  MessageCircle,
+  UserRound,
+  UserRoundSearch,
+  Sparkles,
+  PenLine,
+  Shield,
+} from "lucide-react";
 import { useAuth } from "@/lib/useAuth";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export const NAV_ITEMS = [
@@ -16,39 +30,50 @@ export const NAV_ITEMS = [
   { to: "/profile", label: "Profile", icon: UserRound, exact: false },
 ] as const;
 
-
 export function LeftNav() {
   const { isAdmin } = useAuth();
+  const pathname = useLocation().pathname;
 
   return (
-    <nav className="sticky top-[73px] flex max-h-[calc(100vh-89px)] flex-col gap-1 overflow-y-auto pb-6">
-      {NAV_ITEMS.map((item) => (
-        <Link
-          key={item.to}
-          to={item.to}
-          activeOptions={{ exact: item.exact }}
-          className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.95rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:text-foreground"
-        >
-          <item.icon className="h-[18px] w-[18px] shrink-0" />
-          <span className="truncate">{item.label}</span>
-        </Link>
-      ))}
+    <nav className="sticky top-14 flex h-[calc(100vh-3.5rem)] w-full flex-col gap-0.5 overflow-y-auto p-3" aria-label="Primary navigation">
+      {NAV_ITEMS.map((item) => {
+        const active = item.exact ? pathname === item.to : pathname.startsWith(item.to);
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+              active
+                ? "bg-primary/10 font-medium text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Icon className="h-[18px] w-[18px] shrink-0" />
+            <span className="truncate">{item.label}</span>
+          </Link>
+        );
+      })}
 
       {isAdmin && (
         <Link
           to="/admin"
-          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.95rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:text-foreground"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Shield className="h-[18px] w-[18px] shrink-0" />
-          <span className="truncate">Admin</span>
+          <span>Admin</span>
         </Link>
       )}
 
-      <Button asChild className="mt-4 h-11 w-full gap-2 rounded-xl">
-        <Link to="/new">
-          <PenLine className="h-4 w-4" /> Write article
-        </Link>
-      </Button>
+      <div className="mt-3 px-1">
+        <Button asChild className="w-full">
+          <Link to="/new">
+            <PenLine className="mr-1.5 h-4 w-4" />
+            Write article
+          </Link>
+        </Button>
+      </div>
     </nav>
   );
 }
