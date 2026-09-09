@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AppShell } from "@/components/shell/AppShell";
 import { Composer } from "@/components/Composer";
 import { FeedCard } from "@/components/FeedCard";
 import { fetchCategories, fetchFeed, type FeedTab } from "@/lib/feed";
@@ -71,10 +70,10 @@ function Index() {
     queryFn: () => fetchFeed(tab, activeCategory?.id ?? null),
   });
 
-
   return (
-    <AppShell>
-      <div className="sticky top-[57px] z-20 -mx-4 mb-4 border-b border-border bg-background/90 px-4 backdrop-blur-md lg:-mx-2 lg:px-2">
+    <div className="px-4">
+      {/* Sticky tab bar + category chips */}
+      <div className="sticky top-14 z-20 -mx-4 mb-4 border-b border-border bg-background/90 px-4 backdrop-blur-md lg:top-14">
         <div className="flex gap-1">
           {TABS.map((t) => (
             <Link
@@ -125,7 +124,7 @@ function Index() {
           <FeedCard key={`${item.kind}-${item.id}`} item={item} priority={i === 0} />
         ))}
       </div>
-    </AppShell>
+    </div>
   );
 }
 
