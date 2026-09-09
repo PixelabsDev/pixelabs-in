@@ -1,5 +1,5 @@
 @import "tailwindcss" source(none);
-@source "../src";
+@source "..";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
@@ -95,6 +95,13 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
+  }
+}
+
+/* Desktop: hide mobile bottom nav (belt-and-suspenders with lg:hidden) */
+@media (min-width: 1024px) {
+  nav[aria-label="Mobile navigation"] {
+    display: none !important;
   }
 }
 
