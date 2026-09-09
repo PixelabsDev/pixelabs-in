@@ -1,36 +1,33 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { LeftNav } from "@/components/shell/LeftNav";
-import { RightSidebar } from "@/components/shell/RightSidebar";
 
-// Push permission prompt is post-paint UI; keep it out of the first bundle.
-const PushPrompt = lazy(() =>
-  import("@/components/PushPrompt").then((m) => ({ default: m.PushPrompt })),
-);
-
-const LocationConsent = lazy(() =>
-  import("@/components/LocationConsent").then((m) => ({ default: m.LocationConsent })),
+// Lazy-loaded post-paint components (kept out of the first bundle)
+const RightSidebar = lazy(() =>
+  import("@/components/shell/RightSidebar").then((m) => ({ default: m.RightSidebar })),
 );
 
 /**
- * Three-column app shell: left navigation, centre canvas, right context panel.
- * Below `lg` it collapses to a single column (bottom nav lives in the root).
+ * Responsive app shell:
+ * - Mobile (< lg): single column, bottom nav lives in __root.tsx
+ * - Desktop (≥ lg): three-column grid — LeftNav | content | RightSidebar
  */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 pb-24 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-6 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
-      <div className="hidden lg:block">
+    <div className="mx-auto w-full max-w-7xl lg:grid lg:grid-cols-[220px_minmax(0,1fr)_300px]">
+      {/* Left sidebar — desktop only */}
+      <aside className="hidden lg:block lg:border-r lg:border-border">
         <LeftNav />
-      </div>
-      <main className="min-w-0 pt-4">
+      </aside>
+
+      {/* Main content */}
+      <main className="min-h-screen pb-14 lg:pb-0">{children}</main>
+
+      {/* Right sidebar — desktop only, lazy loaded */}
+      <aside className="hidden lg:block lg:border-l lg:border-border">
         <Suspense fallback={null}>
-          <PushPrompt />
-          <LocationConsent />
+          <RightSidebar />
         </Suspense>
-        {children}
-      </main>
-      <div className="hidden xl:block">
-        <RightSidebar />
-      </div>
+      </aside>
     </div>
   );
 }
