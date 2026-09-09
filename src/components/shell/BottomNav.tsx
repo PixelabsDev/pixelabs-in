@@ -16,6 +16,7 @@ export function BottomNav() {
   return (
     <nav
       className="fixed bottom-0 left-0 z-50 flex w-full items-center justify-around border-t border-border bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden"
+      style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}
       aria-label="Mobile navigation"
     >
       {items.map((item) => {
