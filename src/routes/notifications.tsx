@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { Heart, MessageCircle, UserPlus, Repeat2 } from "lucide-react";
-import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
@@ -41,7 +40,11 @@ async function fetchActivity(uid: string): Promise<Activity[]> {
   const noteIds = (myNotes ?? []).map((n) => n.id);
   const bodyById = new Map((myNotes ?? []).map((n) => [n.id, n.body]));
 
-  const [likes, replies, reposts, follows] = await Promise.all([
+  const { data: myPosts } = await supabase.from("posts").select("id, title").eq("author_id", uid);
+  const postIds = (myPosts ?? []).map((p) => p.id);
+  const postTitleById = new Map((myPosts ?? []).map((p) => [p.id, p.title]));
+
+  const [likes, replies, reposts, follows, comments] = await Promise.all([
     noteIds.length
       ? supabase.from("note_likes").select("note_id, user_id, created_at").in("note_id", noteIds).order("created_at", { ascending: false }).limit(30)
       : Promise.resolve({ data: [] as { note_id: string; user_id: string; created_at: string }[] }),
@@ -52,6 +55,9 @@ async function fetchActivity(uid: string): Promise<Activity[]> {
       ? supabase.from("reposts").select("id, note_id, user_id, created_at").in("note_id", noteIds).order("created_at", { ascending: false }).limit(30)
       : Promise.resolve({ data: [] as { id: string; note_id: string | null; user_id: string; created_at: string }[] }),
     supabase.from("follows").select("follower_id, created_at").eq("following_id", uid).order("created_at", { ascending: false }).limit(30),
+    postIds.length
+      ? supabase.from("comments").select("id, post_id, author_id, content, created_at").in("post_id", postIds).order("created_at", { ascending: false }).limit(30)
+      : Promise.resolve({ data: [] as { id: string; post_id: string; author_id: string; content: string; created_at: string }[] }),
   ]);
 
   const items: Activity[] = [];
@@ -69,6 +75,11 @@ async function fetchActivity(uid: string): Promise<Activity[]> {
   });
   (follows.data ?? []).forEach((f) => {
     items.push({ id: `follow-${f.follower_id}`, kind: "follow", created_at: f.created_at, actor_id: f.follower_id, actor: null });
+  });
+  (comments.data ?? []).forEach((c) => {
+    if (c.author_id === uid) return;
+    const postTitle = postTitleById.get(c.post_id);
+    items.push({ id: `comment-${c.id}`, kind: "reply", created_at: c.created_at, actor_id: c.author_id, actor: null, preview: postTitle ? `on "${postTitle}"` : undefined, noteId: c.post_id });
   });
 
   const actorIds = Array.from(new Set(items.map((i) => i.actor_id)));
@@ -94,17 +105,15 @@ function NotificationsPage() {
 
   if (!loading && !user) {
     return (
-      <AppShell>
-        <div className="rounded-2xl border border-border bg-card p-8 text-center">
-          <p className="text-sm text-muted-foreground">Sign in to see your notifications.</p>
-          <Button asChild className="mt-3 rounded-xl"><Link to="/auth">Sign in</Link></Button>
-        </div>
-      </AppShell>
+      <div className="rounded-2xl border border-border bg-card p-8 text-center">
+        <p className="text-sm text-muted-foreground">Sign in to see your notifications.</p>
+        <Button asChild className="mt-3 rounded-xl"><Link to="/auth">Sign in</Link></Button>
+      </div>
     );
   }
 
   return (
-    <AppShell>
+    <div>
       <h1 className="mb-4 font-display text-2xl font-semibold tracking-tight">Notifications</h1>
       <PushToggle />
       <div className="space-y-2">
@@ -147,6 +156,6 @@ function NotificationsPage() {
           return <div key={a.id}>{row}</div>;
         })}
       </div>
-    </AppShell>
+    </div>
   );
 }
