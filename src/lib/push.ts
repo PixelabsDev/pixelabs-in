@@ -2,7 +2,7 @@ import { savePushSubscription, removePushSubscription } from "./push.functions";
 import { activeSwUrl } from "./pwa";
 
 export const VAPID_PUBLIC_KEY =
-  "BKGKqts2Y4ko2mcN5_z60dTwjE9V6Wbde1leIPJ-lvAuD1dEwEy3ifvNwC5oEuyfmTVBKWIb1Pp78st11L-3ruY";
+  "BAUQUUt1eRW9B9inFnrsAu2vLGufCPbMTc-DGiaqV1T-dgyCJgNQK6_l8mCmM5nWKlVOoi8lUG0U4JRlgq-yoN8";
 
 export function pushSupported(): boolean {
   return (
