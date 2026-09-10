@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { PenLine, LogOut, LogIn, UserRound, Shield, Menu } from "lucide-react";
+import { PenLine, LogOut, LogIn, UserRound, Menu } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/lib/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +9,7 @@ import { NAV_ITEMS } from "@/components/shell/LeftNav";
 import { cn } from "@/lib/utils";
 
 export function Header() {
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -53,14 +53,6 @@ export function Header() {
                   Write
                 </Link>
               </Button>
-              {isAdmin && (
-                <Button variant="ghost" size="sm" asChild>
-                  <Link to="/admin">
-                    <Shield className="mr-1.5 h-4 w-4" />
-                    Admin
-                  </Link>
-                </Button>
-              )}
               <Button variant="ghost" size="sm" onClick={signOut}>
                 <LogOut className="mr-1.5 h-4 w-4" />
                 Sign out
@@ -126,16 +118,6 @@ export function Header() {
                 </Link>
               );
             })}
-            {isAdmin && (
-              <Link
-                to="/admin"
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <Shield className="h-[18px] w-[18px] shrink-0" />
-                Admin
-              </Link>
-            )}
           </nav>
         </div>
       )}
