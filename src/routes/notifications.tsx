@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { Heart, MessageCircle, UserPlus, Repeat2 } from "lucide-react";
+import { useEffect } from "react";
+import { Heart, MessageCircle, UserPlus, Repeat2, MessageSquare } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/notifications")({
   component: NotificationsPage,
 });
 
-type Kind = "like" | "reply" | "repost" | "follow";
+type Kind = "like" | "reply" | "repost" | "follow" | "comment";
 
 interface Activity {
   id: string;
@@ -32,76 +33,93 @@ interface Activity {
   actor_id: string;
   actor: FeedAuthor | null;
   noteId?: string;
+  postId?: string;
   preview?: string;
 }
 
 async function fetchActivity(uid: string): Promise<Activity[]> {
-  const { data: myNotes } = await supabase.from("notes").select("id, body").eq("author_id", uid);
-  const noteIds = (myNotes ?? []).map((n) => n.id);
-  const bodyById = new Map((myNotes ?? []).map((n) => [n.id, n.body]));
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, kind, created_at, actor_id, note_id, post_id, preview")
+    .eq("user_id", uid)
+    .order("created_at", { ascending: false })
+    .limit(40);
 
-  const { data: myPosts } = await supabase.from("posts").select("id, title").eq("author_id", uid);
-  const postIds = (myPosts ?? []).map((p) => p.id);
-  const postTitleById = new Map((myPosts ?? []).map((p) => [p.id, p.title]));
+  if (error) throw error;
 
-  const [likes, replies, reposts, follows, comments] = await Promise.all([
-    noteIds.length
-      ? supabase.from("note_likes").select("note_id, user_id, created_at").in("note_id", noteIds).order("created_at", { ascending: false }).limit(30)
-      : Promise.resolve({ data: [] as { note_id: string; user_id: string; created_at: string }[] }),
-    noteIds.length
-      ? supabase.from("notes").select("id, parent_id, author_id, body, created_at").in("parent_id", noteIds).order("created_at", { ascending: false }).limit(30)
-      : Promise.resolve({ data: [] as { id: string; parent_id: string | null; author_id: string; body: string; created_at: string }[] }),
-    noteIds.length
-      ? supabase.from("reposts").select("id, note_id, user_id, created_at").in("note_id", noteIds).order("created_at", { ascending: false }).limit(30)
-      : Promise.resolve({ data: [] as { id: string; note_id: string | null; user_id: string; created_at: string }[] }),
-    supabase.from("follows").select("follower_id, created_at").eq("following_id", uid).order("created_at", { ascending: false }).limit(30),
-    postIds.length
-      ? supabase.from("comments").select("id, post_id, author_id, content, created_at").in("post_id", postIds).order("created_at", { ascending: false }).limit(30)
-      : Promise.resolve({ data: [] as { id: string; post_id: string; author_id: string; content: string; created_at: string }[] }),
-  ]);
-
-  const items: Activity[] = [];
-  (likes.data ?? []).forEach((l) => {
-    if (l.user_id === uid) return;
-    items.push({ id: `like-${l.note_id}-${l.user_id}`, kind: "like", created_at: l.created_at, actor_id: l.user_id, actor: null, noteId: l.note_id, preview: bodyById.get(l.note_id) });
-  });
-  (replies.data ?? []).forEach((r) => {
-    if (r.author_id === uid) return;
-    items.push({ id: `reply-${r.id}`, kind: "reply", created_at: r.created_at, actor_id: r.author_id, actor: null, noteId: r.parent_id ?? undefined, preview: r.body });
-  });
-  (reposts.data ?? []).forEach((r) => {
-    if (r.user_id === uid || !r.note_id) return;
-    items.push({ id: `repost-${r.id}`, kind: "repost", created_at: r.created_at, actor_id: r.user_id, actor: null, noteId: r.note_id, preview: bodyById.get(r.note_id) });
-  });
-  (follows.data ?? []).forEach((f) => {
-    items.push({ id: `follow-${f.follower_id}`, kind: "follow", created_at: f.created_at, actor_id: f.follower_id, actor: null });
-  });
-  (comments.data ?? []).forEach((c) => {
-    if (c.author_id === uid) return;
-    const postTitle = postTitleById.get(c.post_id);
-    items.push({ id: `comment-${c.id}`, kind: "reply", created_at: c.created_at, actor_id: c.author_id, actor: null, preview: postTitle ? `on "${postTitle}"` : undefined, noteId: c.post_id });
-  });
+  const items: Activity[] = (data ?? []).map((n) => ({
+    id: n.id,
+    kind: n.kind as Kind,
+    created_at: n.created_at,
+    actor_id: n.actor_id,
+    actor: null,
+    noteId: n.note_id ?? undefined,
+    postId: n.post_id ?? undefined,
+    preview: n.preview ?? undefined,
+  }));
 
   const actorIds = Array.from(new Set(items.map((i) => i.actor_id)));
   if (actorIds.length) {
-    const { data: profs } = await supabase.from("profiles").select("id, display_name, username, avatar_url").in("id", actorIds);
+    const { data: profs } = await supabase
+      .from("profiles")
+      .select("id, display_name, username, avatar_url")
+      .in("id", actorIds);
     const map = new Map((profs ?? []).map((p) => [p.id, p as FeedAuthor]));
     items.forEach((i) => (i.actor = map.get(i.actor_id) ?? null));
   }
 
-  return items.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 40);
+  return items;
 }
 
-const ICONS: Record<Kind, React.ElementType> = { like: Heart, reply: MessageCircle, repost: Repeat2, follow: UserPlus };
-const LABELS: Record<Kind, string> = { like: "liked your post", reply: "replied to your post", repost: "reposted your post", follow: "started following you" };
+const ICONS: Record<Kind, React.ElementType> = {
+  like: Heart,
+  reply: MessageCircle,
+  repost: Repeat2,
+  follow: UserPlus,
+  comment: MessageSquare,
+};
+const LABELS: Record<Kind, string> = {
+  like: "liked your post",
+  reply: "replied to your post",
+  repost: "reposted your post",
+  follow: "started following you",
+  comment: "commented on your article",
+};
 
 function NotificationsPage() {
   const { user, loading } = useAuth();
+  const queryClient = useQueryClient();
+
   const activity = useQuery({
     queryKey: ["activity", user?.id],
     queryFn: () => fetchActivity(user!.id),
     enabled: !!user,
   });
+
+  // Realtime: listen for new notifications
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel("notifications-realtime")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["activity", user.id] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id, queryClient]);
 
   if (!loading && !user) {
     return (
