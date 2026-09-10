@@ -47,12 +47,20 @@ function keyToB64(sub: PushSubscription, name: "p256dh" | "auth"): string {
   return window.btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+async function getCurrentUserId(): Promise<string> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+  return user.id;
+}
+
 export async function enablePushNotifications(): Promise<{ ok: boolean; reason?: string }> {
   if (!pushSupported()) return { ok: false, reason: "Notifications are not supported in this browser." };
 
   let permission = Notification.permission;
   if (permission === "default") permission = await Notification.requestPermission();
   if (permission !== "granted") return { ok: false, reason: "Notification permission was not granted." };
+
+  const userId = await getCurrentUserId();
 
   const reg = await getRegistration();
   await navigator.serviceWorker.ready;
@@ -68,6 +76,7 @@ export async function enablePushNotifications(): Promise<{ ok: boolean; reason?:
   // Save directly to Supabase from client — no server function needed
   const { error } = await supabase.from("push_subscriptions").upsert(
     {
+      user_id: userId,
       endpoint: sub.endpoint,
       p256dh: keyToB64(sub, "p256dh"),
       auth: keyToB64(sub, "auth"),
