@@ -1,4 +1,4 @@
-import { savePushSubscription, removePushSubscription } from "./push.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { activeSwUrl } from "./pwa";
 
 export const VAPID_PUBLIC_KEY =
@@ -30,7 +30,6 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 async function getRegistration(): Promise<ServiceWorkerRegistration> {
   let url = activeSwUrl();
   if (url === "/sw.js") {
-    // Fall back when the host doesn't serve the generated offline worker.
     const head = await fetch(url, { method: "HEAD", cache: "no-store" }).catch(() => null);
     if (!head?.ok) url = "/push-sw.js";
   }
@@ -48,7 +47,6 @@ function keyToB64(sub: PushSubscription, name: "p256dh" | "auth"): string {
   return window.btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Asks for permission (if needed), subscribes the browser, and stores it server-side. */
 export async function enablePushNotifications(): Promise<{ ok: boolean; reason?: string }> {
   if (!pushSupported()) return { ok: false, reason: "Notifications are not supported in this browser." };
 
@@ -67,15 +65,18 @@ export async function enablePushNotifications(): Promise<{ ok: boolean; reason?:
     });
   }
 
-  await savePushSubscription({
-    data: {
+  // Save directly to Supabase from client — no server function needed
+  const { error } = await supabase.from("push_subscriptions").upsert(
+    {
       endpoint: sub.endpoint,
       p256dh: keyToB64(sub, "p256dh"),
       auth: keyToB64(sub, "auth"),
-      userAgent: navigator.userAgent.slice(0, 500),
+      user_agent: navigator.userAgent.slice(0, 500),
     },
-  });
+    { onConflict: "endpoint" }
+  );
 
+  if (error) return { ok: false, reason: error.message };
   return { ok: true };
 }
 
@@ -84,7 +85,8 @@ export async function disablePushNotifications(): Promise<void> {
   const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {
-    await removePushSubscription({ data: { endpoint: sub.endpoint } }).catch(() => undefined);
+    // Delete from Supabase directly
+    await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
     await sub.unsubscribe().catch(() => undefined);
   }
 }
