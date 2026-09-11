@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
+import { Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { notifyComment } from "@/lib/notify.functions";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +23,7 @@ export function Comments({ postId }: { postId: string }) {
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -68,64 +69,105 @@ export function Comments({ postId }: { postId: string }) {
       .insert({ post_id: postId, author_id: user.id, content: text });
     setSubmitting(false);
     if (error) return toast.error(error.message);
-    void notifyComment({ data: { postId, preview: text.slice(0, 300) } }).catch(() => undefined);
     setContent("");
     load();
   }
 
+  async function deleteComment(commentId: string) {
+    setDeletingId(commentId);
+    const { error } = await supabase
+      .from("comments")
+      .delete()
+      .eq("id", commentId)
+      .eq("author_id", user!.id);
+    setDeletingId(null);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Comment deleted");
+    load();
+  }
+
   return (
-    <section className="mt-16">
-      <h2 className="font-display text-lg font-semibold tracking-tight">
-        Comments <span className="text-muted-foreground">({comments.length})</span>
+    <div>
+      <h2 className="mb-4 font-display text-xl font-semibold tracking-tight">
+        Comments ({comments.length})
       </h2>
 
-      <div className="mt-5">
-        {user ? (
-          <form onSubmit={submit} className="space-y-3">
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Share your thoughts…"
-              rows={3}
-              maxLength={2000}
-              className="resize-none"
-            />
-            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">
-                By posting you agree to our{" "}
-                <Link to="/guidelines" className="underline underline-offset-4 hover:text-foreground">Community Guidelines</Link>.
-              </p>
-              <Button type="submit" disabled={submitting || !content.trim()}>
-                {submitting ? "Posting…" : "Post comment"}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
-            <Link to="/auth" className="font-medium text-foreground underline underline-offset-4">Sign in</Link> to join the conversation.
+      {user ? (
+        <form onSubmit={submit} className="mb-6 space-y-2">
+          <Textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="Share your thoughts…"
+            rows={3}
+            maxLength={2000}
+            className="resize-none"
+          />
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted-foreground">
+              By posting you agree to our{" "}
+              <Link to="/guidelines" className="underline hover:text-foreground">
+                Community Guidelines.
+              </Link>
+            </p>
+            <Button type="submit" size="sm" disabled={submitting || !content.trim()}>
+              {submitting ? "Posting…" : "Post comment"}
+            </Button>
           </div>
-        )}
-      </div>
+        </form>
+      ) : (
+        <p className="mb-6 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+          <Link to="/auth" className="underline">Sign in</Link> to join the conversation.
+        </p>
+      )}
 
-      <ul className="mt-8 space-y-6">
-        {loading && <li className="text-sm text-muted-foreground">Loading comments…</li>}
-        {!loading && comments.length === 0 && (
-          <li className="text-sm text-muted-foreground">Be the first to comment.</li>
-        )}
-        {comments.map((c) => (
-          <li key={c.id} className="border-b border-border pb-6 last:border-b-0">
-            <div className="mb-2 flex items-center gap-2 text-sm">
-              <span className="font-medium">{c.author?.display_name ?? c.author?.username ?? "Anonymous"}</span>
-              <span className="text-muted-foreground">·</span>
-              <span className="text-muted-foreground">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</span>
+      {loading && <p className="text-sm text-muted-foreground">Loading comments…</p>}
+      {!loading && comments.length === 0 && (
+        <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          Be the first to comment.
+        </p>
+      )}
+      {comments.map((c) => (
+        <div key={c.id} className="mb-4 rounded-xl border border-border bg-card p-4">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-sm">
+              {c.author?.username ? (
+                <Link
+                  to="/u/$username"
+                  params={{ username: c.author.username }}
+                  className="truncate font-medium hover:underline"
+                >
+                  {c.author?.display_name ?? c.author?.username ?? "Anonymous"}
+                </Link>
+              ) : (
+                <span className="truncate font-medium">
+                  {c.author?.display_name ?? "Anonymous"}
+                </span>
+              )}
+              <span className="shrink-0 text-muted-foreground">·</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
+              </span>
             </div>
-            <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{c.content}</p>
-            <div className="mt-3">
-              <ReactionButtons target="comment" id={c.id} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+            {user?.id === c.author_id && (
+              <button
+                type="button"
+                onClick={() => deleteComment(c.id)}
+                disabled={deletingId === c.id}
+                aria-label="Delete comment"
+                title="Delete comment"
+                className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">{c.content}</p>
+          <ReactionButtons commentId={c.id} />
+        </div>
+      ))}
+    </div>
   );
 }
