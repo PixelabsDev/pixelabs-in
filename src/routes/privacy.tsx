@@ -18,7 +18,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="September 5, 2026">
+    <LegalLayout title="Privacy Policy" updated="September 11, 2026">
       <h2>1. What this policy covers</h2>
       <p>
         This Privacy Policy explains how Pixelabs.in collects, uses, stores, and
@@ -40,6 +40,13 @@ function PrivacyPage() {
           <strong>Content data:</strong> Posts, comments, reactions,
           bookmarks, reports you submit, uploaded images, and direct messages
           you send to other users.
+        </li>
+        <li>
+          <strong>Ask AI conversations:</strong> Questions you type on the Ask
+          AI page are sent to our AI provider (Groq) to generate an answer.
+          These conversations are not stored on our servers — they remain in
+          your browser for the session. If you raise a ticket from the Ask AI
+          page, the chat transcript is attached to that ticket.
         </li>
         <li>
           <strong>Authentication data:</strong> Sign-in tokens, session tokens
@@ -151,6 +158,13 @@ function PrivacyPage() {
           comments, messages, and uploaded images — is stored in Supabase's
           hosted PostgreSQL database. Supabase's Privacy Policy is available at
           https://supabase.com/privacy.
+        </li>
+        <li>
+          <strong>Groq (groq.com):</strong> Provides the AI model that powers
+          the Ask AI page. Your questions are processed on Groq's servers to
+          generate answers, under their Services Agreement and Data Processing
+          Addendum. Groq's Privacy Policy is available at
+          https://groq.com/privacy.
         </li>
         <li>
           <strong>Cloudflare Turnstile:</strong> Bot detection on authentication
