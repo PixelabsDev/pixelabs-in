@@ -94,7 +94,11 @@ function AskAiPage() {
       toast.error("Please complete the bot verification challenge.");
       return;
     }
-    const title = (lastUserMsg || "Question for the team").slice(0, 200);
+
+    // Title must be 3-200 chars (per newTicketSchema in support.functions.ts)
+    const rawTitle = lastUserMsg || "Question from Ask AI";
+    const title = rawTitle.length >= 3 ? rawTitle.slice(0, 200) : "Question from Ask AI";
+
     const transcript = messages
       .map((m) => (m.role === "user" ? "Me" : "AI") + ": " + m.content)
       .join("\n\n");
@@ -116,8 +120,9 @@ function AskAiPage() {
       });
       toast.success("Ticket created");
       navigate({ to: "/support/$id", params: { id: row.id } });
-    } catch {
-      toast.error("Failed to create ticket. Please try again.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to create ticket.";
+      toast.error(msg);
     } finally {
       tsRef.current?.reset();
       setTsToken(null);
