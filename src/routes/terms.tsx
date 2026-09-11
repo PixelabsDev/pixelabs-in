@@ -18,10 +18,10 @@ export const Route = createFileRoute("/terms")({
 
 function TermsPage() {
   return (
-    <LegalLayout title="Terms of Service" updated="June 28, 2026">
+    <LegalLayout title="Terms of Service" updated="September 11, 2026">
       <h2>1. Agreement</h2>
       <p>
-        By creating an account or using Pixelabs.in ("the Service"), you agree
+        By creating an account or using Pixelabs.in ("the Service") you agree
         to these Terms of Service and our <a href="/privacy">Privacy Policy</a>.
         If you do not agree, please do not use the Service.
       </p>
@@ -36,22 +36,22 @@ function TermsPage() {
       <h2>3. Your account</h2>
       <p>
         You are responsible for the activity on your account and for keeping
-        your password and sign-in code secure. Notify us promptly if you
-        suspect unauthorised access.
+        your password and sign-in codes secure. Notify us promptly if you
+        suspect unauthorized access.
       </p>
 
       <h2>4. Your content</h2>
       <p>
         You own the posts, comments, images and other content you publish on
         Pixelabs.in ("Your Content"). By posting, you grant Pixelabs.in a
-        worldwide, non-exclusive, royalty-free licence to host, store, display,
+        worldwide, non-exclusive, royalty-free license to host, store, display,
         and distribute Your Content for the purpose of operating and promoting
         the Service.
       </p>
       <p>
         You are solely responsible for Your Content. You confirm you have the
         rights to publish it and that it does not violate any law, third-party
-        right, or our <a href="/guidelines">Community Guidelines</a>.
+        rights, or our <a href="/guidelines">Community Guidelines</a>.
       </p>
 
       <h2>5. Acceptable use</h2>
