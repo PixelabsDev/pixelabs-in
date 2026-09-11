@@ -2,7 +2,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = "llama-3.3-70b-versatile";
+// llama-3.3-70b-versatile is now Enterprise-only on Groq. These are the
+// open-weight models available on the free Developer plan (Sept 2026):
+// https://console.groq.com/docs/models
+const MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const MAX_MESSAGES = 20;
 const MAX_CHARS = 4000;
 
@@ -56,7 +59,7 @@ Deno.serve(async (req) => {
     return json(
       {
         error:
-          "Ask AI is not configured yet. Please raise a support ticket instead — the team will help you.",
+          "Ask AI is not configured yet (missing GROQ_API_KEY secret). Please raise a support ticket instead — the team will help you.",
       },
       503,
     );
@@ -84,41 +87,66 @@ Deno.serve(async (req) => {
     return json({ error: "No user message provided" }, 400);
   }
 
-  try {
-    const res = await fetch(GROQ_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${GROQ_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...clean],
-        max_tokens: 700,
-        temperature: 0.4,
-      }),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      console.error(`Groq API error ${res.status}: ${text.slice(0, 500)}`);
-      return json(
-        {
-          error:
-            "The AI service is having trouble right now. Please try again in a moment, or raise a ticket.",
+  let lastDetail = "unknown error";
+  for (const model of MODELS) {
+    try {
+      const res = await fetch(GROQ_URL, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${GROQ_API_KEY}`,
+          "Content-Type": "application/json",
         },
-        502,
-      );
-    }
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...clean],
+          max_completion_tokens: 1200,
+          reasoning_effort: "low",
+          temperature: 0.4,
+        }),
+      });
 
-    const data = await res.json();
-    const answer = data?.choices?.[0]?.message?.content?.trim();
-    if (!answer) {
-      return json({ error: "Empty response from AI. Please try again." }, 502);
+      if (!res.ok) {
+        const text = await res.text();
+        console.error(`Groq API error ${res.status} (${model}): ${text.slice(0, 500)}`);
+        let code = "";
+        try {
+          code = JSON.parse(text)?.error?.code ?? "";
+        } catch {
+          // ignore parse error
+        }
+        lastDetail = code || `HTTP ${res.status}`;
+        // If this model isn't available, try the next one in the list.
+        if (code === "model_not_found" || code === "model_decommissioned") {
+          continue;
+        }
+        return json(
+          {
+            error:
+              `The AI service rejected the request (Groq: ${lastDetail}). ` +
+              "Please try again in a moment, or raise a ticket.",
+          },
+          502,
+        );
+      }
+
+      const data = await res.json();
+      const answer = data?.choices?.[0]?.message?.content?.trim();
+      if (!answer) {
+        return json({ error: "Empty response from AI. Please try again." }, 502);
+      }
+      return json({ answer });
+    } catch (err) {
+      console.error(`ask-ai error (${model}):`, err);
+      lastDetail = err instanceof Error ? err.message : "network error";
     }
-    return json({ answer });
-  } catch (err) {
-    console.error("ask-ai error:", err);
-    return json({ error: "Unexpected error. Please try again or raise a ticket." }, 500);
   }
+
+  return json(
+    {
+      error:
+        `The AI service is having trouble right now (${lastDetail}). ` +
+        "Please try again in a moment, or raise a ticket.",
+    },
+    502,
+  );
 });
