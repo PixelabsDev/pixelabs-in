@@ -6,6 +6,13 @@ const MODEL = "llama-3.3-70b-versatile";
 const MAX_MESSAGES = 20;
 const MAX_CHARS = 4000;
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 const SYSTEM_PROMPT = [
   "You are the Pixelabs.in assistant — a friendly AI helper for users of Pixelabs.in,",
   "a blogging and social publishing platform (posts, comments, reactions, bookmarks,",
@@ -28,6 +35,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
+      ...CORS,
       "Content-Type": "application/json; charset=utf-8",
       "Connection": "keep-alive",
     },
@@ -35,6 +43,11 @@ function json(body: unknown, status = 200) {
 }
 
 Deno.serve(async (req) => {
+  // Browser CORS preflight — must be answered with the CORS headers themselves.
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: CORS });
+  }
+
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
   }
