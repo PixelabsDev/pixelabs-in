@@ -78,13 +78,17 @@ const ICONS: Record<Kind, React.ElementType> = {
   follow: UserPlus,
   comment: MessageSquare,
 };
-const LABELS: Record<Kind, string> = {
-  like: "liked your post",
-  reply: "replied to your post",
-  repost: "reposted your post",
-  follow: "started following you",
-  comment: "commented on your article",
-};
+
+function labelFor(a: Activity): string {
+  if (a.kind === "like" && a.postId) return "liked your article";
+  switch (a.kind) {
+    case "like": return "liked your post";
+    case "reply": return "replied to your post";
+    case "repost": return "reposted your post";
+    case "follow": return "started following you";
+    case "comment": return "commented on your article";
+  }
+}
 
 function NotificationsPage() {
   const { user, loading } = useAuth();
@@ -96,7 +100,6 @@ function NotificationsPage() {
     enabled: !!user,
   });
 
-  // Realtime: listen for new notifications
   useEffect(() => {
     if (!user) return;
 
@@ -152,7 +155,7 @@ function NotificationsPage() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm">
                   <span className="font-semibold">{a.actor?.display_name ?? "Someone"}</span>{" "}
-                  <span className="text-muted-foreground">{LABELS[a.kind]}</span>
+                  <span className="text-muted-foreground">{labelFor(a)}</span>
                 </p>
                 {a.preview && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{a.preview}</p>}
                 <p className="mt-0.5 text-xs text-muted-foreground">
