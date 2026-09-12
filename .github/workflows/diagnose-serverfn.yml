@@ -102,3 +102,10 @@ jobs:
 
       - name: Run diagnostics (local Azure simulation + production probe)
         run: node scripts/diagnose.mjs
+
+      - name: Browser probe (real Chrome against production)
+        run: |
+          npm install puppeteer@23 --no-save --no-audit --no-fund
+          node scripts/browser-probe.mjs
+        env:
+          PUPPETEER_CACHE_DIR: /tmp/pptr
