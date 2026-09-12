@@ -1,13 +1,13 @@
 {
   "routes": [
-    {
-      "route": "/index.html",
-      "redirect": "/"
-    },
-    {
-      "route": "/",
-      "rewrite": "/api/server"
-    }
+    { "route": "/_serverFn/*", "rewrite": "/api/server" },
+    { "route": "/api/media/*", "rewrite": "/api/server" },
+    { "route": "/api/public/*", "rewrite": "/api/server" },
+    { "route": "/lovable/*", "rewrite": "/api/server" },
+    { "route": "/mcp", "rewrite": "/api/server" },
+    { "route": "/.mcp/*", "rewrite": "/api/server" },
+    { "route": "/index.html", "redirect": "/" },
+    { "route": "/", "rewrite": "/api/server" }
   ],
   "platform": {
     "apiRuntime": "node:22"
