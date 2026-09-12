@@ -109,7 +109,11 @@ try {
         body: JSON.stringify({ type: 'magiclink', email }),
       });
       const linkData = await linkRes.json().catch(() => ({}));
-      const tokenHash = linkData?.properties?.token_hash ?? null;
+      console.log('generate_link raw:', JSON.stringify(linkData).slice(0, 800));
+      const tokenHash =
+        linkData?.properties?.token_hash ??
+        linkData?.token_hash ??
+        (linkData?.properties?.action_link?.match(/token_hash=([^&]+)/)?.[1] ?? null);
       console.log('generate_link:', linkRes.status, 'token_hash:', tokenHash ? 'yes' : 'no');
       if (tokenHash) {
         const verifyRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/verify`, {
