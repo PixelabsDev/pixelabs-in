@@ -1,6 +1,8 @@
 name: Diagnose serverFn RPC (read-only, no deploy)
 
 on:
+  push:
+    branches: [diagnose/serverfn-rpc]
   workflow_dispatch:
 
 jobs:
