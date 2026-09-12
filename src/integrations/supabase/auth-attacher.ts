@@ -7,7 +7,24 @@ import { supabase } from './client'
 export const attachSupabaseAuth = createMiddleware({ type: 'function' }).client(
   async ({ next }) => {
     const { data } = await supabase.auth.getSession()
-    const token = data.session?.access_token
+    let token = data.session?.access_token
+
+    // Supabase access tokens expire after ~1 hour. If the stored token is
+    // (nearly) expired, refresh it before attaching it — otherwise every
+    // serverFn call fails server-side with "Unauthorized: Invalid token".
+    const expiresAt = data.session?.expires_at
+    if (token && expiresAt && expiresAt * 1000 <= Date.now() + 30_000) {
+      try {
+        const { data: refreshed } = await supabase.auth.refreshSession()
+        if (refreshed.session?.access_token) {
+          token = refreshed.session.access_token
+        }
+      } catch {
+        // Keep the existing token; the server will reject it with a clear
+        // "Unauthorized" error if it is truly invalid.
+      }
+    }
+
     return next({
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
