@@ -95,6 +95,40 @@ try {
   console.log('password grant:', tokenRes.status);
   realToken = tokenData.access_token ?? null;
 
+  // If password grant is captcha-protected, mint a token via admin
+  // generate_link (magiclink) + /auth/v1/verify instead.
+  if (!realToken && testUserId) {
+    try {
+      const linkRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/generate_link`, {
+        method: 'POST',
+        headers: {
+          apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ type: 'magiclink', email }),
+      });
+      const linkData = await linkRes.json().catch(() => ({}));
+      const tokenHash = linkData?.properties?.token_hash ?? null;
+      console.log('generate_link:', linkRes.status, 'token_hash:', tokenHash ? 'yes' : 'no');
+      if (tokenHash) {
+        const verifyRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/verify`, {
+          method: 'POST',
+          headers: {
+            apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ type: 'magiclink', token_hash: tokenHash }),
+        });
+        const verifyData = await verifyRes.json().catch(() => ({}));
+        console.log('verify (magiclink):', verifyRes.status);
+        realToken = verifyData.access_token ?? null;
+      }
+    } catch (e) {
+      console.log('generate_link path failed:', e.message);
+    }
+  }
+
   if (realToken) {
     const dec = (s) =>
       JSON.parse(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
