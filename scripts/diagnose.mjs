@@ -109,12 +109,15 @@ try {
         body: JSON.stringify({ type: 'magiclink', email }),
       });
       const linkData = await linkRes.json().catch(() => ({}));
-      console.log('generate_link raw:', JSON.stringify(linkData).slice(0, 800));
+      console.log('generate_link raw:', JSON.stringify(linkData).slice(0, 4000));
+      const actionLink =
+        linkData?.properties?.action_link ?? linkData?.action_link ?? null;
       const tokenHash =
         linkData?.properties?.token_hash ??
         linkData?.token_hash ??
-        (linkData?.properties?.action_link?.match(/token_hash=([^&]+)/)?.[1] ?? null);
-      console.log('generate_link:', linkRes.status, 'token_hash:', tokenHash ? 'yes' : 'no');
+        (actionLink?.match(/token_hash=([^&]+)/)?.[1] ?? null);
+      const verifyType = actionLink?.match(/type=([^&]+)/)?.[1] ?? 'magiclink';
+      console.log('generate_link:', linkRes.status, 'token_hash:', tokenHash ? 'yes' : 'no', 'verifyType:', verifyType);
       if (tokenHash) {
         const verifyRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/verify`, {
           method: 'POST',
@@ -122,7 +125,7 @@ try {
             apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ type: 'magiclink', token_hash: tokenHash }),
+          body: JSON.stringify({ type: verifyType, token_hash: tokenHash }),
         });
         const verifyData = await verifyRes.json().catch(() => ({}));
         console.log('verify (magiclink):', verifyRes.status);
