@@ -63,11 +63,17 @@ function findFnId(fnName) {
     } catch {
       continue;
     }
-    const re = new RegExp(
-      "[\"']([^\"]+)[\"']\s*:\s*\{[^{}]{0,300}functionName\s*:\s*[\"']" + fnName + "[\"']",
-    );
-    const m = t.match(re);
-    if (m) return { id: m[1], file: f };
+    const re = /functionName\s*:\s*["']([^"']+)["']/g;
+    for (const m of t.matchAll(re)) {
+      if (m[1] === fnName || m[1].startsWith(fnName + '_')) {
+        const start = Math.max(0, m.index - 500);
+        const window = t.slice(start, m.index + 80);
+        console.log('manifest context for ' + fnName + ':', JSON.stringify(window));
+        const keyMatches = [...window.matchAll(/["']([^"']{1,200})["']\s*:\s*\{/g)];
+        const lastKey = keyMatches[keyMatches.length - 1];
+        if (lastKey) return { id: lastKey[1], file: f, functionName: m[1] };
+      }
+    }
   }
   return null;
 }
