@@ -5,7 +5,6 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
 
 
-
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
 }
@@ -95,7 +94,13 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     // tokens on projects using symmetric signing.
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data?.user) {
-      throw new Error('Unauthorized: Invalid token');
+      // Include the real Supabase error so the on-screen debug box shows the
+      // actual cause (expired JWT, invalid API key, etc.) instead of a
+      // generic message.
+      throw new Error(
+        'Unauthorized: Invalid token' +
+          (error?.message ? ` (${error.message})` : ' (no detail from Supabase)'),
+      );
     }
 
     if (!data.user.id) {
