@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { createTicket } from "@/lib/support.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { installServerFnLogger, getServerFnLog } from "@/lib/serverfn-debug";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -12,6 +13,10 @@ import { Bot, Loader2, Send, TicketPlus, X } from "lucide-react";
 type Msg = { role: "user" | "assistant"; content: string };
 
 const EDGE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ask-ai`;
+
+// Record raw /_serverFn HTTP responses so ticket-creation failures can be
+// debugged from the on-screen error box (screenshot-friendly).
+installServerFnLogger();
 
 export const Route = createFileRoute("/_authenticated/ask-ai")({
   head: () => ({
@@ -35,6 +40,7 @@ function AskAiPage() {
   const [tsToken, setTsToken] = useState<string | null>(null);
   const [ticketNote, setTicketNote] = useState("");
   const [ticketBusy, setTicketBusy] = useState(false);
+  const [debugBox, setDebugBox] = useState<string | null>(null);
   const tsRef = useRef<TurnstileHandle | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -43,7 +49,7 @@ function AskAiPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, showTicket]);
+  }, [messages, showTicket, debugBox]);
 
   async function send() {
     const text = input.trim();
@@ -119,10 +125,33 @@ function AskAiPage() {
         },
       });
       toast.success("Ticket created");
+      setDebugBox(null);
       navigate({ to: "/support/$id", params: { id: row.id } });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to create ticket.";
       toast.error(msg);
+
+      // Build the full debug details for the on-screen error box so any
+      // failure (e.g. "Invariant failed") can be diagnosed from a screenshot.
+      const stack = err instanceof Error ? (err.stack ?? "") : "";
+      const fnLog = getServerFnLog();
+      const details = [
+        "ERROR: " + msg,
+        "",
+        "TIME: " + new Date().toISOString(),
+        "PAGE: " + (typeof window !== "undefined" ? window.location.href : ""),
+        "USER AGENT: " +
+          (typeof navigator !== "undefined" ? navigator.userAgent : ""),
+        "",
+        "STACK:",
+        stack || "<not available>",
+        "",
+        "SERVER-FUNCTION CALLS (last " + fnLog.length + "):",
+        fnLog.length
+          ? JSON.stringify(fnLog, null, 2)
+          : "<no /_serverFn response captured>",
+      ].join("\n");
+      setDebugBox(details);
     } finally {
       tsRef.current?.reset();
       setTsToken(null);
@@ -225,6 +254,24 @@ function AskAiPage() {
               {ticketBusy ? "Creating…" : "Create ticket"}
             </Button>
           </form>
+        )}
+
+        {debugBox && (
+          <div className="rounded-lg border-2 border-destructive bg-destructive/10 p-4">
+            <div className="mb-2 text-sm font-semibold text-destructive">
+              Ticket error details — screenshot me is poora box bhejein:
+            </div>
+            <pre className="max-h-96 select-text overflow-auto whitespace-pre-wrap break-all rounded bg-background p-3 text-[11px] leading-relaxed">
+              {debugBox}
+            </pre>
+            <button
+              type="button"
+              onClick={() => setDebugBox(null)}
+              className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
+            >
+              Close details
+            </button>
+          </div>
         )}
 
         <div ref={endRef} />
