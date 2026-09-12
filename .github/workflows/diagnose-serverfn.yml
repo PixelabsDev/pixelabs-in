@@ -1,0 +1,102 @@
+name: Diagnose serverFn RPC (read-only, no deploy)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build (azure-swa preset, same as production)
+        env:
+          NITRO_PRESET: azure-swa
+        run: bun run build
+
+      - name: Replicate production patches (identical to deploy workflow)
+        run: |
+          mv .output/server/functions .output/server/server
+
+          cat > /tmp/patch-swa.mjs << 'PATCHJS'
+          import fs from 'node:fs';
+          const p = '.output/server/server/index.mjs';
+          let s = fs.readFileSync(p, 'utf8');
+          const apply = (from, to) => {
+            if (!s.includes(from)) { console.error('FATAL: patch target missing -> ' + from); process.exit(1); }
+            s = s.replace(from, to);
+          };
+          apply('new Request(url,', 'new Request(new URL(url, "https://web.pixelabs.in"),');
+          apply(
+            'body: req.bufferBody ?? req.rawBody',
+            'headers: req.headers, body: (req.method && req.method !== "GET" && req.method !== "HEAD") ? (req.bufferBody ?? req.rawBody) : undefined'
+          );
+          apply(
+            'body: response.body,',
+            'body: Buffer.from(await response.arrayBuffer()),'
+          );
+          fs.writeFileSync(p, s);
+          console.log('Patched nitro azure-swa runtime (url, headers, body)');
+          PATCHJS
+          node /tmp/patch-swa.mjs
+
+          cat > /tmp/patch-all-swa.mjs << 'PATCHALL'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          function patchFile(filePath) {
+            let s = fs.readFileSync(filePath, 'utf8');
+            let changed = false;
+
+            if (s.includes('body: response.body,')) {
+              s = s.replaceAll('body: response.body,', 'body: Buffer.from(await response.arrayBuffer()),');
+              changed = true;
+            }
+            if (s.includes('body: response.body')) {
+              s = s.replaceAll('body: response.body', 'body: Buffer.from(await response.arrayBuffer())');
+              changed = true;
+            }
+
+            if (changed) {
+              fs.writeFileSync(filePath, s);
+              console.log('Patched: ' + filePath);
+            }
+          }
+
+          function walk(dir) {
+            const entries = fs.readdirSync(dir, { withFileTypes: true });
+            for (const entry of entries) {
+              const fullPath = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                walk(fullPath);
+              } else if (entry.name.endsWith('.mjs') && entry.name !== 'index.mjs') {
+                patchFile(fullPath);
+              }
+            }
+          }
+
+          walk('.output/server');
+          console.log('Done patching all server .mjs files (body only, not Request)');
+          PATCHALL
+          node /tmp/patch-all-swa.mjs
+
+          cat > .output/server/package.json << 'PKGJSON'
+          { "name": "nitro-server", "version": "1.0.0", "private": true, "type": "module", "engines": { "node": ">=20.0.0" } }
+          PKGJSON
+
+      - name: Show function.json and server entry exports
+        run: |
+          cat .output/server/server/function.json || true
+          ls -la .output/server/server/ | head -20
+
+      - name: Run diagnostics (local Azure simulation + production probe)
+        run: node scripts/diagnose.mjs
