@@ -133,12 +133,16 @@ function AskAiPage() {
 
       // Build the full debug details for the on-screen error box so any
       // failure (e.g. "Invariant failed") can be diagnosed from a screenshot.
+      const hint = /unauthorized/i.test(msg)
+        ? "HINT: Yeh login session purana lag raha hai — ek baar Logout karke dobara Login karein, phir try karein.\n\n"
+        : "";
       const stack = err instanceof Error ? (err.stack ?? "") : "";
       const fnLog = getServerFnLog();
       const details = [
         "ERROR: " + msg,
         "",
-        "TIME: " + new Date().toISOString(),
+        hint +
+          "TIME: " + new Date().toISOString(),
         "PAGE: " + (typeof window !== "undefined" ? window.location.href : ""),
         "USER AGENT: " +
           (typeof navigator !== "undefined" ? navigator.userAgent : ""),
