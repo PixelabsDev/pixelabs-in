@@ -23,27 +23,7 @@ try {
   console.log('no .env file:', e.message);
 }
 
-// ---------- 2. Find serverFn base path from client bundle ----------
-sep('CLIENT BUNDLE SCAN');
-let base = '/_serverFn/';
-try {
-  const assetsDir = '.output/public/assets';
-  const files = fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'));
-  const hits = new Set();
-  for (const f of files) {
-    const t = fs.readFileSync(path.join(assetsDir, f), 'utf8');
-    for (const m of t.matchAll(/["'](\/_serverFn[A-Za-z0-9_.\/-]*)["']/g)) {
-      hits.add(m[1]);
-    }
-  }
-  console.log('serverFn-ish strings in client bundle:', [...hits].slice(0, 10));
-  for (const h of hits) if (h.endsWith('/')) base = h;
-} catch (e) {
-  console.log('client scan failed:', e.message);
-}
-console.log('serverFn base =', base);
-
-// ---------- 3. Find function IDs from server resolver manifest ----------
+// ---------- 2. Find function IDs from server resolver manifest ----------
 sep('SERVER MANIFEST');
 function findFiles(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -68,7 +48,6 @@ function findFnId(fnName) {
       if (m[1] === fnName || m[1].startsWith(fnName + '_')) {
         const start = Math.max(0, m.index - 500);
         const window = t.slice(start, m.index + 80);
-        console.log('manifest context for ' + fnName + ':', JSON.stringify(window));
         const keyMatches = [...window.matchAll(/["']([^"']{1,200})["']\s*:\s*\{/g)];
         const lastKey = keyMatches[keyMatches.length - 1];
         if (lastKey) return { id: lastKey[1], file: f, functionName: m[1] };
@@ -78,68 +57,93 @@ function findFnId(fnName) {
   return null;
 }
 
-const listFn = findFnId('listPublicTickets');
+const listMyTicketsFn = findFnId('listMyTickets');
 const createFn = findFnId('createTicket');
-console.log('listPublicTickets:', listFn);
+console.log('listMyTickets:', listMyTicketsFn);
 console.log('createTicket:', createFn);
-if (!listFn || !createFn) {
-  console.log('fallback: dumping all functionName entries found:');
-  for (const f of serverFiles) {
-    let t;
-    try {
-      t = fs.readFileSync(f, 'utf8');
-    } catch {
-      continue;
-    }
-    for (const m of t.matchAll(/functionName\s*:\s*["']([^"']+)["']/g)) {
-      console.log('  functionName', m[1], 'in', f);
-    }
-  }
-}
 
-// ---------- 4. Build the seroval payload exactly like the browser does ----------
-sep('SEROVAL PAYLOAD');
-let createPayload = null;
+// ---------- 3. AUTH TEST — mint a real token via admin API ----------
+sep('AUTH TEST (real token)');
+let realToken = null;
+let testUserId = null;
 try {
-  const { toJSONAsync } = await import('seroval');
-  const { getDefaultSerovalPlugins } = await import('@tanstack/start-client-core');
-  const plugins = getDefaultSerovalPlugins();
-  const data = {
-    category: 'question',
-    title: 'Diagnostic probe - please ignore',
-    body: 'Diagnostic probe from CI (no deploy). Safe to ignore.',
-    isPublic: false,
-    turnstileToken: 'diagdiagdiag',
-  };
-  createPayload = JSON.stringify(await toJSONAsync({ data }, { plugins }));
-  console.log('payload first 300 chars:', createPayload.slice(0, 300));
-} catch (e) {
-  console.log('payload build failed (falling back to plain JSON):', e.message);
-  createPayload = JSON.stringify({
-    data: {
-      category: 'question',
-      title: 'Diagnostic probe - please ignore',
-      body: 'Diagnostic probe from CI (no deploy). Safe to ignore.',
-      isPublic: false,
-      turnstileToken: 'diagdiagdiag',
+  const email = `diag-${Date.now()}@pixelabs.in`;
+  const password = 'Diag-' + Math.random().toString(36).slice(2) + 'A9!';
+
+  const createRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: {
+      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
     },
+    body: JSON.stringify({ email, password, email_confirm: true }),
   });
+  const createData = await createRes.json().catch(() => ({}));
+  testUserId = createData?.id ?? null;
+  console.log('admin create user:', createRes.status, JSON.stringify({ id: testUserId, email }));
+
+  const tokenRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  const tokenData = await tokenRes.json().catch(() => ({}));
+  console.log('password grant:', tokenRes.status);
+  realToken = tokenData.access_token ?? null;
+
+  if (realToken) {
+    const dec = (s) =>
+      JSON.parse(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    const [h] = realToken.split('.');
+    console.log('token header (alg/kid):', JSON.stringify(dec(h)));
+
+    // Reproduce exactly what the (old) middleware does: getUser via the Auth server
+    const userRes = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+      headers: {
+        apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${realToken}`,
+      },
+    });
+    console.log('GET /auth/v1/user (old getUser path):', userRes.status, (await userRes.text()).slice(0, 220));
+
+    // JWKS endpoints used by getClaims
+    for (const jwksUrl of [
+      `${process.env.SUPABASE_URL}/.well-known/jwks.json`,
+      `${process.env.SUPABASE_URL}/auth/v1/jwks`,
+    ]) {
+      try {
+        const jwksRes = await fetch(jwksUrl, {
+          headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY },
+        });
+        console.log('JWKS', jwksUrl, jwksRes.status, (await jwksRes.text()).slice(0, 180));
+      } catch (e) {
+        console.log('JWKS', jwksUrl, 'failed:', e.message);
+      }
+    }
+  } else {
+    console.log('no token obtained:', JSON.stringify(tokenData).slice(0, 300));
+  }
+} catch (e) {
+  console.log('auth test failed:', e.message);
 }
 
-// ---------- 5. LOCAL Azure SWA simulation via the patched handler ----------
+// ---------- 4. LOCAL Azure SWA simulation via the patched handler ----------
 sep('LOCAL AZURE SIMULATION');
 try {
   const mod = await import(
     pathToFileURL(path.resolve('.output/server/server/index.mjs')).href
   );
-  console.log('index.mjs exports:', Object.keys(mod));
   const handle = mod.handle ?? mod.default;
   if (typeof handle === 'function') {
     async function simulate(label, method, id, extraHeaders = {}, body) {
       const req = {
         method,
         headers: {
-          'x-ms-original-url': `${ORIGIN}${base}${id}`,
+          'x-ms-original-url': `${ORIGIN}/_serverFn/${id}`,
           'x-tsr-serverFn': 'true',
           accept: 'application/x-tss-framed, application/x-ndjson, application/json',
           'user-agent': 'diagnose-sim/1.0',
@@ -155,15 +159,18 @@ try {
       try {
         await handle(context, req);
       } catch (e) {
-        console.log(label, 'HANDLER THREW:', e && e.stack ? e.stack.slice(0, 600) : e);
+        console.log(label, 'HANDLER THREW:', e && e.stack ? e.stack.slice(0, 500) : e);
         return;
       }
       const res = context.res ?? {};
-      let bodyText;
-      if (res.body == null) bodyText = null;
-      else if (Buffer.isBuffer(res.body)) bodyText = res.body.toString('utf8');
-      else if (typeof res.body === 'string') bodyText = res.body;
-      else bodyText = JSON.stringify(res.body);
+      let bodyText = null;
+      if (res.body != null) {
+        bodyText = Buffer.isBuffer(res.body)
+          ? res.body.toString('utf8')
+          : typeof res.body === 'string'
+            ? res.body
+            : JSON.stringify(res.body);
+      }
       console.log(
         '--- ' + label + ' ---\n' +
           JSON.stringify(
@@ -172,12 +179,7 @@ try {
               id,
               status: res.status,
               headers: res.headers,
-              bodyType: Buffer.isBuffer(res.body)
-                ? 'Buffer'
-                : typeof res.body,
-              bodyLength: res.body?.length ?? bodyText?.length ?? 0,
               bodyFirst300: bodyText?.slice(0, 300) ?? null,
-              cookieCount: res.cookies?.length ?? 0,
             },
             null,
             2,
@@ -185,69 +187,54 @@ try {
       );
     }
 
-    if (listFn) await simulate('local GET listPublicTickets (success path)', 'GET', listFn.id);
-    if (createFn && createPayload) {
+    if (listMyTicketsFn && realToken) {
       await simulate(
-        'local POST createTicket no-auth (error path)',
-        'POST',
-        createFn.id,
-        { 'content-type': 'application/json' },
-        createPayload,
+        'local GET listMyTickets REAL-TOKEN (auth must PASS with getClaims fix)',
+        'GET',
+        listMyTicketsFn.id,
+        { authorization: `Bearer ${realToken}` },
       );
+    }
+    if (listMyTicketsFn) {
       await simulate(
-        'local POST createTicket bad-token (error path after Supabase auth call)',
-        'POST',
-        createFn.id,
-        { 'content-type': 'application/json', authorization: 'Bearer garbage.token.here' },
-        createPayload,
+        'local GET listMyTickets bad-token (must fail Unauthorized)',
+        'GET',
+        listMyTicketsFn.id,
+        { authorization: 'Bearer garbage.token.here' },
+      );
+    }
+    if (listMyTicketsFn) {
+      await simulate(
+        'local GET listMyTickets no-auth (must fail Unauthorized)',
+        'GET',
+        listMyTicketsFn.id,
       );
     }
   } else {
     console.log('could not find handle() export in index.mjs');
   }
 } catch (e) {
-  console.log('local simulation failed to start:', e && e.stack ? e.stack.slice(0, 1000) : e);
+  console.log('local simulation failed to start:', e && e.stack ? e.stack.slice(0, 800) : e);
 }
 
-// ---------- 6. PRODUCTION probe (read-only / validation-only, nothing is written) ----------
-sep('PRODUCTION PROBE');
-async function probe(label, method, id, extraHeaders = {}, body) {
-  const url = `${ORIGIN}${base}${id}`;
+// ---------- 5. Cleanup the test user ----------
+if (testUserId) {
   try {
-    const res = await fetch(url, {
-      method,
-      headers: {
-        'x-tsr-serverFn': 'true',
-        accept: 'application/x-tss-framed, application/x-ndjson, application/json',
-        'user-agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
-        ...extraHeaders,
+    const del = await fetch(
+      `${process.env.SUPABASE_URL}/auth/v1/admin/users/${testUserId}`,
+      {
+        method: 'DELETE',
+        headers: {
+          apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+        },
       },
-      body,
-      redirect: 'manual',
-    });
-    const text = await res.text();
-    console.log(
-      '--- ' + label + ' ---\n' +
-        JSON.stringify(
-          {
-            method,
-            id,
-            url,
-            status: res.status,
-            headers: Object.fromEntries(res.headers.entries()),
-            bodyFirst300: text.slice(0, 300),
-          },
-          null,
-          2,
-        ),
     );
+    console.log('cleanup: delete test user:', del.status);
   } catch (e) {
-    console.log(label, 'PROBE FAILED:', e.message);
+    console.log('cleanup failed:', e.message);
   }
 }
 
-if (listFn) await probe('prod GET listPublicTickets (anon, read-only)', 'GET', listFn.id);
-
 sep('DONE');
-console.log('Diagnostic complete. (Production POST probes skipped - Cloudflare challenge blocks non-browser requests; local simulation above is the authoritative reproduction of the deployed server code.)');
+console.log('Diagnostic complete.');
