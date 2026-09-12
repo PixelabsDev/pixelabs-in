@@ -35,17 +35,30 @@ jobs:
 
       - name: Prepare SWA output (fix routing + runtime)
         run: |
-          # Nitro generates a correct staticwebapp.config.json at the repo root
-          # during the build (rewrites to /api/server + platform.apiRuntime
-          # node:22). Use it instead of a hand-written one.
+          # Nitro generates a staticwebapp.config.json at the repo root during
+          # the build (rewrites to /api/server + platform.apiRuntime node:22).
+          # IMPORTANT: the build OVERWRITES the repo's committed
+          # staticwebapp.config.json, so route fixes must be applied here
+          # (after the build), not in the committed file.
+          # navigationFallback only applies to GET requests: POST/PUT etc. to
+          # app paths served by the nitro server function must be routed
+          # explicitly, otherwise Azure SWA's static host rejects them with
+          # 405 (empty body, no content-type) which surfaces in the TanStack
+          # client as "Invariant failed".
           node -e "
             const fs = require('fs');
             const cfg = JSON.parse(fs.readFileSync('staticwebapp.config.json', 'utf8'));
             cfg.routes = cfg.routes || [];
-            cfg.routes.unshift({
-              route: '/assets/*',
-              headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
-            });
+            const appMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+            cfg.routes.unshift(
+              { route: '/_serverFn/*', rewrite: '/api/server', methods: appMethods },
+              { route: '/api/media/*', rewrite: '/api/server', methods: appMethods },
+              { route: '/api/public/*', rewrite: '/api/server', methods: appMethods },
+              { route: '/lovable/*', rewrite: '/api/server', methods: appMethods },
+              { route: '/mcp', rewrite: '/api/server', methods: appMethods },
+              { route: '/.mcp/*', rewrite: '/api/server', methods: appMethods },
+              { route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } }
+            );
             fs.writeFileSync('.output/public/staticwebapp.config.json', JSON.stringify(cfg, null, 2));
           "
 
