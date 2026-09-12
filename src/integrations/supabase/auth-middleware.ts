@@ -88,18 +88,40 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       }
     );
 
-    // Verify the JWT by asking the Supabase Auth server to resolve the user.
-    // getUser(token) is reliable across all JWT signing modes (symmetric HMAC
-    // and asymmetric RSA/ECC), whereas getClaims(token) can reject valid
-    // tokens on projects using symmetric signing.
+    // Verify the JWT.
+    //
+    // getClaims() verifies tokens signed with asymmetric signing keys
+    // (ECC/RSA — the current Supabase default) locally against the
+    // project's JWKS endpoint, and falls back to the Auth server's
+    // getUser() for legacy symmetric (HS256) tokens. A plain getUser()
+    // call rejects tokens signed by the current asymmetric signing key
+    // ("token signature is invalid") on projects that have rotated to
+    // ECC signing keys.
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    if (!claimsError && claimsData?.claims?.sub) {
+      const claims: Record<string, unknown> = claimsData.claims;
+      return next({
+        context: {
+          supabase,
+          userId: String(claimsData.claims.sub),
+          claims,
+        },
+      });
+    }
+
+    // Fallback: getUser() against the Auth server (works for projects
+    // using symmetric HMAC signing where getClaims may not apply).
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data?.user) {
-      // Include the real Supabase error so the on-screen debug box shows the
-      // actual cause (expired JWT, invalid API key, etc.) instead of a
-      // generic message.
+      // Include the real Supabase error so the on-screen debug box shows
+      // the actual cause instead of a generic message.
       throw new Error(
         'Unauthorized: Invalid token' +
-          (error?.message ? ` (${error.message})` : ' (no detail from Supabase)'),
+          (error?.message
+            ? ` (${error.message})`
+            : claimsError?.message
+              ? ` (${claimsError.message})`
+              : ' (no detail from Supabase)'),
       );
     }
 
