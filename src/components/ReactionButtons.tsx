@@ -8,13 +8,29 @@ import { useNavigate } from "@tanstack/react-router";
 
 type Target = "post" | "comment";
 
-export function ReactionButtons({ target, id }: { target: Target; id: string }) {
+export function ReactionButtons({
+  target,
+  id,
+  commentId,
+}: {
+  target?: Target;
+  id?: string;
+  commentId?: string;
+}) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const table = (target === "post" ? "post_reactions" : "comment_reactions") as
+
+  // Backward compatibility: Comments.tsx renders <ReactionButtons commentId={c.id} />
+  // using the wrong prop name. Treat a commentId with no id as a comment target so
+  // the existing call sites keep working, and so a missing id never produces a
+  // `comment_id=eq.undefined` (400) request that breaks crawler rendering.
+  const effectiveTarget: Target = commentId && !id ? "comment" : (target ?? "post");
+  const effectiveId = id ?? commentId;
+
+  const table = (effectiveTarget === "post" ? "post_reactions" : "comment_reactions") as
     | "post_reactions"
     | "comment_reactions";
-  const idCol = target === "post" ? "post_id" : "comment_id";
+  const idCol = effectiveTarget === "post" ? "post_id" : "comment_id";
 
   const [up, setUp] = useState(0);
   const [down, setDown] = useState(0);
@@ -22,9 +38,10 @@ export function ReactionButtons({ target, id }: { target: Target; id: string }) 
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
+    if (!effectiveId) return;
     const { data } = await (supabase.from(table) as any)
       .select("value,user_id," + idCol)
-      .eq(idCol, id);
+      .eq(idCol, effectiveId);
     if (!data) return;
     setUp(data.filter((r: any) => r.value === 1).length);
     setDown(data.filter((r: any) => r.value === -1).length);
@@ -35,25 +52,32 @@ export function ReactionButtons({ target, id }: { target: Target; id: string }) 
   }
 
   useEffect(() => {
-    refresh();
+    if (effectiveId) refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, user?.id]);
+  }, [effectiveId, user?.id]);
 
   async function react(value: 1 | -1) {
-    if (!user) {
-      toast.info("Sign in to react");
-      navigate({ to: "/auth" });
+    if (!effectiveId || !user) {
+      if (!user) {
+        toast.info("Sign in to react");
+        navigate({ to: "/auth" });
+      }
       return;
     }
     if (busy) return;
     setBusy(true);
     try {
       if (mine === value) {
-        await (supabase.from(table) as any).delete().eq(idCol, id).eq("user_id", user.id);
+        await (supabase.from(table) as any)
+          .delete()
+          .eq(idCol, effectiveId)
+          .eq("user_id", user.id);
       } else {
         const row: Record<string, unknown> = { user_id: user.id, value };
-        row[idCol] = id;
-        await (supabase.from(table) as any).upsert(row, { onConflict: `${idCol},user_id` });
+        row[idCol] = effectiveId;
+        await (supabase.from(table) as any).upsert(row, {
+          onConflict: `${idCol},user_id`,
+        });
       }
       await refresh();
     } finally {
