@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { listPublicTickets, listMyTickets } from "@/lib/support.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,12 +29,38 @@ function ErrorView({ message }: { message: string }) {
 
 function SupportPage() {
   const { user } = useAuth();
-  const fetchPublic = useServerFn(listPublicTickets);
-  const fetchMine = useServerFn(listMyTickets);
-  const pub = useQuery({ queryKey: ["support", "public"], queryFn: () => fetchPublic() });
+
+  // Public tickets: readable by anyone (RLS "Public tickets readable by anyone").
+  // Fetched directly via the Supabase client instead of a server function,
+  // which avoids the JWT verification issue with ECC-signed tokens.
+  const pub = useQuery({
+    queryKey: ["support", "public"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("support_tickets")
+        .select("id, title, category, status, created_at, updated_at, author_id")
+        .eq("is_public", true)
+        .in("category", ["question", "bug"])
+        .order("updated_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  // My tickets: the author's own tickets (RLS "Author can read own tickets").
+  // Direct client query — no server function, no JWT verification issue.
   const mine = useQuery({
     queryKey: ["support", "mine", user?.id],
-    queryFn: () => fetchMine(),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("support_tickets")
+        .select("id, title, category, status, is_public, created_at, updated_at")
+        .eq("author_id", user!.id)
+        .order("updated_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
     enabled: !!user,
   });
 
@@ -91,7 +116,7 @@ function CategoryCard({
 }: { to: string; search: Record<string, string>; icon: React.ReactNode; title: string; body: string }) {
   return (
     <Link
-      to={to}
+      to={to as any}
       search={search as any}
       className="group rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted"
     >
