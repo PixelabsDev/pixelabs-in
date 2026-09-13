@@ -159,6 +159,8 @@ function PostPage() {
   const date = post.published_at ?? post.created_at;
   const authorName = post.author?.display_name ?? "Anonymous";
   const avatarLetter = post.author?.display_name?.charAt(0).toUpperCase() ?? "A";
+  const handlePrivacyChange = (next: boolean) =>
+    setPost((prev) => prev ? { ...prev, is_private: next } : prev);
 
   return (
     <AppShell>
@@ -239,7 +241,7 @@ function PostPage() {
             postId={post.id}
             slug={slug}
             isPrivate={post.is_private}
-            onPrivacyChange={(next) => setPost((p) => (p ? { ...p, is_private: next } : p))}
+            onPrivacyChange={handlePrivacyChange}
           />
         </div>
       )
