@@ -25,8 +25,8 @@ export const Route = createFileRoute("/post/$slug")({
   loader: ({ params }) => getPostMeta({ data: { slug: params.slug } }),
   head: ({ params, loaderData }) => {
     const url = `${SITE_URL}/post/${params.slug}`;
-    const title = loaderData?.title ? `${loaderData.title} — Pixelabs.in` : "Post — Pixelabs.in";
-    const rawDesc = loaderData?.excerpt ?? "Read this post on Pixelabs.in — a modern minimal blog for builders and writers.";
+    const title = loaderData?.title ? `${loaderData.title} - Pixelabs.in` : "Post - Pixelabs.in";
+    const rawDesc = loaderData?.excerpt ?? "Read this post on Pixelabs.in - a modern minimal blog for builders and writers.";
     const description = rawDesc.length > 160 ? `${rawDesc.slice(0, 157)}...` : rawDesc;
     const image = loaderData?.cover_image_url ?? null;
     return {
@@ -149,7 +149,7 @@ function PostPage() {
   if (loading)
     return (
       <AppShell>
-        <div className="py-24 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="py-24 text-center text-sm text-muted-foreground">Loading...</div>
       </AppShell>
     );
   if (missing) throw notFound();
@@ -162,7 +162,7 @@ function PostPage() {
   return (
     <AppShell>
       <article className="pb-24 pt-6">
-      <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">← Back</Link>
+      <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">Back</Link>
 
       <header className="mt-6">
         <div className="flex items-center gap-2">
@@ -191,7 +191,7 @@ function PostPage() {
             <div>
               <div className="font-medium">{post.author?.display_name ?? "Anonymous"}</div>
               <div className="text-xs text-muted-foreground">
-                {format(new Date(date), "MMM d, yyyy")} · {readMinutes} min read · {wordCount.toLocaleString()} words
+                {format(new Date(date), "MMM d, yyyy")} | {readMinutes} min read | {wordCount.toLocaleString()} words
               </div>
             </div>
           </div>
