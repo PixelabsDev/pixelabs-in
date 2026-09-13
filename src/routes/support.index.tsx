@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MessageSquare, ShieldQuestion, Trash2, Plus } from "lucide-react";
+import { MessageSquare, ShieldQuestion, Trash2, Plus, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/support/")({
   head: () => ({
@@ -64,6 +64,37 @@ function SupportPage() {
     enabled: !!user,
   });
 
+  // Current user's role — RLS "Users see own roles" lets each user read
+  // only their own row in user_roles.
+  const roleQ = useQuery({
+    queryKey: ["myRole", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user!.id);
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!user,
+  });
+  const isAdmin = !!roleQ.data?.some((r: { role: string }) => r.role === "admin");
+
+  // Admin: all tickets (RLS "Admin can read all tickets").
+  const allQ = useQuery({
+    queryKey: ["support", "all"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("support_tickets")
+        .select("id, title, category, status, is_public, created_at, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: isAdmin,
+  });
+
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
       <header className="mb-8">
@@ -98,6 +129,17 @@ function SupportPage() {
         </section>
       )}
 
+      {isAdmin && (
+        <section className="mb-10">
+          <div className="mb-3 flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+            <h2 className="font-display text-xl font-semibold">All tickets (Admin)</h2>
+            <Badge variant="secondary">{allQ.data?.length ?? 0}</Badge>
+          </div>
+          <TicketList items={allQ.data ?? []} loading={allQ.isLoading} emptyText="No tickets yet." showPrivate />
+        </section>
+      )}
+
       <section>
         <h2 className="mb-3 font-display text-xl font-semibold">Public tickets</h2>
         <TicketList items={pub.data ?? []} loading={pub.isLoading} emptyText="No public tickets yet." />
@@ -113,7 +155,10 @@ function SupportPage() {
 
 function CategoryCard({
   to, search, icon, title, body,
-}: { to: string; search: Record<string, string>; icon: React.ReactNode; title: string; body: string }) {
+}: {
+  to: string; search: Record<string, string>;
+  icon: React.ReactNode; title: string; body: string;
+}) {
   return (
     <Link
       to={to as any}
@@ -137,7 +182,9 @@ type Ticket = {
   updated_at?: string;
 };
 
-function TicketList({ items, loading, emptyText }: { items: Ticket[]; loading: boolean; emptyText: string }) {
+function TicketList({ items, loading, emptyText, showPrivate }: {
+  items: Ticket[]; loading: boolean; emptyText: string; showPrivate?: boolean;
+}) {
   if (loading) return <div className="text-sm text-muted-foreground">Loading…</div>;
   if (!items.length) return <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{emptyText}</div>;
   return (
@@ -154,7 +201,8 @@ function TicketList({ items, loading, emptyText }: { items: Ticket[]; loading: b
               <div className="mt-1 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                 <Badge variant="outline" className="capitalize">{t.category.replace("_", " ")}</Badge>
                 <Badge variant={t.status === "resolved" ? "secondary" : "default"} className="capitalize">{t.status.replace("_", " ")}</Badge>
-                {t.is_public === false && <Badge variant="outline">Private</Badge>}
+                {showPrivate && t.is_public === false && <Badge variant="outline">Private</Badge>}
+                {t.is_public === true && <Badge variant="outline">Public</Badge>}
               </div>
             </div>
             <div className="shrink-0 text-xs text-muted-foreground">
