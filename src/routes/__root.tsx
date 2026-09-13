@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
-import appCss from "../styles.css?url";
+import appCSS from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -24,21 +24,20 @@ import { registerServiceWorker } from "@/lib/pwa";
 const FONT_CSS_HREF =
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
 
-/** Attaches the webfont stylesheet after first paint so it never blocks render. */
-const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${
-  JSON.stringify(
+/** Attaches the webfont stylesheet after first paint so it never blocks
+ * render. */
+const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${JSON.stringify(
     FONT_CSS_HREF,
-  )
-};l.media='print';l.onload=function(){l.media='all'};document.head.appendChild(l);})();`;
+  )};l.media='print';l.onload=function(){l.media='all'};document.head.appendChild(l);})();`;
 
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,
- *  so SSR pages like Terms and Privacy remain readable below it. */
+ *  so SSR pages like articles, Terms and Privacy remain readable below it. */
 const NOSCRIPT_BANNER = `
 <div style="background:#fef3c7;border-bottom:1px solid #f59e0b;color:#78350f;font-family:system-ui,-apple-system,sans-serif;padding:12px 16px;text-align:center;font-size:14px;line-height:1.5;">
-  <strong>⚠️ JavaScript is required.</strong>
-  Pixelabs.in needs JavaScript to load posts, manage sessions, and render the feed.
-  Please enable JavaScript in your browser settings to get the full experience.
-  You can still read our
+  <strong>⚠️ JavaScript is disabled — limited experience.</strong>
+  Article pages are still fully readable, but the feed, comments, reactions, sign-in, and other interactive features need JavaScript.
+  Please enable JavaScript in your browser settings for the full experience.
+  You can also read our
   <a href="/terms" style="color:#78350f;text-decoration:underline;font-weight:600;">Terms</a> and
   <a href="/privacy" style="color:#78350f;text-decoration:underline;font-weight:600;">Privacy Policy</a>
   without it.
@@ -116,7 +115,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:description", content: "Pixelabs.in — modern minimal blogging. Publish, discuss, and react to ideas worth sharing." },
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
-      { name: "google-site-verification", content: "S9S2vs1DL_OqJeRbvVDycnjWV4usmd-RRpN8EAtfyI" },
+      { name: "google-site-verification", content: "S9S2vs1LL_OqJeRbvVDycnjWV4usmd-RRpN8EAtfyI" },
       { name: "theme-color", content: "#0a0a0a" },
       { name: "application-name", content: "Pixelabs" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -125,7 +124,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "Pixelabs" },
     ],
     links: [
-      { rel: "stylesheet", href: appCss },
+      { rel: "stylesheet", href: appCSS },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
