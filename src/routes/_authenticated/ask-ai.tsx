@@ -32,6 +32,77 @@ export const Route = createFileRoute("/_authenticated/ask-ai")({
   component: AskAiPage,
 });
 
+// Convert any recorded audio blob (webm/opus, mp4, etc.) into 16 kHz mono
+// 16-bit PCM WAV — the format Sarvam speech-to-text accepts reliably.
+// (Sarvam rejects audio/webm with a 400 even though docs list WebM.)
+async function blobToWav(blob: Blob): Promise<Blob> {
+  const arrayBuf = await blob.arrayBuffer();
+  const AC: typeof AudioContext =
+    (window as any).AudioContext || (window as any).webkitAudioContext;
+  const decodeCtx = new AC();
+  let decoded: AudioBuffer;
+  try {
+    decoded = await new Promise<AudioBuffer>((resolve, reject) => {
+      const p = (decodeCtx as any).decodeAudioData(
+        arrayBuf.slice(0),
+        resolve,
+        reject,
+      );
+      if (p && typeof p.then === "function") p.then(resolve, reject);
+    });
+  } finally {
+    decodeCtx.close().catch(() => {});
+  }
+
+  const chCount = decoded.numberOfChannels;
+  const mono = new Float32Array(decoded.length);
+  for (let c = 0; c < chCount; c++) {
+    const ch = decoded.getChannelData(c);
+    for (let i = 0; i < ch.length; i++) mono[i] += ch[i] / chCount;
+  }
+
+  const targetRate = 16000;
+  const outLen = Math.max(
+    1,
+    Math.ceil((mono.length * targetRate) / decoded.sampleRate),
+  );
+  const offline = new OfflineAudioContext(1, outLen, targetRate);
+  const inBuf = offline.createBuffer(1, mono.length, decoded.sampleRate);
+  inBuf.copyToChannel(mono, 0);
+  const node = offline.createBufferSource();
+  node.buffer = inBuf;
+  node.connect(offline.destination);
+  node.start();
+  const rendered = await offline.startRendering();
+  const samples = rendered.getChannelData(0);
+
+  const dataSize = samples.length * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const writeStr = (off: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataSize, true);
+  let off = 44;
+  for (let i = 0; i < samples.length; i++, off += 2) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
 function AskAiPage() {
   const navigate = useNavigate();
 
@@ -43,8 +114,6 @@ function AskAiPage() {
   const [tsToken, setTsToken] = useState<string | null>(null);
   const [ticketNote, setTicketNote] = useState("");
   const [ticketBusy, setTicketBusy] = useState(false);
-
-  // Voice states: recording, transcribing (STT), speaking (TTS playback)
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
@@ -54,8 +123,6 @@ function AskAiPage() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  // True when the current message was sent by voice — the AI reply will be
-  // spoken aloud automatically.
   const voiceModeRef = useRef(false);
 
   const lastUserMsg =
@@ -78,7 +145,6 @@ function AskAiPage() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) throw new Error("Please sign in again.");
-
       const res = await fetch(EDGE_URL, {
         method: "POST",
         headers: {
@@ -95,8 +161,6 @@ function AskAiPage() {
         );
       }
       setMessages([...next, { role: "assistant", content: data.answer }]);
-
-      // If the user sent this question by voice, speak the reply aloud.
       if (voiceModeRef.current) {
         voiceModeRef.current = false;
         void speak(data.answer, next.length);
@@ -113,7 +177,6 @@ function AskAiPage() {
     void send();
   }
 
-  // ===== Voice: speak an AI reply (Sarvam Bulbul via sarvam-tts) =====
   async function speak(text: string, idx: number) {
     audioRef.current?.pause();
     try {
@@ -130,9 +193,7 @@ function AskAiPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.audio) {
-        throw new Error(
-          data?.error || "Could not generate audio for this reply.",
-        );
+        throw new Error(data?.error || "Could not generate audio for this reply.");
       }
       const audio = new Audio(`data:audio/wav;base64,${data.audio}`);
       audioRef.current = audio;
@@ -141,23 +202,17 @@ function AskAiPage() {
       await audio.play();
     } catch (err) {
       setSpeakingIdx(null);
-      toast.error(
-        err instanceof Error ? err.message : "Audio playback failed.",
-      );
+      toast.error(err instanceof Error ? err.message : "Audio playback failed.");
     }
   }
 
-  // ===== Voice: record, transcribe, and send (Sarvam Saaras via sarvam-stt) =====
   async function toggleMic() {
     if (transcribing || busy) return;
     if (recording) {
       recorderRef.current?.stop();
       return;
     }
-    if (
-      !("MediaRecorder" in window) ||
-      !navigator.mediaDevices?.getUserMedia
-    ) {
+    if (!("MediaRecorder" in window) || !navigator.mediaDevices?.getUserMedia) {
       toast.error("Voice input is not supported in this browser.");
       return;
     }
@@ -190,8 +245,9 @@ function AskAiPage() {
   async function transcribeAndSend(blob: Blob) {
     setTranscribing(true);
     try {
+      const wav = await blobToWav(blob);
       const fd = new FormData();
-      fd.append("file", blob, "speech.webm");
+      fd.append("file", wav, "speech.wav");
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       const res = await fetch(STT_URL, {
@@ -226,12 +282,9 @@ function AskAiPage() {
       toast.error("Please complete the bot verification challenge.");
       return;
     }
-
-    // Title must be 3-200 chars (per newTicketSchema in support.functions.ts)
     const rawTitle = lastUserMsg || "Question from Ask AI";
     const title =
       rawTitle.length >= 3 ? rawTitle.slice(0, 200) : "Question from Ask AI";
-
     const transcript = messages
       .map((m) => (m.role === "user" ? "Me" : "AI") + ": " + m.content)
       .join("\n\n");
@@ -239,18 +292,11 @@ function AskAiPage() {
       "Raised from Ask AI:\n\n" +
       transcript.slice(0, 4400) +
       (ticketNote.trim() ? `\n\nAdditional note: ${ticketNote.trim()}` : "");
-
     setTicketBusy(true);
     try {
-      // Get the current user's ID from the session.
       const { data: sessionData } = await supabase.auth.getSession();
       const userId = sessionData.session?.user?.id;
       if (!userId) throw new Error("Please sign in again.");
-
-      // Insert the ticket directly via the browser's Supabase client.
-      // RLS policy "Author can create tickets" (INSERT CHECK auth.uid() =
-      // author_id) allows this. This bypasses the server function entirely,
-      // avoiding the JWT verification issue with ECC-signed tokens.
       const { data: row, error: insertError } = await supabase
         .from("support_tickets")
         .insert({
@@ -262,10 +308,8 @@ function AskAiPage() {
         })
         .select("id")
         .single();
-
       if (insertError) throw insertError;
       if (!row?.id) throw new Error("Ticket was not created.");
-
       toast.success("Ticket created");
       navigate({ to: "/support/$id", params: { id: row.id } });
     } catch (err) {
@@ -282,20 +326,17 @@ function AskAiPage() {
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col px-4 pb-6">
-      <Link
-        to="/"
-        className="text-xs text-muted-foreground hover:text-foreground"
-      >
+      <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">
         ← Back to home
       </Link>
       <h1 className="mt-3 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight">
         <Bot className="h-7 w-7" /> Ask AI
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Ask any small question or problem — the AI will try to help. If it
-        can't, raise a ticket and the Pixelabs.in team will get back to you.
-        You can also tap the mic and speak in Hindi or any Indian language —
-        voice replies are spoken aloud.
+        Ask any small question or problem — the AI will try to help. If it can't,
+        raise a ticket and the Pixelabs.in team will get back to you. You can
+        also tap the mic and speak in Hindi or any Indian language — voice
+        replies are spoken aloud.
       </p>
 
       <div className="mt-6 flex flex-col gap-3">
@@ -304,7 +345,6 @@ function AskAiPage() {
             No messages yet. Ask your first question below.
           </div>
         )}
-
         {messages.map((m, i) => (
           <div
             key={i}
@@ -332,25 +372,21 @@ function AskAiPage() {
             )}
           </div>
         ))}
-
         {busy && (
           <div className="flex items-center gap-2 self-start rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
           </div>
         )}
-
         {transcribing && (
           <div className="flex items-center gap-2 self-end rounded-lg bg-primary/80 px-3 py-2 text-sm text-primary-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Transcribing your voice…
           </div>
         )}
-
         {error && (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </div>
         )}
-
         {canRaiseTicket && !showTicket && !busy && (
           <button
             type="button"
@@ -360,12 +396,8 @@ function AskAiPage() {
             <TicketPlus className="h-4 w-4" /> Raise a ticket
           </button>
         )}
-
         {showTicket && (
-          <form
-            onSubmit={submitTicket}
-            className="space-y-3 rounded-lg border border-border bg-card p-4"
-          >
+          <form onSubmit={submitTicket} className="space-y-3 rounded-lg border border-border bg-card p-4">
             <div className="flex items-center justify-between">
               <div className="text-sm font-medium">Raise a ticket</div>
               <button
@@ -387,17 +419,12 @@ function AskAiPage() {
               rows={2}
               maxLength={500}
             />
-            <TurnstileWidget
-              onToken={setTsToken}
-              handleRef={tsRef}
-              className="min-h-[65px]"
-            />
+            <TurnstileWidget onToken={setTsToken} handleRef={tsRef} className="min-h-[65px]" />
             <Button type="submit" disabled={ticketBusy || !tsToken}>
               {ticketBusy ? "Creating…" : "Create ticket"}
             </Button>
           </form>
         )}
-
         <div ref={endRef} />
       </div>
 
