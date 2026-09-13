@@ -244,7 +244,7 @@ function PostPage() {
             onPrivacyChange={handlePrivacyChange}
           />
         </div>
-      )
+      )}
 
       <Comments postId={post.id} />
       </article>
