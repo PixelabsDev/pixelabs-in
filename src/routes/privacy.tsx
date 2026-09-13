@@ -18,7 +18,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="September 11, 2026">
+    <LegalLayout title="Privacy Policy" updated="September 13, 2026">
       <h2>1. What this policy covers</h2>
       <p>
         This Privacy Policy explains how Pixelabs.in collects, uses, stores, and
@@ -80,7 +80,10 @@ function PrivacyPage() {
           To detect abuse, spam, and violations of our Community Guidelines, and
           to keep Pixelabs.in safe.
         </li>
-        <li>To enable direct messaging between users who follow each other.</li>
+        <li>
+          To enable direct messaging between users who follow each other
+          (mutual followers only — see section 10 for details).
+        </li>
         <li>
           To improve the platform's performance, security, and user experience.
         </li>
@@ -167,6 +170,12 @@ function PrivacyPage() {
           https://groq.com/privacy.
         </li>
         <li>
+          <strong>Sarvam AI (sarvam.ai):</strong> Provides speech-to-text and
+          text-to-speech for voice input and spoken replies on the Ask AI page.
+          Audio is processed on Sarvam's servers. Sarvam's Privacy Policy is
+          available at https://sarvam.ai/privacy.
+        </li>
+        <li>
           <strong>Cloudflare Turnstile:</strong> Bot detection on authentication
           forms. Processes a captcha token to verify the user is human (see
           section 5).
@@ -223,6 +232,35 @@ function PrivacyPage() {
           <strong>Direct messages:</strong> Messages you send through the Chats
           feature are visible only to the participants of the conversation.
           Pixelabs.in administrators do not routinely read user messages.
+        </li>
+      </ul>
+
+      <h3>Messaging privacy — who can message you</h3>
+      <p>
+        <strong>Only mutual followers can send direct messages to each other on
+        Pixelabs.in.</strong> A mutual follower is someone you follow AND who
+        follows you back. This means:
+      </p>
+      <ul>
+        <li>
+          <strong>Strangers cannot message you.</strong> Even if someone knows
+          your username, they cannot send you a direct message unless you both
+          follow each other.
+        </li>
+        <li>
+          <strong>You control who can reach you.</strong> To stop someone from
+          messaging you, simply unfollow them. Once you are no longer mutual
+          followers, they cannot send you new messages.
+        </li>
+        <li>
+          <strong>Your inbox is not open to everyone.</strong> Unlike some social
+          platforms where any user can message any other user, Pixelabs.in
+          requires a two-way follow relationship before messaging is enabled.
+        </li>
+        <li>
+          <strong>Public keys are exchanged automatically.</strong> When you
+          become mutual followers, encryption keys are exchanged in the
+          background — no setup is needed from you.
         </li>
       </ul>
       <p>
