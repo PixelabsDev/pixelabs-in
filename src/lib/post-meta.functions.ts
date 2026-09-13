@@ -19,7 +19,7 @@ export const getPostMeta = createServerFn({ method: "GET" })
     );
     const { data: post } = await supabase
       .from("posts")
-      .select("title, excerpt, cover_image_url, published_at, is_private")
+      .select("title, excerpt, content, cover_image_url, published_at, is_private")
       .eq("slug", data.slug)
       .eq("published", true)
       .eq("is_private", false)

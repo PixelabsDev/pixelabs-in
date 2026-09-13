@@ -102,6 +102,18 @@ interface PostFull {
 
 function PostPage() {
   const { slug } = Route.useParams();
+  const loaderData = Route.useLoaderData() as {
+    title?: string;
+    excerpt?: string | null;
+    content?: string;
+    cover_image_url?: string | null;
+    published_at?: string | null;
+    is_private?: boolean;
+  } | null;
+
+  const ssrContent = loaderData && typeof loaderData.content === "string" ? loaderData.content : null;
+  const ssrTitle = loaderData?.title ?? "Post";
+
   const [post, setPost] = useState<PostFull | null>(null);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
@@ -146,12 +158,45 @@ function PostPage() {
     return () => { cancelled = true; };
   }, [slug]);
 
-  if (loading)
+  if (loading) {
+    if (ssrContent) {
+      return (
+        <AppShell>
+          <article className="pb-24 pt-6">
+            <header className="mt-6">
+              <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+                {ssrTitle}
+              </h1>
+              {loaderData?.excerpt && (
+                <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{loaderData.excerpt}</p>
+              )}
+            </header>
+            <div className="prose-post mt-10">
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
+                components={{
+                  img: ({ node, ...props }) => (
+                    <img {...props} loading="lazy" alt={props.alt ?? ""} />
+                  ),
+                  a: ({ node, ...props }) => (
+                    <a {...props} target={props.href?.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
+                  ),
+                }}
+              >
+                {ssrContent}
+              </ReactMarkdown>
+            </div>
+          </article>
+        </AppShell>
+      );
+    }
     return (
       <AppShell>
         <div className="py-24 text-center text-sm text-muted-foreground">Loading...</div>
       </AppShell>
     );
+  }
   if (missing) throw notFound();
   if (!post) return null;
 
