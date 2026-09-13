@@ -103,6 +103,43 @@ async function blobToWav(blob: Blob): Promise<Blob> {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
+// Build a playable Blob from the base64 audio Sarvam returns.
+// Sniff the real container format from magic bytes — the declared MIME
+// doesn't always match what the API actually sends. Strips data-URI
+// prefixes and whitespace, and handles http(s) URLs as-is.
+function audioSourceFromBase64(b64: string): string {
+  const raw = b64.trim();
+  if (/^https?:\/\//i.test(raw)) return raw;
+  let s = raw;
+  const marker = s.indexOf("base64,");
+  if (marker !== -1) s = s.slice(marker + 7);
+  s = s.replace(/\s+/g, "");
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+  let type = "audio/wav"; // sensible default: WAV container
+  const startsWith = (arr: number[]) =>
+    arr.every((v, i) => bytes[i] === v);
+  if (startsWith([0x52, 0x49, 0x46, 0x46]) /* RIFF */) {
+    type = "audio/wav";
+  } else if (startsWith([0x49, 0x44, 0x33]) /* ID3 */) {
+    type = "audio/mpeg";
+  } else if (startsWith([0x4f, 0x67, 0x67, 0x53]) /* OggS */) {
+    type = "audio/ogg";
+  } else if (startsWith([0x66, 0x4c, 0x61, 0x43]) /* fLaC */) {
+    type = "audio/flac";
+  } else if (
+    bytes[0] === 0xff &&
+    (bytes[1] & 0xf6) === 0xf0 /* ADTS AAC header */
+  ) {
+    type = "audio/aac";
+  } else if (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 /* MP3 sync */) {
+    type = "audio/mpeg";
+  }
+  return URL.createObjectURL(new Blob([bytes], { type }));
+}
+
 function AskAiPage() {
   const navigate = useNavigate();
 
@@ -124,6 +161,7 @@ function AskAiPage() {
   const chunksRef = useRef<BlobPart[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const voiceModeRef = useRef(false);
+  const objectUrlRef = useRef<string | null>(null);
 
   const lastUserMsg =
     [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -177,8 +215,13 @@ function AskAiPage() {
     void send();
   }
 
+  // ===== Voice: speak an AI reply (Sarvam Bulbul via sarvam-tts) =====
   async function speak(text: string, idx: number) {
     audioRef.current?.pause();
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
     try {
       setSpeakingIdx(idx);
       const { data: sessionData } = await supabase.auth.getSession();
@@ -192,20 +235,35 @@ function AskAiPage() {
         body: JSON.stringify({ text: text.slice(0, 2000) }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.audio) {
+      if (!res.ok || !data?.audio || typeof data.audio !== "string") {
         throw new Error(data?.error || "Could not generate audio for this reply.");
       }
-      const audio = new Audio(`data:audio/wav;base64,${data.audio}`);
+      // Decode and sniff the real audio format, then play via object URL.
+      const src = audioSourceFromBase64(data.audio);
+      if (src.startsWith("blob:")) objectUrlRef.current = src;
+      const audio = new Audio(src);
       audioRef.current = audio;
-      audio.onended = () => setSpeakingIdx(null);
-      audio.onerror = () => setSpeakingIdx(null);
+      const cleanup = () => {
+        setSpeakingIdx(null);
+        if (objectUrlRef.current) {
+          URL.revokeObjectURL(objectUrlRef.current);
+          objectUrlRef.current = null;
+        }
+      };
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
       await audio.play();
     } catch (err) {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
       setSpeakingIdx(null);
       toast.error(err instanceof Error ? err.message : "Audio playback failed.");
     }
   }
 
+  // ===== Voice: record, transcribe, and send (Sarvam Saaras via sarvam-stt) =====
   async function toggleMic() {
     if (transcribing || busy) return;
     if (recording) {
