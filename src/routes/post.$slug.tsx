@@ -156,8 +156,9 @@ function PostPage() {
   if (!post) return null;
 
   const isOwner = currentUserId === post.author_id;
-
   const date = post.published_at ?? post.created_at;
+  const authorName = post.author?.display_name ?? "Anonymous";
+  const avatarLetter = post.author?.display_name?.charAt(0).toUpperCase() ?? "A";
 
   return (
     <AppShell>
@@ -186,10 +187,10 @@ function PostPage() {
         <div className="mt-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-sm">
             <div className="grid h-9 w-9 place-items-center rounded-full bg-muted font-medium">
-              {(post.author?.display_name ?? "A").slice(0, 1).toUpperCase()}
+              {avatarLetter}
             </div>
             <div>
-              <div className="font-medium">{post.author?.display_name ?? "Anonymous"}</div>
+              <div className="font-medium">{authorName}</div>
               <div className="text-xs text-muted-foreground">
                 {format(new Date(date), "MMM d, yyyy")} | {readMinutes} min read | {wordCount.toLocaleString()} words
               </div>
