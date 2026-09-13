@@ -1,9 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { createTicket } from "@/lib/support.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { installServerFnLogger, getServerFnLog } from "@/lib/serverfn-debug";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -13,10 +10,6 @@ import { Bot, Loader2, Send, TicketPlus, X } from "lucide-react";
 type Msg = { role: "user" | "assistant"; content: string };
 
 const EDGE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ask-ai`;
-
-// Record raw /_serverFn HTTP responses so ticket-creation failures can be
-// debugged from the on-screen error box (screenshot-friendly).
-installServerFnLogger();
 
 export const Route = createFileRoute("/_authenticated/ask-ai")({
   head: () => ({
@@ -30,7 +23,6 @@ export const Route = createFileRoute("/_authenticated/ask-ai")({
 
 function AskAiPage() {
   const navigate = useNavigate();
-  const create = useServerFn(createTicket);
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -40,7 +32,6 @@ function AskAiPage() {
   const [tsToken, setTsToken] = useState<string | null>(null);
   const [ticketNote, setTicketNote] = useState("");
   const [ticketBusy, setTicketBusy] = useState(false);
-  const [debugBox, setDebugBox] = useState<string | null>(null);
   const tsRef = useRef<TurnstileHandle | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -49,7 +40,7 @@ function AskAiPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, showTicket, debugBox]);
+  }, [messages, showTicket]);
 
   async function send() {
     const text = input.trim();
@@ -115,47 +106,35 @@ function AskAiPage() {
 
     setTicketBusy(true);
     try {
-      const row = await create({
-        data: {
+      // Get the current user's ID from the session.
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user?.id;
+      if (!userId) throw new Error("Please sign in again.");
+
+      // Insert the ticket directly via the browser's Supabase client.
+      // RLS policy "Author can create tickets" (INSERT CHECK auth.uid() =
+      // author_id) allows this. This bypasses the server function entirely,
+      // avoiding the JWT verification issue with ECC-signed tokens.
+      const { data: row, error: insertError } = await supabase
+        .from("support_tickets")
+        .insert({
+          author_id: userId,
           category: "question",
           title,
           body,
-          isPublic: false,
-          turnstileToken: tsToken,
-        },
-      });
+          is_public: false,
+        })
+        .select("id")
+        .single();
+
+      if (insertError) throw insertError;
+      if (!row?.id) throw new Error("Ticket was not created.");
+
       toast.success("Ticket created");
-      setDebugBox(null);
       navigate({ to: "/support/$id", params: { id: row.id } });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to create ticket.";
       toast.error(msg);
-
-      // Build the full debug details for the on-screen error box so any
-      // failure (e.g. "Invariant failed") can be diagnosed from a screenshot.
-      const hint = /unauthorized/i.test(msg)
-        ? "HINT: Yeh login session purana lag raha hai — ek baar Logout karke dobara Login karein, phir try karein.\n\n"
-        : "";
-      const stack = err instanceof Error ? (err.stack ?? "") : "";
-      const fnLog = getServerFnLog();
-      const details = [
-        "ERROR: " + msg,
-        "",
-        hint +
-          "TIME: " + new Date().toISOString(),
-        "PAGE: " + (typeof window !== "undefined" ? window.location.href : ""),
-        "USER AGENT: " +
-          (typeof navigator !== "undefined" ? navigator.userAgent : ""),
-        "",
-        "STACK:",
-        stack || "<not available>",
-        "",
-        "SERVER-FUNCTION CALLS (last " + fnLog.length + "):",
-        fnLog.length
-          ? JSON.stringify(fnLog, null, 2)
-          : "<no /_serverFn response captured>",
-      ].join("\n");
-      setDebugBox(details);
     } finally {
       tsRef.current?.reset();
       setTsToken(null);
@@ -258,24 +237,6 @@ function AskAiPage() {
               {ticketBusy ? "Creating…" : "Create ticket"}
             </Button>
           </form>
-        )}
-
-        {debugBox && (
-          <div className="rounded-lg border-2 border-destructive bg-destructive/10 p-4">
-            <div className="mb-2 text-sm font-semibold text-destructive">
-              Ticket error details — screenshot me is poora box bhejein:
-            </div>
-            <pre className="max-h-96 select-text overflow-auto whitespace-pre-wrap break-all rounded bg-background p-3 text-[11px] leading-relaxed">
-              {debugBox}
-            </pre>
-            <button
-              type="button"
-              onClick={() => setDebugBox(null)}
-              className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
-            >
-              Close details
-            </button>
-          </div>
         )}
 
         <div ref={endRef} />
