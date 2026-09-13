@@ -140,7 +140,7 @@ function PostPage() {
           .maybeSingle();
         author = prof ?? null;
       }
-      setPost({ ...(data as unknown as PostFull), author });
+      setPost({ ...(data as any), author });
       setLoading(false);
     })();
     return () => { cancelled = true; };
