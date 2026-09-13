@@ -5,11 +5,22 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
-import { Bot, Loader2, Send, TicketPlus, X } from "lucide-react";
+import {
+  Bot,
+  Loader2,
+  Mic,
+  Send,
+  Square,
+  TicketPlus,
+  Volume2,
+  X,
+} from "lucide-react";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
 const EDGE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ask-ai`;
+const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sarvam-stt`;
+const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sarvam-tts`;
 
 export const Route = createFileRoute("/_authenticated/ask-ai")({
   head: () => ({
@@ -32,8 +43,20 @@ function AskAiPage() {
   const [tsToken, setTsToken] = useState<string | null>(null);
   const [ticketNote, setTicketNote] = useState("");
   const [ticketBusy, setTicketBusy] = useState(false);
+
+  // Voice states: recording, transcribing (STT), speaking (TTS playback)
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+
   const tsRef = useRef<TurnstileHandle | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // True when the current message was sent by voice — the AI reply will be
+  // spoken aloud automatically.
+  const voiceModeRef = useRef(false);
 
   const lastUserMsg =
     [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -42,8 +65,8 @@ function AskAiPage() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, showTicket]);
 
-  async function send() {
-    const text = input.trim();
+  async function send(overrideText?: string) {
+    const text = (overrideText ?? input).trim();
     if (!text || busy) return;
     setInput("");
     setError(null);
@@ -72,6 +95,12 @@ function AskAiPage() {
         );
       }
       setMessages([...next, { role: "assistant", content: data.answer }]);
+
+      // If the user sent this question by voice, speak the reply aloud.
+      if (voiceModeRef.current) {
+        voiceModeRef.current = false;
+        void speak(data.answer, next.length);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -84,6 +113,112 @@ function AskAiPage() {
     void send();
   }
 
+  // ===== Voice: speak an AI reply (Sarvam Bulbul via sarvam-tts) =====
+  async function speak(text: string, idx: number) {
+    audioRef.current?.pause();
+    try {
+      setSpeakingIdx(idx);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch(TTS_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ text: text.slice(0, 2000) }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.audio) {
+        throw new Error(
+          data?.error || "Could not generate audio for this reply.",
+        );
+      }
+      const audio = new Audio(`data:audio/wav;base64,${data.audio}`);
+      audioRef.current = audio;
+      audio.onended = () => setSpeakingIdx(null);
+      audio.onerror = () => setSpeakingIdx(null);
+      await audio.play();
+    } catch (err) {
+      setSpeakingIdx(null);
+      toast.error(
+        err instanceof Error ? err.message : "Audio playback failed.",
+      );
+    }
+  }
+
+  // ===== Voice: record, transcribe, and send (Sarvam Saaras via sarvam-stt) =====
+  async function toggleMic() {
+    if (transcribing || busy) return;
+    if (recording) {
+      recorderRef.current?.stop();
+      return;
+    }
+    if (
+      !("MediaRecorder" in window) ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      toast.error("Voice input is not supported in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      chunksRef.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        const type = rec.mimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type });
+        if (blob.size < 1200) {
+          toast.error("Recording was too short. Tap the mic and speak.");
+          return;
+        }
+        void transcribeAndSend(blob);
+      };
+      rec.start();
+      recorderRef.current = rec;
+      setRecording(true);
+    } catch {
+      toast.error("Microphone permission was denied.");
+    }
+  }
+
+  async function transcribeAndSend(blob: Blob) {
+    setTranscribing(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", blob, "speech.webm");
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch(STT_URL, {
+        method: "POST",
+        ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+        body: fd,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.transcript) {
+        throw new Error(
+          data?.error || "Could not transcribe your audio. Please type instead.",
+        );
+      }
+      const text = String(data.transcript).trim();
+      if (!text) {
+        toast.error("No speech was detected. Please try again.");
+        return;
+      }
+      voiceModeRef.current = true;
+      await send(text);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Voice input failed.");
+    } finally {
+      setTranscribing(false);
+    }
+  }
+
   async function submitTicket(e: FormEvent) {
     e.preventDefault();
     if (ticketBusy) return;
@@ -94,7 +229,8 @@ function AskAiPage() {
 
     // Title must be 3-200 chars (per newTicketSchema in support.functions.ts)
     const rawTitle = lastUserMsg || "Question from Ask AI";
-    const title = rawTitle.length >= 3 ? rawTitle.slice(0, 200) : "Question from Ask AI";
+    const title =
+      rawTitle.length >= 3 ? rawTitle.slice(0, 200) : "Question from Ask AI";
 
     const transcript = messages
       .map((m) => (m.role === "user" ? "Me" : "AI") + ": " + m.content)
@@ -145,7 +281,7 @@ function AskAiPage() {
   const canRaiseTicket = messages.length > 0 || error !== null;
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col px-4 py-6">
+    <main className="mx-auto flex max-w-2xl flex-col px-4 pb-6">
       <Link
         to="/"
         className="text-xs text-muted-foreground hover:text-foreground"
@@ -158,6 +294,8 @@ function AskAiPage() {
       <p className="mt-2 text-sm text-muted-foreground">
         Ask any small question or problem — the AI will try to help. If it
         can't, raise a ticket and the Pixelabs.in team will get back to you.
+        You can also tap the mic and speak in Hindi or any Indian language —
+        voice replies are spoken aloud.
       </p>
 
       <div className="mt-6 flex flex-col gap-3">
@@ -177,12 +315,33 @@ function AskAiPage() {
             }
           >
             {m.content}
+            {m.role === "assistant" && (
+              <button
+                type="button"
+                onClick={() => void speak(m.content, i)}
+                className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="Listen to this reply"
+              >
+                {speakingIdx === i ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5" />
+                )}
+                {speakingIdx === i ? "Playing…" : "Listen"}
+              </button>
+            )}
           </div>
         ))}
 
         {busy && (
           <div className="flex items-center gap-2 self-start rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
+          </div>
+        )}
+
+        {transcribing && (
+          <div className="flex items-center gap-2 self-end rounded-lg bg-primary/80 px-3 py-2 text-sm text-primary-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Transcribing your voice…
           </div>
         )}
 
@@ -246,7 +405,7 @@ function AskAiPage() {
         <Textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Type your question…"
+          placeholder="Type your question… or tap the mic to speak"
           rows={2}
           maxLength={4000}
           onKeyDown={(e) => {
@@ -256,10 +415,37 @@ function AskAiPage() {
             }
           }}
         />
-        <Button type="submit" disabled={busy || !input.trim()} className="h-10">
+        <Button
+          type="button"
+          onClick={() => void toggleMic()}
+          disabled={transcribing || busy}
+          variant={recording ? "destructive" : "outline"}
+          className="h-10 w-10 shrink-0 p-0"
+          aria-label={recording ? "Stop recording and send" : "Speak your question"}
+        >
+          {transcribing ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : recording ? (
+            <Square className="h-4 w-4 animate-pulse" />
+          ) : (
+            <Mic className="h-4 w-4" />
+          )}
+        </Button>
+        <Button
+          type="submit"
+          disabled={busy || !input.trim()}
+          className="h-10 w-10 shrink-0 p-0"
+          aria-label="Send"
+        >
           <Send className="h-4 w-4" />
         </Button>
       </form>
+
+      {recording && (
+        <p className="mt-2 animate-pulse text-center text-xs font-medium text-destructive">
+          ● Listening… tap the square to stop and send.
+        </p>
+      )}
     </main>
   );
 }
