@@ -102,11 +102,10 @@ interface PostFull {
 
 function PostPage() {
   const { slug } = Route.useParams();
-  // loaderData comes from the server (SSR) — includes full content for
-  // public posts so search engines can crawl the article text.
-  const loaderData = Route.useLoaderData();
-
-  const [post, setPost] = useState<PostFull | null>(loaderData ?? null);
+  // SSR: loader data from the server (public posts include full content
+  // so search engines can crawl the article text without JavaScript).
+  const loaderData = Route.useLoaderData() as PostFull | null;
+  const [post, setPost] = useState<PostFull | null>(loaderData);
   const [loading, setLoading] = useState(!loaderData);
   const [missing, setMissing] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -121,30 +120,8 @@ function PostPage() {
     supabase.auth.getUser().then(({ data }) => setCurrentUserId(data.user?.id ?? null));
   }, []);
 
-  // If loaderData already has content (public post, SSR), we only need
-  // to fetch the author profile. Otherwise (private post or loader miss),
-  // do a full client-side fetch with the user's auth.
   useEffect(() => {
     let cancelled = false;
-
-    if (loaderData?.content) {
-      // Public post — content is already SSR'd. Just fetch author.
-      (async () => {
-        const authorId = (loaderData as { author_id?: string }).author_id;
-        if (!authorId) return;
-        const { data: prof } = await supabase
-          .from("profiles")
-          .select("display_name, username, avatar_url, bio")
-          .eq("id", authorId)
-          .maybeSingle();
-        if (!cancelled && prof) {
-          setPost((p) => (p ? { ...p, author: prof } : p));
-        }
-      })();
-      return;
-    }
-
-    // Private post or loader returned null — fetch client-side with auth.
     setLoading(true);
     (async () => {
       const { data, error } = await supabase
@@ -166,11 +143,11 @@ function PostPage() {
           .maybeSingle();
         author = prof ?? null;
       }
-      setPost({ ...(data as any), author });
+      setPost({ ...(data as unknown as PostFull), author });
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [slug, loaderData]);
+  }, [slug]);
 
   if (loading)
     return (
@@ -182,6 +159,7 @@ function PostPage() {
   if (!post) return null;
 
   const isOwner = currentUserId === post.author_id;
+
   const date = post.published_at ?? post.created_at;
 
   return (
@@ -202,7 +180,7 @@ function PostPage() {
             </span>
           )}
         </div>
-        <h1 className="mt-3 font-display text-3xl font-semibold leading-light tracking-light sm:text-4xl">
+        <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
           {post.title}
         </h1>
         {post.excerpt && (
