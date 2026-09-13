@@ -102,11 +102,8 @@ interface PostFull {
 
 function PostPage() {
   const { slug } = Route.useParams();
-  // SSR: loader data from the server (public posts include full content
-  // so search engines can crawl the article text without JavaScript).
-  const loaderData = Route.useLoaderData() as PostFull | null;
-  const [post, setPost] = useState<PostFull | null>(loaderData);
-  const [loading, setLoading] = useState(!loaderData);
+  const [post, setPost] = useState<PostFull | null>(null);
+  const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const contentForStats = post?.content ?? "";

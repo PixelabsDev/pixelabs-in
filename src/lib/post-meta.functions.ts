@@ -17,11 +17,9 @@ export const getPostMeta = createServerFn({ method: "GET" })
         },
       },
     );
-    // Select ALL fields needed to render the post server-side (SSR),
-    // including the article content so search engines can crawl it.
     const { data: post } = await supabase
       .from("posts")
-      .select("id, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)")
+      .select("title, excerpt, cover_image_url, published_at, is_private")
       .eq("slug", data.slug)
       .eq("published", true)
       .eq("is_private", false)
