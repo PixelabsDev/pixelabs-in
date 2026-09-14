@@ -13,21 +13,11 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
-async function getPresignedUploadUrl(ext: string, contentType: string): Promise<{ uploadUrl: string; key: string; publicUrl: string }> {
-  const headers = await getAuthHeaders();
-  const res = await fetch(R2_SIGN_URL, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ action: "upload", ext, contentType }),
-  });
-  if (!res.ok) throw new Error(`Failed to get upload URL: ${res.status}`);
-  return res.json();
-}
-
 /**
- * Uploads a file to Cloudflare R2 via presigned URL.
- * Files are encrypted in the browser before upload (preEncrypted)
- * so the server only stores ciphertext.
+ * Uploads a file to Cloudflare R2 via the r2-sign edge function (proxied).
+ * The file is sent as raw binary in the POST body — r2-sign uploads it
+ * server-side, avoiding R2 CORS issues entirely.
+ * Used for encrypted DM attachments.
  */
 export async function uploadMedia(
   blob: Blob,
@@ -45,16 +35,24 @@ export async function uploadMedia(
   const ext = (options.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
   const contentType = options.mime || blob.type || "application/octet-stream";
 
-  const { uploadUrl, key } = await getPresignedUploadUrl(ext, contentType);
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers: Record<string, string> = { "Content-Type": contentType };
+  if (session?.access_token) {
+    headers["Authorization"] = `Bearer ${session.access_token}`;
+  }
 
-  const putRes = await fetch(uploadUrl, {
-    method: "PUT",
+  const res = await fetch(`${R2_SIGN_URL}?action=upload-proxy&ext=${ext}`, {
+    method: "POST",
+    headers,
     body: blob,
-    headers: { "Content-Type": contentType },
   });
 
-  if (!putRes.ok) throw new Error(`Upload failed: ${putRes.status}`);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Upload failed: ${res.status}${errText ? ` — ${errText.slice(0, 100)}` : ""}`);
+  }
 
+  const { key } = await res.json();
   return { id: key, url: null };
 }
 
@@ -117,6 +115,7 @@ export async function deleteAttachmentStorage(path: string): Promise<void> {
 /**
  * Uploads a public image (post images, covers, avatars) to R2.
  * Returns a public CDN URL: https://cdn.pixelabs.in/...
+ * The file is proxied through r2-sign to avoid R2 CORS issues.
  */
 export async function uploadPublicImage(file: File | Blob, name: string): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -126,15 +125,23 @@ export async function uploadPublicImage(file: File | Blob, name: string): Promis
   const ext = (name.split(".").pop() || "webp").toLowerCase().replace(/[^a-z0-9]/g, "") || "webp";
   const contentType = (file as File).type || "image/webp";
 
-  const { uploadUrl, key, publicUrl } = await getPresignedUploadUrl(ext, contentType);
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers: Record<string, string> = { "Content-Type": contentType };
+  if (session?.access_token) {
+    headers["Authorization"] = `Bearer ${session.access_token}`;
+  }
 
-  const putRes = await fetch(uploadUrl, {
-    method: "PUT",
+  const res = await fetch(`${R2_SIGN_URL}?action=upload-proxy&ext=${ext}`, {
+    method: "POST",
+    headers,
     body: file,
-    headers: { "Content-Type": contentType },
   });
 
-  if (!putRes.ok) throw new Error(`Upload failed: ${putRes.status}`);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Upload failed: ${res.status}${errText ? ` — ${errText.slice(0, 100)}` : ""}`);
+  }
 
+  const { publicUrl } = await res.json();
   return publicUrl;
 }
