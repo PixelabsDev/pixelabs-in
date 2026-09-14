@@ -13,10 +13,52 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
+// Convert a Blob/File to a base64 string (chunked to avoid stack overflow).
+async function blobToBase64(blob: Blob): Promise<string> {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 8192;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Proxies a file upload through the r2-sign edge function.
+ * The file is base64-encoded inside a JSON body — this avoids all
+ * CORS issues (browser never talks to R2 directly).
+ */
+async function proxyUpload(
+  blob: Blob,
+  ext: string,
+  contentType: string,
+): Promise<{ key: string; publicUrl: string }> {
+  const headers = await getAuthHeaders();
+  const base64Data = await blobToBase64(blob);
+
+  const res = await fetch(R2_SIGN_URL, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      action: "upload-proxy",
+      ext,
+      contentType,
+      data: base64Data,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Upload failed: ${res.status}${errText ? ` — ${errText.slice(0, 100)}` : ""}`);
+  }
+
+  return res.json();
+}
+
 /**
  * Uploads a file to Cloudflare R2 via the r2-sign edge function (proxied).
- * The file is sent as raw binary in the POST body — r2-sign uploads it
- * server-side, avoiding R2 CORS issues entirely.
  * Used for encrypted DM attachments.
  */
 export async function uploadMedia(
@@ -35,24 +77,7 @@ export async function uploadMedia(
   const ext = (options.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
   const contentType = options.mime || blob.type || "application/octet-stream";
 
-  const { data: { session } } = await supabase.auth.getSession();
-  const headers: Record<string, string> = { "Content-Type": contentType };
-  if (session?.access_token) {
-    headers["Authorization"] = `Bearer ${session.access_token}`;
-  }
-
-  const res = await fetch(`${R2_SIGN_URL}?action=upload-proxy&ext=${ext}`, {
-    method: "POST",
-    headers,
-    body: blob,
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Upload failed: ${res.status}${errText ? ` — ${errText.slice(0, 100)}` : ""}`);
-  }
-
-  const { key } = await res.json();
+  const { key } = await proxyUpload(blob, ext, contentType);
   return { id: key, url: null };
 }
 
@@ -115,7 +140,7 @@ export async function deleteAttachmentStorage(path: string): Promise<void> {
 /**
  * Uploads a public image (post images, covers, avatars) to R2.
  * Returns a public CDN URL: https://cdn.pixelabs.in/...
- * The file is proxied through r2-sign to avoid R2 CORS issues.
+ * The file is proxied through r2-sign (base64 in JSON) to avoid R2 CORS.
  */
 export async function uploadPublicImage(file: File | Blob, name: string): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -125,23 +150,6 @@ export async function uploadPublicImage(file: File | Blob, name: string): Promis
   const ext = (name.split(".").pop() || "webp").toLowerCase().replace(/[^a-z0-9]/g, "") || "webp";
   const contentType = (file as File).type || "image/webp";
 
-  const { data: { session } } = await supabase.auth.getSession();
-  const headers: Record<string, string> = { "Content-Type": contentType };
-  if (session?.access_token) {
-    headers["Authorization"] = `Bearer ${session.access_token}`;
-  }
-
-  const res = await fetch(`${R2_SIGN_URL}?action=upload-proxy&ext=${ext}`, {
-    method: "POST",
-    headers,
-    body: file,
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Upload failed: ${res.status}${errText ? ` — ${errText.slice(0, 100)}` : ""}`);
-  }
-
-  const { publicUrl } = await res.json();
+  const { publicUrl } = await proxyUpload(file, ext, contentType);
   return publicUrl;
 }
