@@ -8,6 +8,7 @@
  * from being imported in server-rendered route files.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { deleteAttachmentStorage } from "@/lib/media-upload";
 
 export interface PublicJwk {
   kty: string;
@@ -140,7 +141,7 @@ export async function listConversations(): Promise<DMConversation[]> {
   return conversations.sort((a, b) => (a.last_at < b.last_at ? 1 : -1));
 }
 
-export async function getConversation(username: string): Promise<{
+export async function getConversation(username: string): Promise<
   partner: DMPartner | null;
   canMessage: boolean;
   partnerPublicKey: PublicJwk | null;
@@ -279,5 +280,29 @@ export async function deleteDirectMessage(data: {
         .eq("id", data.messageId);
       if (error) throw new Error(error.message);
     }
+  }
+}
+
+export async function deleteMessageAttachment(messageId: string, attachmentPath: string): Promise<void> {
+  // Delete file from storage (R2 + legacy Supabase Storage)
+  await deleteAttachmentStorage(attachmentPath);
+
+  // Clear attachment fields from the message row
+  const { error } = await supabase
+    .from("direct_messages")
+    .update({
+      attachment_path: null,
+      attachment_iv: null,
+      attachment_name: null,
+      attachment_kind: null,
+      attachment_mime: null,
+      attachment_size: null,
+    })
+    .eq("id", messageId);
+
+  if (error) {
+    // If RLS blocks update (e.g. receiver can't modify sender's message),
+    // fall back to hiding the message for this user only.
+    await deleteDirectMessage({ messageId, scope: "me" });
   }
 }
