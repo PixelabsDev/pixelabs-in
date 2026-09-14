@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { verifyTurnstile } from "./turnstile.server";
 
 const schema = z.object({
   email: z.string().email(),
@@ -43,9 +42,10 @@ function adminClient() {
 export const checkAuthRateLimit = createServerFn({ method: "POST" })
   .inputValidator((data) => schema.parse(data))
   .handler(async ({ data }) => {
-    if (data.turnstileToken) {
-      await verifyTurnstile(data.turnstileToken);
-    }
+    // Turnstile verification is handled by Supabase Auth (captchaToken option).
+    // Do NOT verify the token here — Cloudflare tokens can only be verified once,
+    // and verifying here would consume it, causing Supabase to reject with
+    // 'captcha_failed: timeout-or-duplicate'.
     const supabase = adminClient();
     const email = data.email.trim().toLowerCase();
     const now = Date.now();
