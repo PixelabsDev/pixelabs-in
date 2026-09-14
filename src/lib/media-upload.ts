@@ -2,9 +2,42 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type UploadedMedia = { id: string; url: string | null };
 
+const R2_SIGN_URL = "https://jydvotfwvhealwwceiel.supabase.co/functions/v1/r2-sign";
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (session?.access_token) {
+    headers["Authorization"] = `Bearer ${session.access_token}`;
+  }
+  return headers;
+}
+
+async function getPresignedUploadUrl(ext: string, contentType: string): Promise<{ uploadUrl: string; key: string; publicUrl: string }> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(R2_SIGN_URL, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ action: "upload", ext, contentType }),
+  });
+  if (!res.ok) throw new Error(`Failed to get upload URL: ${res.status}`);
+  return res.json();
+}
+
+async function getPresignedDownloadUrl(key: string): Promise<string> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(R2_SIGN_URL, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ action: "download", key }),
+  });
+  if (!res.ok) throw new Error(`Failed to get download URL: ${res.status}`);
+  const data = await res.json();
+  return data.downloadUrl;
+}
+
 /**
- * Uploads a file to Supabase Storage (dm-attachments bucket).
- *
+ * Uploads a file to Cloudflare R2 via presigned URL.
  * Files are encrypted in the browser before upload (preEncrypted)
  * so the server only stores ciphertext.
  */
@@ -21,56 +54,54 @@ export async function uploadMedia(
   const uid = user?.id;
   if (!uid) throw new Error("Sign in to upload files.");
 
-  const filePath = `${uid}/${crypto.randomUUID()}`;
+  const ext = (options.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+  const contentType = options.mime || blob.type || "application/octet-stream";
 
-  const { error } = await supabase.storage
-    .from("dm-attachments")
-    .upload(filePath, blob, {
-      contentType: options.mime || blob.type || "application/octet-stream",
-      upsert: false,
-    });
+  const { uploadUrl, key } = await getPresignedUploadUrl(ext, contentType);
 
-  if (error) throw new Error(error.message);
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
+    body: blob,
+    headers: { "Content-Type": contentType },
+  });
 
-  return { id: filePath, url: null };
+  if (!putRes.ok) throw new Error(`Upload failed: ${putRes.status}`);
+
+  return { id: key, url: null };
 }
 
 /**
- * Downloads an encrypted attachment from Supabase Storage.
+ * Downloads an encrypted attachment from R2 via presigned URL.
  * Returns the raw encrypted Blob — caller must decrypt it.
  */
 export async function downloadMedia(filePath: string): Promise<Blob> {
-  const { data, error } = await supabase.storage
-    .from("dm-attachments")
-    .download(filePath);
-
-  if (error) throw new Error(error.message);
-  return data;
+  const downloadUrl = await getPresignedDownloadUrl(filePath);
+  const res = await fetch(downloadUrl);
+  if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+  return res.blob();
 }
 
 /**
- * Uploads a public image (post images, covers, avatars) to the app's own
- * storage so the feed keeps loading fast from the CDN. Only direct-message
- * attachments go to the dm-attachments bucket.
+ * Uploads a public image (post images, covers, avatars) to R2.
+ * Returns a public CDN URL: https://cdn.pixelabs.in/...
  */
 export async function uploadPublicImage(file: File | Blob, name: string): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
   const uid = user?.id;
   if (!uid) throw new Error("Sign in to upload files.");
 
-  const ext = (name.split(".").pop() || "webp").toLowerCase().replace(/[^\w]/g, "") || "webp";
-  const path = `${uid}/${crypto.randomUUID()}.${ext}`;
+  const ext = (name.split(".").pop() || "webp").toLowerCase().replace(/[^a-z0-9]/g, "") || "webp";
+  const contentType = (file as File).type || "image/webp";
 
-  const { error } = await supabase.storage.from("post-images").upload(path, file, {
-    contentType: (file as File).type || "image/webp",
-    cacheControl: "31536000",
-    upsert: false,
+  const { uploadUrl, key, publicUrl } = await getPresignedUploadUrl(ext, contentType);
+
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": contentType },
   });
-  if (error) throw new Error(error.message);
 
-  const { data: signed, error: signErr } = await supabase.storage
-    .from("post-images")
-    .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
-  if (signErr || !signed?.signedUrl) throw new Error(signErr?.message ?? "Upload failed");
-  return signed.signedUrl;
+  if (!putRes.ok) throw new Error(`Upload failed: ${putRes.status}`);
+
+  return publicUrl;
 }
