@@ -6,7 +6,7 @@ import { verifyTurnstile } from "./turnstile.server";
 const schema = z.object({
   email: z.string().email(),
   action: z.enum(["otp", "reset"]),
-  turnstileToken: z.string().min(1).max(4096),
+  turnstileToken: z.string().min(1).max(4096).optional(),
 });
 
 // Limits: at most 1 request per 30 seconds, 5 per hour per email+action.
@@ -43,7 +43,9 @@ function adminClient() {
 export const checkAuthRateLimit = createServerFn({ method: "POST" })
   .inputValidator((data) => schema.parse(data))
   .handler(async ({ data }) => {
-    await verifyTurnstile(data.turnstileToken);
+    if (data.turnstileToken) {
+      await verifyTurnstile(data.turnstileToken);
+    }
     const supabase = adminClient();
     const email = data.email.trim().toLowerCase();
     const now = Date.now();
