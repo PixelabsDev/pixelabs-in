@@ -168,7 +168,7 @@ function PostPage() {
     if (ssrContent) {
       return (
         <AppShell>
-          <article className="pb-24 pt-6">
+          <article className="px-5 pb-24 pt-6 sm:px-6">
             <header className="mt-6">
               <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
                 {ssrTitle}
@@ -215,7 +215,7 @@ function PostPage() {
 
   return (
     <AppShell>
-      <article className="pb-24 pt-6">
+      <article className="px-5 pb-24 pt-6 sm:px-6">
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">Back</Link>
 
       <header className="mt-6">
