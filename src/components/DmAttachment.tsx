@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Download, FileText, Loader2, Paperclip, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { decryptFromPeer } from "@/lib/e2ee";
 import { downloadEncryptedAttachment, decryptAttachmentName } from "@/lib/dm-attachments";
@@ -17,9 +16,9 @@ function prettySize(bytes: number) {
 
 /**
  * Renders an end-to-end encrypted attachment: the ciphertext is downloaded
- * directly from Supabase Storage and decrypted in the browser, then shown from
- * an in-memory blob URL. PDFs open in an in-app viewer (the browser's built-in
- * PDF engine) so nothing ever leaves the device unencrypted.
+ * and decrypted in the browser, then shown from an in-memory blob URL.
+ * PDFs open in a new tab (the browser's built-in PDF viewer) so nothing
+ * ever leaves the device unencrypted.
  */
 export function DmAttachment({
   messageId,
@@ -36,7 +35,6 @@ export function DmAttachment({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState<string>("Attachment");
-  const [pdfOpen, setPdfOpen] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const urlRef = useRef<string | null>(null);
 
@@ -140,9 +138,11 @@ export function DmAttachment({
       {url ? (
         <>
           {attachment.kind === "pdf" && (
-            <Button size="sm" variant="secondary" className="h-8" onClick={() => setPdfOpen(true)}>
-              Open
-            </Button>
+            <a href={url} target="_blank" rel="noreferrer" aria-label={`Open ${name}`}>
+              <Button size="sm" variant="secondary" className="h-8">
+                Open
+              </Button>
+            </a>
           )}
           <a href={url} download={name} aria-label={`Download ${name}`}>
             <Button size="icon" variant="ghost" className="h-8 w-8" asChild={false}>
@@ -168,15 +168,6 @@ export function DmAttachment({
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Load"}
         </Button>
       )}
-
-      <Dialog open={pdfOpen} onOpenChange={setPdfOpen}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="truncate text-sm">{name}</DialogTitle>
-          </DialogHeader>
-          {url && <iframe src={url} title={name} className="h-[70vh] w-full rounded-lg border border-border" />}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
