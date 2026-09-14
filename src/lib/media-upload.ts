@@ -87,6 +87,34 @@ export async function downloadMedia(filePath: string): Promise<Blob> {
 }
 
 /**
+ * Deletes an attachment from both Cloudflare R2 and legacy Supabase Storage.
+ * Used when an attachment cannot be decrypted (key mismatch) — the orphaned
+ * ciphertext is removed to keep storage clean.
+ */
+export async function deleteAttachmentStorage(path: string): Promise<void> {
+  const storagePath = path.startsWith("storage:") ? path.slice(8) : path;
+
+  // Delete from R2 via r2-sign
+  try {
+    const headers = await getAuthHeaders();
+    await fetch(R2_SIGN_URL, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "delete", key: storagePath }),
+    });
+  } catch {
+    // may not exist in R2 — ignore
+  }
+
+  // Also delete from legacy Supabase Storage if present
+  try {
+    await supabase.storage.from("dm-attachments").remove([storagePath]);
+  } catch {
+    // ignore — best-effort cleanup
+  }
+}
+
+/**
  * Uploads a public image (post images, covers, avatars) to R2.
  * Returns a public CDN URL: https://cdn.pixelabs.in/...
  */
