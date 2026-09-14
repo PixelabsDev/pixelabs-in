@@ -18,7 +18,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="September 13, 2026">
+    <LegalLayout title="Privacy Policy" updated="September 14, 2026">
       <h2>1. What this policy covers</h2>
       <p>
         This Privacy Policy explains how Pixelabs.in collects, uses, stores, and
@@ -47,6 +47,14 @@ function PrivacyPage() {
           These conversations are not stored on our servers — they remain in
           your browser for the session. If you raise a ticket from the Ask AI
           page, the chat transcript is attached to that ticket.
+        </li>
+        <li>
+          <strong>Content embeddings:</strong> When you publish a post, the
+          title and text of the post are processed by Cloudflare Workers AI to
+          generate a numerical representation (embedding). This is used solely
+          to power the "For You" recommendation feed. Embeddings are derived
+          from public post content only — direct messages and private posts are
+          never used for recommendations.
         </li>
         <li>
           <strong>Authentication data:</strong> Sign-in tokens, session tokens
@@ -85,6 +93,12 @@ function PrivacyPage() {
           (mutual followers only — see section 10 for details).
         </li>
         <li>
+          To personalize your "For You" feed: posts you like, bookmark, or
+          repost are used to recommend similar public posts to you. This
+          processing happens in our database using the content embeddings
+          described in section 2.
+        </li>
+        <li>
           To improve the platform's performance, security, and user experience.
         </li>
       </ul>
@@ -100,11 +114,9 @@ function PrivacyPage() {
           built-in bcrypt hashing.
         </li>
         <li>
-          <strong>Google OAuth ("Sign in with Google"):</strong> When you choose
-          this method, Google shares your email address, name, and profile
-          picture with Pixelabs.in. Google's own Privacy Policy governs how
-          Google processes your data. You can review Google's policy at
-          https://policies.google.com/privacy.
+          <strong>Google sign-in:</strong> When you use this method, Google
+          shares your email address, name, and profile picture with
+          Pixelabs.in.
         </li>
       </ul>
       <p>
@@ -115,10 +127,10 @@ function PrivacyPage() {
       <h2>5. Bot protection (Cloudflare Turnstile)</h2>
       <p>
         Sign-in and sign-up forms use Cloudflare Turnstile to verify that you are
-        a human, not a bot. Turnstile processes a captcha token on your device.
+        human. Turnstile processes a token in your browser to detect bots.
         Cloudflare's Privacy Policy applies to this processing and is available
         at https://www.cloudflare.com/privacypolicy/. Turnstile may set a cookie
-        in your browser to function properly.
+        in your browser for this purpose.
       </p>
 
       <h2>6. Email</h2>
@@ -135,8 +147,19 @@ function PrivacyPage() {
         purposes:
       </p>
       <ul>
-        <li>To keep you signed in between visits.</li>
-        <li>To remember your theme preference (dark or light mode).</li>
+        <li>
+          <strong>Authentication:</strong> Session tokens that keep you signed
+          in. These are stored in your browser and removed when you sign out.
+        </li>
+        <li>
+          <strong>Preferences:</strong> Theme (light/dark mode) and interface
+          settings.
+        </li>
+        <li>
+          <strong>Message encryption keys:</strong> Your end-to-end encryption
+          key pair is generated in your browser and stored in local storage. It
+          never leaves your device.
+        </li>
         <li>
           Cloudflare Turnstile may set a cookie to verify you are human (see
           section 5).
@@ -144,8 +167,7 @@ function PrivacyPage() {
       </ul>
       <p>
         We do not use third-party advertising cookies. We do not use tracking
-        cookies for ad targeting. We do not share cookie data with advertising
-        networks.
+        pixels or cross-site trackers.
       </p>
 
       <h2>8. Third-party services we use</h2>
@@ -156,10 +178,10 @@ function PrivacyPage() {
       <ul>
         <li>
           <strong>Supabase (supabase.co):</strong> Provides the PostgreSQL
-          database, user authentication, file storage for uploaded images, and
-          real-time subscriptions. All user data — account information, posts,
-          comments, messages, and uploaded images — is stored in Supabase's
-          hosted PostgreSQL database. Supabase's Privacy Policy is available at
+          database, user authentication, edge functions, and real-time
+          subscriptions. All structured user data — account information, posts,
+          comments, and message metadata — is stored in Supabase's hosted
+          PostgreSQL database. Supabase's Privacy Policy is available at
           https://supabase.com/privacy.
         </li>
         <li>
@@ -174,6 +196,21 @@ function PrivacyPage() {
           text-to-speech for voice input and spoken replies on the Ask AI page.
           Audio is processed on Sarvam's servers. Sarvam's Privacy Policy is
           available at https://sarvam.ai/privacy.
+        </li>
+        <li>
+          <strong>Cloudflare R2 (cloudflare.com):</strong> Provides object
+          storage for uploaded images (post covers and post images) and
+          encrypted direct-message attachments. DM attachments are
+          end-to-end encrypted — Cloudflare stores only the encrypted file and
+          cannot read the contents. Cloudflare's Privacy Policy is available at
+          https://www.cloudflare.com/privacypolicy/.
+        </li>
+        <li>
+          <strong>Cloudflare Workers AI:</strong> Generates numerical
+          embeddings from published post text to power the recommendation
+          feed (see section 2). Only public post content is processed — never
+          direct messages or private posts. Cloudflare's Privacy Policy is
+          available at https://www.cloudflare.com/privacypolicy/.
         </li>
         <li>
           <strong>Cloudflare Turnstile:</strong> Bot detection on authentication
@@ -271,16 +308,19 @@ function PrivacyPage() {
       <h2>11. Data retention</h2>
       <ul>
         <li>
-          We keep your account data while your account is active.
+          <strong>Account data:</strong> Retained for as long as your account is
+          active. When you delete your account, your profile information,
+          posts, comments, and reactions are permanently deleted from our
+          database.
         </li>
         <li>
-          If you delete your account, we remove your profile, posts, comments,
-          and uploaded images within a reasonable period.
+          <strong>Direct messages:</strong> Direct messages may be retained for
+          a limited period after account deletion for safety and dispute
+          resolution purposes, then permanently deleted.
         </li>
         <li>
-          Direct messages may be retained for a limited period after account
-          deletion for safety and abuse-prevention purposes, then permanently
-          deleted.
+          <strong>Backups:</strong> We may retain encrypted backups of user data
+          for up to 30 days for disaster recovery purposes.
         </li>
         <li>
           We may retain certain data if required by law or for ongoing legal
@@ -291,63 +331,62 @@ function PrivacyPage() {
       <h2>12. Security measures</h2>
       <ul>
         <li>
-          All data in transit is encrypted using HTTPS/TLS.
+          <strong>Password protection:</strong> Passwords are hashed using
+          bcrypt via Supabase Auth. We never store passwords in plain text.
         </li>
         <li>
-          Passwords are hashed using bcrypt via Supabase Auth. We never store
-          passwords in plain text.
+          <strong>End-to-end encryption:</strong> Direct messages between
+          mutual followers are end-to-end encrypted (E2EE) using public-key
+          cryptography (ECDH P-256). Message contents cannot be read by
+          Pixelabs.in administrators, Supabase, or any third party — only the
+          participants of the conversation hold the decryption keys.
         </li>
         <li>
-          The database uses Row-Level Security (RLS) policies so users can only
-          access their own private data.
+          <strong>Transport encryption:</strong> All traffic between your
+          browser and Pixelabs.in is encrypted using HTTPS (TLS 1.2+).
         </li>
         <li>
-          Authentication tokens are short-lived JWT-based sessions.
+          <strong>Access controls:</strong> Database-level security policies
+          (RLS) restrict which users can read or modify which rows of data.
         </li>
       </ul>
-      <p>
-        No system can guarantee perfect security. We encourage you to use a
-        strong, unique password and keep your sign-in codes private.
-      </p>
 
       <h2>13. Your rights</h2>
+      <p>
+        Depending on your jurisdiction, you may have the right to:
+      </p>
       <ul>
-        <li>
-          You can update your display name, username, avatar, and bio from your
-          <strong> Profile</strong> page at any time.
-        </li>
-        <li>
-          You can change your password from your <strong>Profile</strong> page.
-        </li>
-        <li>
-          You can delete your account, which will remove your profile and
-          content.
-        </li>
-        <li>
-          To request a copy of your data or to request data deletion, email
-          <strong>hello@pixelabs.in</strong>.
-        </li>
+        <li>Access the personal data we hold about you.</li>
+        <li>Correct inaccurate personal data.</li>
+        <li>Delete your account and associated data.</li>
+        <li>Object to or restrict certain processing of your data.</li>
+        <li>Data portability — receive a copy of your data in a portable format.</li>
       </ul>
+      <p>
+        To exercise any of these rights, email us at hello@pixelabs.in. We will
+        respond within 30 days.
+      </p>
 
       <h2>14. Children's privacy</h2>
       <p>
-        Pixelabs.in is not directed at children under 13. We do not knowingly
+        Pixelabs.in is not intended for children under 13. We do not knowingly
         collect personal information from children under 13. If we learn that a
-        child under 13 has registered an account, we will delete that account
-        and its associated data.
+        child under 13 has created an account, we will delete that account and
+        associated data.
       </p>
 
       <h2>15. Changes to this policy</h2>
       <p>
-        We may update this Privacy Policy from time to time. Material changes
-        will be communicated in-app or by email. The "Last updated" date at the
-        top of this page reflects the most recent revision.
+        We may update this Privacy Policy from time to time to reflect changes
+        in our practices or legal requirements. Material changes will be
+        communicated in-app or by email. The "Last updated" date at the top of
+        this page indicates when the policy was last revised.
       </p>
 
       <h2>16. Contact</h2>
       <p>
         Questions about your privacy or this policy? Email
-        <strong>hello@pixelabs.in</strong>.
+        hello@pixelabs.in — we're happy to help.
       </p>
     </LegalLayout>
   );
