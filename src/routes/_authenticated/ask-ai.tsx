@@ -410,7 +410,7 @@ ${replyLines ? `REPLIES:\n${replyLines}` : "No replies yet."}`;
           return;
         }
         void transcribeAndSend(blob);
-    };
+      };
       rec.start();
       recorderRef.current = rec;
       setRecording(true);
@@ -429,7 +429,7 @@ ${replyLines ? `REPLIES:\n${replyLines}` : "No replies yet."}`;
       const token = sessionData.session?.access_token;
       const res = await fetch(STT_URL, {
         method: "POST",
-          ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+        ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
         body: fd,
       });
       const data = await res.json().catch(() => null);
@@ -734,5 +734,3 @@ ${replyLines ? `REPLIES:\n${replyLines}` : "No replies yet."}`;
     </main>
   );
 }
-
-
