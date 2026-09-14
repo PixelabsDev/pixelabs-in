@@ -24,18 +24,6 @@ async function getPresignedUploadUrl(ext: string, contentType: string): Promise<
   return res.json();
 }
 
-async function getPresignedDownloadUrl(key: string): Promise<string> {
-  const headers = await getAuthHeaders();
-  const res = await fetch(R2_SIGN_URL, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ action: "download", key }),
-  });
-  if (!res.ok) throw new Error(`Failed to get download URL: ${res.status}`);
-  const data = await res.json();
-  return data.downloadUrl;
-}
-
 /**
  * Uploads a file to Cloudflare R2 via presigned URL.
  * Files are encrypted in the browser before upload (preEncrypted)
@@ -71,18 +59,23 @@ export async function uploadMedia(
 }
 
 /**
- * Downloads an encrypted attachment via a presigned R2 URL, falling back to
- * the legacy Supabase Storage bucket for attachments uploaded before the R2
- * migration. Returns the raw encrypted Blob — caller must decrypt it.
+ * Downloads an encrypted attachment. The r2-sign edge function streams the
+ * object directly (no separate R2 fetch needed), so there are no R2 CORS
+ * issues. Falls back to the legacy Supabase Storage bucket for attachments
+ * uploaded before the R2 migration.
  */
 export async function downloadMedia(filePath: string): Promise<Blob> {
-  // Primary path: Cloudflare R2 via r2-sign.
+  // Primary path: R2 via r2-sign proxy (object streamed directly).
   try {
-    const downloadUrl = await getPresignedDownloadUrl(filePath);
-    const res = await fetch(downloadUrl);
+    const headers = await getAuthHeaders();
+    const res = await fetch(R2_SIGN_URL, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "download", key: filePath }),
+    });
     if (res.ok) return res.blob();
   } catch {
-    // r2-sign unreachable or key not found in R2 — try legacy storage below.
+    // r2-sign unreachable — try legacy storage below.
   }
 
   // Legacy fallback: pre-R2 attachments live in Supabase Storage
