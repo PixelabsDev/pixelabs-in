@@ -17,19 +17,17 @@ import { PostOwnerActions } from "@/components/PostOwnerActions";
 import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
 import { AppShell } from "@/components/shell/AppShell";
-import { SafeSection } from "@/components/SafeSection";
 
-const SITE_URL = "https://www.pixelabs.in";
+const SITE_URL = "https://web.pixelabs.in";
 
 export const Route = createFileRoute("/post/$slug")({
   component: PostPage,
   loader: async ({ params }) => {
-    const post = await getPostMeta({ data: { slug: params.slug } });
-    // A missing/unpublished post must resolve to a real 404, not a 200 shell
-    // that reads as "Loading..." forever — otherwise Google flags it as a
-    // soft 404 even for genuinely missing pages.
-    if (!post) throw notFound();
-    return post;
+    try {
+      return await getPostMeta({ data: { slug: params.slug } });
+    } catch {
+      return null;
+    }
   },
   head: ({ params, loaderData }) => {
     const url = `${SITE_URL}/post/${params.slug}`;
@@ -70,7 +68,7 @@ export const Route = createFileRoute("/post/$slug")({
             publisher: {
               "@type": "Organization",
               name: "Pixelabs.in",
-              logo: { "@type": "ImageObject", url: "https://www.pixelabs.in/favicon.svg" },
+              logo: { "@type": "ImageObject", url: "https://web.pixelabs.in/favicon.svg" },
             },
             mainEntityOfPage: { "@type": "WebPage", "@id": url },
           }),
@@ -213,7 +211,7 @@ function PostPage() {
   const authorName = post.author?.display_name ?? "Anonymous";
   const avatarLetter = post.author?.display_name?.charAt(0).toUpperCase() ?? "A";
   const handlePrivacyChange = (next: boolean) =>
-    setPost((prev) => (prev ? { ...prev, is_private: next } : prev));
+    setPost((prev) => prev ? { ...prev, is_private: next } : prev);
 
   return (
     <AppShell>
@@ -228,7 +226,7 @@ function PostPage() {
             </p>
           )}
           {post.is_private && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               <Lock className="h-3 w-3" /> Private
             </span>
           )}
@@ -256,9 +254,7 @@ function PostPage() {
       </header>
 
       {post.cover_image_url && (
-        <SafeSection>
-          <PostImages images={[post.cover_image_url]} className="mt-8" />
-        </SafeSection>
+        <PostImages images={[post.cover_image_url]} className="mt-8" />
       )}
 
       <div className="prose-post mt-10">
@@ -280,9 +276,7 @@ function PostPage() {
 
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
-        <SafeSection>
-          <ReactionButtons target="post" id={post.id} />
-        </SafeSection>
+        <ReactionButtons target="post" id={post.id} />
         <div className="flex items-center gap-1">
           <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />
           <ShareButton title={post.title} />
@@ -291,7 +285,7 @@ function PostPage() {
 
       {isOwner && (
         <div className="mt-6 rounded-lg border border-border bg-card p-4">
-          <div className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             Author tools
           </div>
           <PostOwnerActions
@@ -303,11 +297,7 @@ function PostPage() {
         </div>
       )}
 
-      <SafeSection fallback={
-        <p className="mt-12 text-center text-sm text-muted-foreground">Comments are temporarily unavailable.</p>
-      }>
-        <Comments postId={post.id} />
-      </SafeSection>
+      <Comments postId={post.id} />
       </article>
     </AppShell>
   );
