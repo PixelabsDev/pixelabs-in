@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, FileText, Loader2, Paperclip, Play } from "lucide-react";
+import { Download, FileText, Loader2, Paperclip, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { decryptFromPeer } from "@/lib/e2ee";
 import { downloadEncryptedAttachment, decryptAttachmentName } from "@/lib/dm-attachments";
-import type { DMAttachment, PublicJwk } from "@/lib/messages-api";
+import { deleteMessageAttachment, type DMAttachment, type PublicJwk } from "@/lib/messages-api";
 
 function prettySize(bytes: number) {
   if (!bytes) return "";
@@ -22,6 +22,7 @@ function prettySize(bytes: number) {
  * PDF engine) so nothing ever leaves the device unencrypted.
  */
 export function DmAttachment({
+  messageId,
   attachment,
   partnerKey,
   mine,
@@ -36,6 +37,7 @@ export function DmAttachment({
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState<string>("Attachment");
   const [pdfOpen, setPdfOpen] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const urlRef = useRef<string | null>(null);
 
   const autoLoad = attachment.kind === "image" || attachment.kind === "audio";
@@ -74,12 +76,24 @@ export function DmAttachment({
     }
   }
 
+  async function handleDelete() {
+    try {
+      await deleteMessageAttachment(messageId, attachment.path);
+      setDeleted(true);
+      toast.success("Attachment deleted.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete attachment.");
+    }
+  }
+
   useEffect(() => {
     if (autoLoad) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoLoad, attachment, partnerKey]);
 
   const meta = `${attachment.kind.toUpperCase()} · ${prettySize(attachment.size)}`;
+
+  if (deleted) return null;
 
   if (url && attachment.kind === "image") {
     return (
@@ -136,9 +150,22 @@ export function DmAttachment({
             </Button>
           </a>
         </>
+      ) : failed ? (
+        <div className="flex items-center gap-1">
+          <span className="text-xs opacity-70">Unavailable</span>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8"
+            onClick={handleDelete}
+            aria-label="Delete attachment"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       ) : (
-        <Button size="sm" variant="secondary" className="h-8" disabled={loading || failed} onClick={load}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : failed ? "Unavailable" : "Load"}
+        <Button size="sm" variant="secondary" className="h-8" disabled={loading} onClick={load}>
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Load"}
         </Button>
       )}
 
