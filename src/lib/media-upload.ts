@@ -13,53 +13,21 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
-// Convert a Blob/File to a base64 string (chunked to avoid stack overflow).
-async function blobToBase64(blob: Blob): Promise<string> {
-  const buffer = await blob.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const chunkSize = 8192;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
-
-/**
- * Proxies a file upload through the r2-sign edge function.
- * The file is base64-encoded inside a JSON body — this avoids all
- * CORS issues (browser never talks to R2 directly).
- */
-async function proxyUpload(
-  blob: Blob,
-  ext: string,
-  contentType: string,
-): Promise<{ key: string; publicUrl: string }> {
+async function getPresignedUploadUrl(ext: string, contentType: string): Promise<{ uploadUrl: string; key: string; publicUrl: string }> {
   const headers = await getAuthHeaders();
-  const base64Data = await blobToBase64(blob);
-
   const res = await fetch(R2_SIGN_URL, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      action: "upload-proxy",
-      ext,
-      contentType,
-      data: base64Data,
-    }),
+    body: JSON.stringify({ action: "upload", ext, contentType }),
   });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Upload failed: ${res.status}${errText ? ` — ${errText.slice(0, 100)}` : ""}`);
-  }
-
+  if (!res.ok) throw new Error(`Failed to get upload URL: ${res.status}`);
   return res.json();
 }
 
 /**
- * Uploads a file to Cloudflare R2 via the r2-sign edge function (proxied).
- * Used for encrypted DM attachments.
+ * Uploads a file to Cloudflare R2 via presigned URL.
+ * The browser uploads directly to R2 — no Supabase bandwidth used.
+ * Requires R2 CORS to be configured (see Cloudflare dashboard).
  */
 export async function uploadMedia(
   blob: Blob,
@@ -77,7 +45,16 @@ export async function uploadMedia(
   const ext = (options.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
   const contentType = options.mime || blob.type || "application/octet-stream";
 
-  const { key } = await proxyUpload(blob, ext, contentType);
+  const { uploadUrl, key } = await getPresignedUploadUrl(ext, contentType);
+
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
+    body: blob,
+    headers: { "Content-Type": contentType },
+  });
+
+  if (!putRes.ok) throw new Error(`Upload failed: ${putRes.status}`);
+
   return { id: key, url: null };
 }
 
@@ -88,7 +65,6 @@ export async function uploadMedia(
  * uploaded before the R2 migration.
  */
 export async function downloadMedia(filePath: string): Promise<Blob> {
-  // Primary path: R2 via r2-sign proxy (object streamed directly).
   try {
     const headers = await getAuthHeaders();
     const res = await fetch(R2_SIGN_URL, {
@@ -101,8 +77,6 @@ export async function downloadMedia(filePath: string): Promise<Blob> {
     // r2-sign unreachable — try legacy storage below.
   }
 
-  // Legacy fallback: pre-R2 attachments live in Supabase Storage
-  // ("dm-attachments" bucket), keyed by the same path.
   const { data, error } = await supabase.storage.from("dm-attachments").download(filePath);
   if (!error && data) return data;
 
@@ -111,13 +85,10 @@ export async function downloadMedia(filePath: string): Promise<Blob> {
 
 /**
  * Deletes an attachment from both Cloudflare R2 and legacy Supabase Storage.
- * Used when an attachment cannot be decrypted (key mismatch) — the orphaned
- * ciphertext is removed to keep storage clean.
  */
 export async function deleteAttachmentStorage(path: string): Promise<void> {
   const storagePath = path.startsWith("storage:") ? path.slice(8) : path;
 
-  // Delete from R2 via r2-sign
   try {
     const headers = await getAuthHeaders();
     await fetch(R2_SIGN_URL, {
@@ -129,7 +100,6 @@ export async function deleteAttachmentStorage(path: string): Promise<void> {
     // may not exist in R2 — ignore
   }
 
-  // Also delete from legacy Supabase Storage if present
   try {
     await supabase.storage.from("dm-attachments").remove([storagePath]);
   } catch {
@@ -140,7 +110,8 @@ export async function deleteAttachmentStorage(path: string): Promise<void> {
 /**
  * Uploads a public image (post images, covers, avatars) to R2.
  * Returns a public CDN URL: https://cdn.pixelabs.in/...
- * The file is proxied through r2-sign (base64 in JSON) to avoid R2 CORS.
+ * Browser uploads directly to R2 via presigned URL (saves Supabase bandwidth).
+ * Requires R2 CORS to be configured on the pixelabs bucket.
  */
 export async function uploadPublicImage(file: File | Blob, name: string): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -150,6 +121,15 @@ export async function uploadPublicImage(file: File | Blob, name: string): Promis
   const ext = (name.split(".").pop() || "webp").toLowerCase().replace(/[^a-z0-9]/g, "") || "webp";
   const contentType = (file as File).type || "image/webp";
 
-  const { publicUrl } = await proxyUpload(file, ext, contentType);
+  const { uploadUrl, key, publicUrl } = await getPresignedUploadUrl(ext, contentType);
+
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": contentType },
+  });
+
+  if (!putRes.ok) throw new Error(`Upload failed: ${putRes.status}`);
+
   return publicUrl;
 }
