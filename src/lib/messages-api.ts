@@ -141,7 +141,7 @@ export async function listConversations(): Promise<DMConversation[]> {
   return conversations.sort((a, b) => (a.last_at < b.last_at ? 1 : -1));
 }
 
-export async function getConversation(username: string): Promise<
+export async function getConversation(username: string): Promise<{
   partner: DMPartner | null;
   canMessage: boolean;
   partnerPublicKey: PublicJwk | null;
