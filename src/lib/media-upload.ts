@@ -71,14 +71,26 @@ export async function uploadMedia(
 }
 
 /**
- * Downloads an encrypted attachment from R2 via presigned URL.
- * Returns the raw encrypted Blob — caller must decrypt it.
+ * Downloads an encrypted attachment via a presigned R2 URL, falling back to
+ * the legacy Supabase Storage bucket for attachments uploaded before the R2
+ * migration. Returns the raw encrypted Blob — caller must decrypt it.
  */
 export async function downloadMedia(filePath: string): Promise<Blob> {
-  const downloadUrl = await getPresignedDownloadUrl(filePath);
-  const res = await fetch(downloadUrl);
-  if (!res.ok) throw new Error(`Download failed: ${res.status}`);
-  return res.blob();
+  // Primary path: Cloudflare R2 via r2-sign.
+  try {
+    const downloadUrl = await getPresignedDownloadUrl(filePath);
+    const res = await fetch(downloadUrl);
+    if (res.ok) return res.blob();
+  } catch {
+    // r2-sign unreachable or key not found in R2 — try legacy storage below.
+  }
+
+  // Legacy fallback: pre-R2 attachments live in Supabase Storage
+  // ("dm-attachments" bucket), keyed by the same path.
+  const { data, error } = await supabase.storage.from("dm-attachments").download(filePath);
+  if (!error && data) return data;
+
+  throw new Error("Attachment not found");
 }
 
 /**
