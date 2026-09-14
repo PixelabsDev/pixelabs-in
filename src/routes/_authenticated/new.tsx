@@ -144,10 +144,14 @@ function NewPost() {
       toast.error("Image too large — max 8 MB.");
       return;
     }
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
-    const optimized = await compressImage(file);
+    toast.info("Uploading cover…");
     try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) {
+        toast.error("Please log in to upload.");
+        return;
+      }
+      const optimized = await compressImage(file);
       const url = await uploadPublicImage(optimized, optimized.name);
       setCover(url);
       toast.success("Cover uploaded");
