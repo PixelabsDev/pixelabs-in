@@ -64,7 +64,7 @@ function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boo
           type="button"
           disabled={busy}
           aria-label="Message options"
-          className="opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:bg-muted hover:text-foreground p-1"
+          className="opacity-100 md:opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:bg-muted hover:text-foreground p-1"
         >
           <MoreHorizontal className="h-3.5 w-3.5" />
         </button>
