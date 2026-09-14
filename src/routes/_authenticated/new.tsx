@@ -193,6 +193,23 @@ function NewPost() {
     } catch (notificationError) {
       console.warn("Article saved, but its push broadcast failed", notificationError);
     }
+    // Fire-and-forget: generate the recommendation embedding for this post.
+    // The embed-post edge function calls Cloudflare Workers AI (bge-m3)
+    // and stores the vector in posts.embedding for the "For You" feed.
+    void (async () => {
+      try {
+        const { data: session } = await supabase.auth.getSession();
+        const token = session.session?.access_token;
+        if (!token) return;
+        await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/embed-post`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ post_id: data.id }),
+        });
+      } catch (embedError) {
+        console.warn("Embedding generation skipped", embedError);
+      }
+    })();
     setBusy(false);
     toast.success("Published!");
     navigate({ to: "/post/$slug", params: { slug: data.slug } });
