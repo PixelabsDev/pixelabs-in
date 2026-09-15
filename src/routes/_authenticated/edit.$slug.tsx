@@ -16,6 +16,8 @@ import {
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
+import { uploadPublicImage } from "@/lib/media-upload";
+import { compressImage } from "@/lib/image-compress";
 
 export const Route = createFileRoute("/_authenticated/edit/$slug")({
   head: () => ({ meta: [{ title: "Edit post — Pixelabs.in" }] }),
@@ -82,6 +84,32 @@ function EditPost() {
   if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
   if (missing) throw notFound();
 
+  async function uploadCover(file: File) {
+    const okTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
+    if (!okTypes.includes(file.type)) {
+      toast.error("Unsupported file. Use JPG, PNG, WEBP, GIF, AVIF, or SVG.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Image too large — max 8 MB.");
+      return;
+    }
+    toast.info("Uploading cover…");
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) {
+        toast.error("Please log in to upload.");
+        return;
+      }
+      const optimized = await compressImage(file);
+      const url = await uploadPublicImage(optimized, optimized.name);
+      setCover(url);
+      toast.success("Cover uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!postId || !authorId) return;
@@ -134,8 +162,23 @@ function EditPost() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="cover">Cover image URL</Label>
-            <Input id="cover" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://…" />
+            <Label htmlFor="cover">Cover image</Label>
+            <div className="flex gap-2">
+              <Input id="cover" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://… or upload" />
+              <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-sm hover:bg-muted">
+                Upload
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/svg+xml"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) uploadCover(f);
+                  }}
+                />
+              </label>
+            </div>
           </div>
         </div>
 
