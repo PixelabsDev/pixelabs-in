@@ -27,8 +27,10 @@ async function embedQuery(query: string): Promise<number[]> {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      // NOTE: sb_publishable_ keys are opaque strings, NOT JWTs — sending them
+      // as a Bearer token gets the request rejected at the gateway. The apikey
+      // header alone is enough (search-embed runs with verify_jwt=false).
       apikey: PUBLISHABLE_KEY,
-      Authorization: `Bearer ${PUBLISHABLE_KEY}`,
     },
     body: JSON.stringify({ query }),
   });
