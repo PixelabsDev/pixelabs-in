@@ -9,6 +9,7 @@ import { FollowButton } from "@/components/FollowButton";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/useAuth";
 import { searchEverything } from "@/lib/profiles";
+import { semanticSearchArticles } from "@/lib/semantic-search";
 
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -50,6 +51,25 @@ function SearchPage() {
     queryFn: () => searchEverything(q!, user?.id ?? null),
   });
 
+  // Semantic (AI, meaning-based) matches over published posts. Runs alongside
+  // the keyword search; on failure it silently falls back to keyword results.
+  const semantic = useQuery({
+    queryKey: ["search-semantic", q],
+    enabled: Boolean(q && q.trim().length >= 3),
+    queryFn: () => semanticSearchArticles(q!),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const keywordItems = results.data?.items ?? [];
+  const semanticItems = semantic.data ?? [];
+  const semanticIds = new Set(semanticItems.map((i) => i.id));
+  // Semantic matches first, then keyword results that weren't already included.
+  const items = [
+    ...semanticItems,
+    ...keywordItems.filter((i) => i.kind !== "article" || !semanticIds.has(i.id)),
+  ];
+
   return (
     <AppShell>
       <h1 className="font-display text-2xl font-semibold tracking-tight">Search</h1>
@@ -64,12 +84,11 @@ function SearchPage() {
         />
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Know someone&apos;s user ID?{" "}
+        Know someone's user ID?{" "}
         <Link to="/people" search={{ q: undefined }} className="font-medium text-foreground hover:underline">
           Find people by @user ID
         </Link>
       </p>
-
 
       {!q && (
         <p className="mt-6 rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
@@ -113,14 +132,14 @@ function SearchPage() {
           )}
 
           <section>
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Posts &amp; articles</h2>
-            {results.data.items.length === 0 ? (
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Posts & articles</h2>
+            {items.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
                 No matches for “{q}”.
               </p>
             ) : (
               <div className="space-y-3">
-                {results.data.items.map((item) => <FeedCard key={`${item.kind}-${item.id}`} item={item} />)}
+                {items.map((item) => <FeedCard key={`${item.kind}-${item.id}`} item={item} />)}
               </div>
             )}
           </section>
