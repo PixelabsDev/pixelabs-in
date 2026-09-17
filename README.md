@@ -1,22 +1,21 @@
 # Pixelabs.in
 
-Generate this website that is used to blogging and posting information and receive comment from user like dislike and many more services
+Pixelabs.in — a blogging and social platform. Share thoughts, publish
+articles, and engage through comments, likes, and more.
 
-This project was built with [Lovable](https://lovable.dev).
+**Live site**: https://pixelabs.in
 
-**Live app**: https://pixelabs-in.lovable.app
+## Tech Stack
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/62559024-db9a-4868-982f-e48478741578).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+- **Frontend** — React + TanStack Start, Tailwind CSS
+- **Backend & Auth** — Supabase (Postgres, RLS, Auth)
+- **Media storage** — Cloudflare R2 (presigned uploads, CDN-cached)
+- **AI** — Cloudflare Workers AI (bge-m3 embeddings for recommendations and semantic search)
+- **Hosting** — Azure Static Web Apps
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
 ```sh
 git clone <this-repository-url>
