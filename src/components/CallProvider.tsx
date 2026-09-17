@@ -59,7 +59,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [peerSas, setPeerSas] = useState<SasVerification>("pending");
   const [quality, setQuality] = useState<CallQuality | null>(null);
 
-
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const callIdRef = useRef<string | null>(null);
   const peerIdRef = useRef<string | null>(null);
@@ -71,7 +70,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const peerCodeRef = useRef<string | null>(null);
   const facingRef = useRef<"user" | "environment">("user");
   const shareRef = useRef<MediaStream | null>(null);
+  // Mirror of `status` readable from the signal handler without re-subscribing.
+  const statusRef = useRef<CallStatus>("idle");
 
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   /** Dismiss any ringing notification still showing on this device. */
   const closeCallNotifications = useCallback(() => {
@@ -202,7 +206,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           data: { recipientId: target.id, callId, video: wantVideo },
         }).catch(() => undefined);
       } catch {
-        toast.error("Could not access your microphone or camera.");
+        toast.error("Could not access your microphone or camera — check browser permissions.");
         cleanup();
       }
     },
@@ -221,6 +225,16 @@ export function CallProvider({ children }: { children: ReactNode }) {
       offer = pendingOfferRef.current;
     }
     if (!offer) {
+      // The offer broadcast was lost (e.g. answered from a push notification
+      // after the app was closed). Ask the caller to resend it with a fresh
+      // ICE session, then wait once more.
+      await sendSignal(peerId, { type: "resync", from: myId, callId });
+      for (let i = 0; !offer && i < 50; i += 1) {
+        await new Promise((r) => setTimeout(r, 100));
+        offer = pendingOfferRef.current;
+      }
+    }
+    if (!offer) {
       toast.error("Could not connect to the caller.");
       cleanup();
       return;
@@ -235,12 +249,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
       await pc.setLocalDescription(answer);
       await sendSignal(peerId, { type: "answer", from: myId, callId, sdp: answer });
     } catch {
-      toast.error("Could not access your microphone or camera.");
+      toast.error("Could not access your microphone or camera — check browser permissions.");
       void sendSignal(peerId, { type: "decline", from: myId, callId });
       cleanup();
     }
   }, [cleanup, createPeerConnection, getMedia, myId, video]);
-
 
   const hangup = useCallback(() => {
     const peerId = peerIdRef.current;
@@ -366,7 +379,28 @@ export function CallProvider({ children }: { children: ReactNode }) {
     };
   }, [status]);
 
-
+  // Safety net: never let a call ring or connect forever. A state stuck on
+  // "incoming" after a missed hangup used to auto-decline every later call.
+  useEffect(() => {
+    if (status !== "incoming" && status !== "outgoing" && status !== "connecting") return;
+    const ms = status === "connecting" ? 45_000 : 60_000;
+    const timer = window.setTimeout(() => {
+      if (statusRef.current !== status) return;
+      if (status === "outgoing") {
+        const peerId = peerIdRef.current;
+        const callId = callIdRef.current;
+        if (peerId && callId && myId) {
+          void sendSignal(peerId, { type: "hangup", from: myId, callId });
+          void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(() => undefined);
+        }
+        toast.error("No answer.");
+      } else if (status === "connecting") {
+        toast.error("Call could not connect.");
+      }
+      cleanup();
+    }, ms);
+    return () => window.clearTimeout(timer);
+  }, [cleanup, myId, status]);
 
   // Incoming signalling
 
@@ -376,10 +410,18 @@ export function CallProvider({ children }: { children: ReactNode }) {
       void (async () => {
         switch (signal.type) {
           case "invite": {
-            if (pcRef.current || callIdRef.current) {
+            const busy =
+              statusRef.current === "active" ||
+              statusRef.current === "connecting" ||
+              statusRef.current === "incoming" ||
+              statusRef.current === "outgoing";
+            if (busy) {
               void sendSignal(signal.from, { type: "decline", from: myId, callId: signal.callId });
               return;
             }
+            // Clear any stale state left by a previous call that ended while
+            // this device was offline/backgrounded, then ring normally.
+            cleanup();
             callIdRef.current = signal.callId;
             peerIdRef.current = signal.from;
             peerNameRef.current = signal.name;
@@ -402,6 +444,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
             break;
           }
 
+          case "resync": {
+            // Callee accepted but never received our offer — resend it with a
+            // fresh ICE session (also regenerates ICE candidates for them).
+            if (signal.callId !== callIdRef.current) return;
+            const pc = pcRef.current;
+            if (!pc || !isCallerRef.current) return;
+            try {
+              const offer = await pc.createOffer({ iceRestart: true });
+              await pc.setLocalDescription(offer);
+              await sendSignal(signal.from, { type: "offer", from: myId, callId: signal.callId, sdp: offer });
+            } catch {
+              /* caller connection gone — the callee's accept will time out */
+            }
+            break;
+          }
           case "answer": {
             if (signal.callId !== callIdRef.current || !pcRef.current) return;
             await pcRef.current.setRemoteDescription(signal.sdp);
@@ -561,7 +618,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
       toast.error("Screen sharing isn't available on this device.");
     }
   }, [replaceVideoTrack, sharing, stopScreenShare, video]);
-
 
 
   const value = useMemo<CallContextValue>(

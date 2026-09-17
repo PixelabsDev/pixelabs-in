@@ -12,7 +12,9 @@ export type CallSignal =
   | { type: "decline"; from: string; callId: string }
   | { type: "sas"; from: string; callId: string; result: "verified" | "mismatch" }
   | { type: "sas-code"; from: string; callId: string; code: string }
-  | { type: "hangup"; from: string; callId: string };
+  | { type: "hangup"; from: string; callId: string }
+  /** Callee accepted but never received the offer — caller resends it. */
+  | { type: "resync"; from: string; callId: string };
 
 const EVENT = "call";
 
@@ -65,8 +67,15 @@ export function loadIceServers(): Promise<RTCIceServer[]> {
   const existing = icePromise;
   if (existing) return existing;
   const next = getIceServers()
-    .then((servers: RTCIceServer[]) => (servers?.length ? servers : ICE_SERVERS))
-    .catch(() => ICE_SERVERS);
+    .then((servers: RTCIceServer[]) => {
+      if (servers?.length) return servers;
+      throw new Error("empty ICE server list");
+    })
+    .catch(() => {
+      // A failed lookup is not cached — the next call retries the TURN fetch.
+      icePromise = null;
+      return ICE_SERVERS;
+    });
   icePromise = next;
   return next;
 }
