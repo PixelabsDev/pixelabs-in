@@ -1,4 +1,3 @@
-
 -- PROFILES
 CREATE TABLE public.profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -132,7 +131,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.comments TO authenticated;
 GRANT ALL ON public.comments TO service_role;
 ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Comments readable by all" ON public.comments FOR SELECT USING (true);
-CREATE POLICY "Auth users create comments" ON public.comments FOR INSERT TO authenticated WITH CHECK (auth.uid() = author_id);
+CREATE POLICY "Auth users can create comments" ON public.comments FOR INSERT TO authenticated WITH CHECK (auth.uid() = author_id);
 CREATE POLICY "Authors update own comments" ON public.comments FOR UPDATE TO authenticated USING (auth.uid() = author_id);
 CREATE POLICY "Authors delete own comments" ON public.comments FOR DELETE TO authenticated USING (auth.uid() = author_id);
 CREATE TRIGGER set_comments_updated_at BEFORE UPDATE ON public.comments

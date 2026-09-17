@@ -6,8 +6,8 @@ DECLARE
 BEGIN
   base_username := lower(regexp_replace(
     COALESCE(
-      NULLIF(NEW.raw_user_meta_data->>'username', ''),
-      NULLIF(split_part(COALESCE(NEW.email, ''), '@', 1), ''),
+      NEW.raw_user_meta_data->>'username', 
+      split_part(COALESCE(NEW.email, ''), '@', 1), 
       'user'
     ),
     '[^a-z0-9_]+',
@@ -26,15 +26,15 @@ BEGIN
     NEW.id,
     safe_username,
     COALESCE(
-      NULLIF(NEW.raw_user_meta_data->>'display_name', ''),
-      NULLIF(NEW.raw_user_meta_data->>'full_name', ''),
-      NULLIF(NEW.raw_user_meta_data->>'name', ''),
-      NULLIF(split_part(COALESCE(NEW.email, ''), '@', 1), ''),
+      NEW.raw_user_meta_data->>'display_name', 
+      NEW.raw_user_meta_data->>'full_name', 
+      NEW.raw_user_meta_data->>'name', 
+      split_part(COALESCE(NEW.email, ''), '@', 1), 
       'Writer'
     ),
     COALESCE(
-      NULLIF(NEW.raw_user_meta_data->>'avatar_url', ''),
-      NULLIF(NEW.raw_user_meta_data->>'picture', '')
+      NEW.raw_user_meta_data->>'avatar_url', 
+      NEW.raw_user_meta_data->>'picture'
     )
   )
   ON CONFLICT (id) DO UPDATE SET

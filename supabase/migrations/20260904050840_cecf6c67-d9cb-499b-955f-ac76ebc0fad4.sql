@@ -1,2 +1,0 @@
-CREATE POLICY "Admins can view all posts" ON public.posts FOR SELECT TO authenticated USING (private.has_role(auth.uid(), 'admin'::app_role));
-CREATE POLICY "Admins can view all notes" ON public.notes FOR SELECT TO authenticated USING (private.has_role(auth.uid(), 'admin'::app_role));

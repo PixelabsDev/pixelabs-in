@@ -1,4 +1,3 @@
-
 DROP POLICY IF EXISTS "Authenticated can create categories" ON public.categories;
 DROP POLICY IF EXISTS "Authenticated can create tags" ON public.tags;
 

@@ -1,4 +1,3 @@
-
 ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS is_private boolean NOT NULL DEFAULT false;
 
 DROP POLICY IF EXISTS "Published posts visible to all" ON public.posts;
