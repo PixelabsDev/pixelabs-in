@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { loadIceServers, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import { loadIceServers, purgeOldCallSignals, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
 import { computeSas, type SasVerification } from "@/lib/call-sas";
 import { createQualitySampler, type CallQuality } from "@/lib/call-quality";
 
@@ -183,6 +183,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
         return;
       }
       const callId = crypto.randomUUID();
+      // Housekeeping: drop call signalling rows older than an hour.
+      void purgeOldCallSignals();
       callIdRef.current = callId;
       peerIdRef.current = target.id;
       isCallerRef.current = true;
