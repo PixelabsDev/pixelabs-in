@@ -72,6 +72,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const shareRef = useRef<MediaStream | null>(null);
   // Mirror of `status` readable from the signal handler without re-subscribing.
   const statusRef = useRef<CallStatus>("idle");
+  // SDP of the last successfully applied answer (dedupes retransmits).
+  const appliedAnswerRef = useRef<string | null>(null);
 
   useEffect(() => {
     statusRef.current = status;
@@ -100,6 +102,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     peerIdRef.current = null;
     pendingIceRef.current = [];
     pendingOfferRef.current = null;
+    appliedAnswerRef.current = null;
     isCallerRef.current = false;
     setMuted(false);
     setCamOff(false);
@@ -248,6 +251,16 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       await sendSignal(peerId, { type: "answer", from: myId, callId, sdp: answer });
+      // The answer is a one-shot broadcast — a single lost packet used to
+      // leave the caller stuck on "Calling…" forever. Retransmit a few
+      // times; the caller ignores duplicates.
+      for (const delay of [1000, 3000, 7000]) {
+        window.setTimeout(() => {
+          if (pcRef.current === pc && statusRef.current !== "idle") {
+            void sendSignal(peerId, { type: "answer", from: myId, callId, sdp: answer });
+          }
+        }, delay);
+      }
     } catch {
       toast.error("Could not access your microphone or camera — check browser permissions.");
       void sendSignal(peerId, { type: "decline", from: myId, callId });
@@ -351,6 +364,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const tick = async () => {
       const pc = pcRef.current;
       if (!pc || stopped) return;
+      // Some browsers miss the ICE "connected" event entirely — if the
+      // connection is clearly up while we're still "connecting", promote.
+      if (status === "connecting") {
+        const ice = pc.iceConnectionState;
+        if (pc.connectionState === "connected" || ice === "connected" || ice === "completed") {
+          setStatus("active");
+        }
+      }
       try {
         const next = await sample(pc);
         if (stopped) return;
@@ -440,6 +461,27 @@ export function CallProvider({ children }: { children: ReactNode }) {
               setStatus("incoming");
             }
             if (signal.callId !== callIdRef.current) return;
+            const existingPc = pcRef.current;
+            if (existingPc?.remoteDescription) {
+              // Renegotiation (e.g. ICE restart after resync): a newer offer
+              // arrived after we already answered — answer this one too.
+              try {
+                await existingPc.setRemoteDescription(signal.sdp);
+                const answer = await existingPc.createAnswer();
+                await existingPc.setLocalDescription(answer);
+                await sendSignal(signal.from, { type: "answer", from: myId, callId: signal.callId, sdp: answer });
+                for (const delay of [1000, 3000, 7000]) {
+                  window.setTimeout(() => {
+                    if (pcRef.current === existingPc && statusRef.current !== "idle") {
+                      void sendSignal(signal.from, { type: "answer", from: myId, callId: signal.callId, sdp: answer });
+                    }
+                  }, delay);
+                }
+              } catch {
+                /* stale offer — ignore */
+              }
+              return;
+            }
             pendingOfferRef.current = signal.sdp;
             break;
           }
@@ -461,10 +503,18 @@ export function CallProvider({ children }: { children: ReactNode }) {
           }
           case "answer": {
             if (signal.callId !== callIdRef.current || !pcRef.current) return;
-            await pcRef.current.setRemoteDescription(signal.sdp);
-            for (const candidate of pendingIceRef.current) await pcRef.current.addIceCandidate(candidate);
-            pendingIceRef.current = [];
-            setStatus("connecting");
+            const pc = pcRef.current;
+            const sdpKey = JSON.stringify(signal.sdp);
+            if (pc.currentRemoteDescription && appliedAnswerRef.current === sdpKey) return; // retransmit duplicate
+            try {
+              await pc.setRemoteDescription(signal.sdp);
+              appliedAnswerRef.current = sdpKey;
+              for (const candidate of pendingIceRef.current) await pc.addIceCandidate(candidate);
+              pendingIceRef.current = [];
+              setStatus("connecting");
+            } catch {
+              // Stale answer (a newer offer is out) — a fresh one will arrive.
+            }
             break;
           }
           case "ice": {
