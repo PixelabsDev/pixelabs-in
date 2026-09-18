@@ -58,7 +58,7 @@ const QUALITY_STYLE: Record<QualityLevel, string> = {
 
 const LABEL: Record<CallStatus, string> = {
   idle: "",
-  outgoing: "Calling…",
+  outgoing: "Ringing…",
   incoming: "Incoming call",
   connecting: "Connecting…",
   active: "Connected",
@@ -72,6 +72,20 @@ function useStream(stream: MediaStream | null) {
     if (ref.current) ref.current.srcObject = stream;
   }, [stream]);
   return ref;
+}
+
+/** Elapsed call timer, so "connected" is obvious at a glance. */
+function useDuration(active: boolean) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      setSeconds(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return seconds;
 }
 
 function useScreenShareSupported() {
@@ -107,6 +121,7 @@ export function CallOverlay({
   const screenShareSupported = useScreenShareSupported();
   const remoteRef = useStream(remoteStream);
   const localRef = useStream(localStream);
+  const duration = useDuration(status === "active");
 
   const mismatch = sasState === "mismatch" || peerSas === "mismatch";
   const bothVerified = sasState === "verified" && peerSas === "verified";
@@ -120,7 +135,11 @@ export function CallOverlay({
         />
         <div>
           <p className="text-lg font-semibold">{peer.name}</p>
-          <p className="text-sm text-muted-foreground">{LABEL[status]}</p>
+          <p className="text-sm text-muted-foreground">
+            {status === "active"
+              ? `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}`
+              : LABEL[status]}
+          </p>
         </div>
 
         {status === "active" && (
@@ -172,7 +191,7 @@ export function CallOverlay({
 
         {quality?.level === "lost" && (
           <p className="max-w-xs text-xs text-destructive">
-            Connection lost. Hold on — if it doesn&apos;t recover, the call will end.
+            Connection lost. Hold on — if it doesn't recover, the call will end.
           </p>
         )}
       </div>

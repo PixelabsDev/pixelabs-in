@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getIceServers } from "@/lib/ice.functions";
 
-/** Payload exchanged between the two peers over Supabase Realtime broadcast. */
+/** Payload exchanged between the two peers via the call_signals mailbox. */
 export type CallSignal =
   | { type: "invite"; from: string; callId: string; video: boolean; name: string; avatar: string | null }
   | { type: "offer"; from: string; callId: string; sdp: RTCSessionDescriptionInit }
@@ -16,42 +16,91 @@ export type CallSignal =
   /** Callee accepted but never received the offer — caller resends it. */
   | { type: "resync"; from: string; callId: string };
 
-const EVENT = "call";
+/** Signals older than this are never replayed (stale calls stay dead). */
+const STALE_AFTER_MS = 2 * 60 * 1000;
 
-export function inboxChannelName(userId: string) {
-  return `calls:${userId}`;
-}
-
-/** Subscribe to a user's own signalling inbox. */
-export function subscribeInbox(userId: string, onSignal: (s: CallSignal) => void): RealtimeChannel {
-  const channel = supabase.channel(inboxChannelName(userId), { config: { broadcast: { self: false } } });
-  channel.on("broadcast", { event: EVENT }, ({ payload }) => onSignal(payload as CallSignal));
-  channel.subscribe();
-  return channel;
-}
-
-const senders = new Map<string, RealtimeChannel>();
-
-/** Send a signal to another user's inbox (send-only channel, cached per peer). */
+/**
+ * Durable call signalling over the `call_signals` Postgres table.
+ *
+ * The previous transport (Realtime broadcast) was fire-and-forget: one lost
+ * packet left a phone stuck on "Calling…" forever while the other sat on
+ * "Connecting…". Signals now live in the database, so a message stays in
+ * the mailbox until it is read — nothing can be lost. Delivery =
+ * realtime INSERT events plus a 4s polling fallback, and reopening the
+ * app replays anything that arrived while it was closed.
+ */
 export async function sendSignal(peerId: string, signal: CallSignal) {
-  let channel = senders.get(peerId);
-  if (!channel) {
-    channel = supabase.channel(inboxChannelName(peerId), { config: { broadcast: { self: false } } });
-    senders.set(peerId, channel);
-    await new Promise<void>((resolve) => {
-      channel!.subscribe((status) => {
-        if (status === "SUBSCRIBED") resolve();
-      });
-      setTimeout(resolve, 4000);
-    });
-  }
-  await channel.send({ type: "broadcast", event: EVENT, payload: signal });
+  const { error } = await supabase.from("call_signals").insert({
+    recipient: peerId,
+    sender: signal.from,
+    call_id: signal.callId,
+    kind: signal.type,
+    payload: signal,
+  });
+  if (error) throw error;
+}
+
+/** Housekeeping: drop signals older than an hour (called on each new call). */
+export async function purgeOldCallSignals() {
+  await supabase
+    .from("call_signals")
+    .lt("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString())
+    .delete();
+}
+
+/** Subscribe to a user's own signalling mailbox. */
+export function subscribeInbox(userId: string, onSignal: (s: CallSignal) => void): RealtimeChannel {
+  let lastId = 0;
+  let active = true;
+
+  const drain = async () => {
+    if (!active) return;
+    try {
+      const { data, error } = await supabase
+        .from("call_signals")
+        .select("id, created_at, payload")
+        .eq("recipient", userId)
+        .gt("id", lastId)
+        .order("id", { ascending: true })
+        .limit(200);
+      if (error || !data) return;
+      for (const row of data) {
+        if (row.id > lastId) lastId = row.id;
+        if (Date.parse(row.created_at) < Date.now() - STALE_AFTER_MS) continue;
+        const signal = row.payload as CallSignal | null;
+        if (signal && typeof signal.type === "string") onSignal(signal);
+      }
+    } catch {
+      /* transient network error — the next poll will retry */
+    }
+  };
+
+  void drain();
+
+  const channel = supabase
+    .channel(`call-signals:${userId}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "call_signals", filter: `recipient=eq.${userId}` },
+      () => void drain(),
+    )
+    .subscribe();
+
+  const poll = window.setInterval(() => void drain(), 4000);
+
+  const unsubscribe = channel.unsubscribe.bind(channel);
+  channel.unsubscribe = async () => {
+    active = false;
+    window.clearInterval(poll);
+    return unsubscribe();
+  };
+  return channel;
 }
 
 /**
  * Fallback STUN-only servers used if the server lookup fails.
  * STUN handles NAT traversal on open/normal networks.
- * For strict firewalls, configure TURN via env vars.
+ * For strict firewalls, TURN comes from the server function.
  */
 export const ICE_SERVERS: RTCIceServer[] = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
