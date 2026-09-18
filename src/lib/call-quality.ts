@@ -1,8 +1,14 @@
 /**
  * Connection quality sampling for 1-on-1 WebRTC calls.
  *
- * Reads inbound RTP stats from the peer connection and turns them into a simple
- * level the UI can show: good / fair / poor / lost.
+ * Reads inbound RTP stats from the peer connection and turns them into a
+ * simple level the UI can show: good / fair / poor / lost.
+ *
+ * Tuned to avoid false alarms:
+ * - Silence / muted audio drops bitrate to almost nothing — that is not a
+ *   network problem, so bitrate is no longer used to judge quality.
+ * - A single bad sample (loss burst, brief ICE "disconnected") does not
+ *   downgrade the level; it takes consecutive bad samples.
  */
 
 export type QualityLevel = "good" | "fair" | "poor" | "lost";
@@ -26,6 +32,8 @@ interface Sample {
 
 export function createQualitySampler() {
   let previous: Sample | null = null;
+  let poorStreak = 0;
+  let lostStreak = 0;
 
   return async function sample(pc: RTCPeerConnection): Promise<CallQuality> {
     const report = await pc.getStats();
@@ -60,12 +68,27 @@ export function createQualitySampler() {
     const loss = deltaPackets + deltaLost > 0 ? (deltaLost / (deltaPackets + deltaLost)) * 100 : 0;
 
     const state = pc.iceConnectionState;
-    let level: QualityLevel;
-    if (state === "disconnected" || state === "failed") level = "lost";
-    else if (kbps < 8 || loss > 10 || rtt > 600) level = "poor";
-    else if (kbps < 60 || loss > 3 || rtt > 300) level = "fair";
-    else level = "good";
+    const dead = state === "failed" || state === "disconnected" || state === "closed";
+    // No incoming packets usually means the remote side is muted or silent
+    // (DTX), not that the network is bad — never judge quality from that.
+    const silent = deltaPackets === 0;
 
+    if (dead) {
+      lostStreak += 1;
+      // Brief ICE disconnects are routine on mobile radios — only flag the
+      // connection as lost after ~6 consecutive seconds.
+      return { level: lostStreak >= 3 ? "lost" : "fair", kbps, loss: Math.round(loss * 10) / 10, rtt };
+    }
+
+    lostStreak = 0;
+
+    const bad = !silent && (loss > 12 || rtt > 700);
+    const degraded = !silent && (loss > 4 || rtt > 350);
+    if (bad) poorStreak += 1;
+    else poorStreak = 0;
+
+    // Require two consecutive bad samples before calling the link "poor".
+    const level: QualityLevel = bad && poorStreak >= 2 ? "poor" : degraded ? "fair" : "good";
     return { level, kbps, loss: Math.round(loss * 10) / 10, rtt };
   };
 }
