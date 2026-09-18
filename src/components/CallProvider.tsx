@@ -10,6 +10,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { loadIceServers, purgeOldCallSignals, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import { startIncomingRing, startRingback, stopRing } from "@/lib/call-ring";
 import { computeSas, type SasVerification } from "@/lib/call-sas";
 import { createQualitySampler, type CallQuality } from "@/lib/call-quality";
 
@@ -424,6 +425,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }, ms);
     return () => window.clearTimeout(timer);
   }, [cleanup, myId, status]);
+
+  // Audible feedback: ringback tone while outgoing, ring tone while incoming.
+  useEffect(() => {
+    if (status === "outgoing") startRingback();
+    else if (status === "incoming") startIncomingRing();
+    return () => stopRing();
+  }, [status]);
 
   // Incoming signalling
 
