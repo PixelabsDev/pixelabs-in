@@ -14,6 +14,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { syncPost } from "@/lib/content";
 import { Pencil, Trash2, Lock, Globe } from "lucide-react";
 
 interface Props {
@@ -37,6 +38,7 @@ export function PostOwnerActions({ postId, slug, isPrivate, onPrivacyChange }: P
     setBusy(false);
     if (error) return toast.error(error.message);
     onPrivacyChange(next);
+    syncPost(slug);
     toast.success(next ? "Post set to private" : "Post is now public");
   }
 
@@ -46,6 +48,7 @@ export function PostOwnerActions({ postId, slug, isPrivate, onPrivacyChange }: P
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Post deleted");
+    syncPost(slug);
     navigate({ to: "/" });
   }
 

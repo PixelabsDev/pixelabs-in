@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchPostList } from "@/lib/content";
 
 export interface FeedAuthor {
   id: string;
@@ -149,6 +150,73 @@ export function readingMinutes(text: string) {
 }
 
 async function fetchArticles(opts: {
+  uid: string | null;
+  categoryId: string | null;
+  authorIds?: string[] | null;
+}): Promise<ArticleItem[]> {
+  // Public article metadata comes from the Cloudflare D1 edge cache —
+  // Supabase is only queried for the user's own private posts and counts.
+  const cached = await fetchPostList({ categoryId: opts.categoryId, authorIds: opts.authorIds });
+  if (cached) {
+    const rows: ArticleItem[] = cached.map((r) => ({
+      kind: "article",
+      id: r.id,
+      created_at: r.published_at ?? r.created_at,
+      author_id: r.author_id,
+      author: null,
+      slug: r.slug,
+      title: r.title,
+      excerpt: r.excerpt,
+      cover_image_url: r.cover_image_url,
+      is_private: !!r.is_private,
+      category: r.category_name ? { name: r.category_name, slug: r.category_slug ?? "" } : null,
+      comment_count: 0,
+      reading_minutes: r.reading_minutes ?? 1,
+    }));
+    // The signed-in user's own private posts stay in Supabase (RLS-protected).
+    if (opts.uid) {
+      let priv = supabase
+        .from("posts")
+        .select("id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)")
+        .eq("published", true)
+        .eq("is_private", true)
+        .eq("author_id", opts.uid)
+        .order("published_at", { ascending: false })
+        .limit(30);
+      if (opts.categoryId) priv = priv.eq("category_id", opts.categoryId);
+      const { data: mine } = await priv;
+      for (const r of mine ?? []) {
+        if (rows.some((x) => x.id === r.id)) continue;
+        rows.push({
+          kind: "article",
+          id: r.id,
+          created_at: r.published_at ?? r.created_at,
+          author_id: r.author_id,
+          author: null,
+          slug: r.slug,
+          title: r.title,
+          excerpt: r.excerpt,
+          cover_image_url: r.cover_image_url,
+          is_private: true,
+          category: (r as { category: { name: string; slug: string } | null }).category ?? null,
+          comment_count: 0,
+          reading_minutes: readingMinutes(r.content ?? ""),
+        });
+      }
+    }
+    const ids = rows.map((r) => r.id);
+    if (ids.length) {
+      const { data: cc } = await supabase.from("comments").select("post_id").in("post_id", ids);
+      const counts = new Map<string, number>();
+      (cc ?? []).forEach((r) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
+      rows.forEach((r) => (r.comment_count = counts.get(r.id) ?? 0));
+    }
+    return rows;
+  }
+  return fetchArticlesFromSupabase(opts);
+}
+
+async function fetchArticlesFromSupabase(opts: {
   uid: string | null;
   categoryId: string | null;
   authorIds?: string[] | null;
