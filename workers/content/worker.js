@@ -1,8 +1,8 @@
 /**
  * pixelabs-content — Cloudflare Worker + D1 (v2)
  *
- * GET  /posts/:slug   full article text (cached 60s)
- * GET  /posts         light list for feeds
+ * GET  /posts/:slug   full article text (cached 1h)
+ * GET  /posts         light list for feeds (cached 1h)
  * POST /sync          upsert articles (Bearer SYNC_TOKEN)
  * POST /delete        remove an article (Bearer SYNC_TOKEN)
  * GET  /__backfill    pull every public article from Supabase once
@@ -59,10 +59,10 @@ export default {
           .bind(decodeURIComponent(one[1]))
           .first();
         if (!row) return json({ error: "not_found" }, { status: 404 });
-        return json(row, { headers: { "Cache-Control": "public, max-age=60" } });
+        return json(row, { headers: { "Cache-Control": "public, max-age=3600" } });
       }
 
-      // GET /posts — light list for feeds
+      // GET /posts — light list for feeds (cached 1h)
       if (path === "/posts" && request.method === "GET") {
         await ensureSchema(env);
         const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "30", 10) || 30, 100);
@@ -75,7 +75,7 @@ export default {
         sql += ` order by coalesce(published_at, created_at) desc limit ?`;
         binds.push(limit);
         const { results } = await env.DB.prepare(sql).bind(...binds).all();
-        return json(results ?? [], { headers: { "Cache-Control": "public, max-age=60" } });
+        return json(results ?? [], { headers: { "Cache-Control": "public, max-age=3600" } });
       }
 
       // POST /sync — upsert (private/unpublished payloads are removed instead)
