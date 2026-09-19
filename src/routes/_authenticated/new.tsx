@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadPublicImage } from "@/lib/media-upload";
+import { syncPost } from "@/lib/content";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -197,6 +198,8 @@ function NewPost() {
     } catch (notificationError) {
       console.warn("Article saved, but its push broadcast failed", notificationError);
     }
+    // Fire-and-forget: push this article's text to the Cloudflare D1 edge cache.
+    syncPost(data.slug);
     // Fire-and-forget: generate the recommendation embedding for this post.
     // The embed-post edge function calls Cloudflare Workers AI (bge-m3)
     // and stores the vector in posts.embedding for the "For You" feed.

@@ -16,6 +16,7 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { PostOwnerActions } from "@/components/PostOwnerActions";
 import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
+import { fetchPostText } from "@/lib/content";
 import { AppShell } from "@/components/shell/AppShell";
 
 const SITE_URL = "https://web.pixelabs.in";
@@ -139,14 +140,34 @@ function PostPage() {
     let cancelled = false;
     setLoading(true);
     (async () => {
-      const { data, error } = await supabase
-        .from("posts")
-        .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private,
+      // Article text is read from the Cloudflare D1 edge cache first.
+      // Private posts and any cache miss fall back to Supabase (RLS applies there).
+      const edge = await fetchPostText(slug);
+      let data: Record<string, unknown> | null = edge
+        ? {
+            id: edge.id,
+            title: edge.title,
+            excerpt: edge.excerpt,
+            content: edge.content,
+            cover_image_url: edge.cover_image_url,
+            published_at: edge.published_at,
+            created_at: edge.created_at,
+            author_id: edge.author_id,
+            is_private: !!edge.is_private,
+            category: edge.category_name ? { name: edge.category_name, slug: edge.category_slug } : null,
+          }
+        : null;
+      if (!data) {
+        const res = await supabase
+          .from("posts")
+          .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private,
             category:categories(name, slug)`)
-        .eq("slug", slug)
-        .maybeSingle();
-      if (cancelled) return;
-      if (error) console.error("post fetch error:", error);
+          .eq("slug", slug)
+          .maybeSingle();
+        if (cancelled) return;
+        if (res.error) console.error("post fetch error:", res.error);
+        data = (res.data as Record<string, unknown> | null) ?? null;
+      }
       if (!data) { setMissing(true); setLoading(false); return; }
       let author: PostFull["author"] = null;
       const authorId = (data as { author_id?: string }).author_id;
@@ -273,7 +294,6 @@ function PostPage() {
           {post.content}
         </ReactMarkdown>
       </div>
-
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />

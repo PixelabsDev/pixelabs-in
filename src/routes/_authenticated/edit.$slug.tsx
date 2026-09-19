@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
+import { syncPost } from "@/lib/content";
 import { uploadPublicImage } from "@/lib/media-upload";
 import { compressImage } from "@/lib/image-compress";
 
@@ -127,6 +128,8 @@ function EditPost() {
       setBusy(false);
       return toast.error(error.message);
     }
+    // Fire-and-forget: refresh the Cloudflare D1 edge cache for this article.
+    syncPost(slug);
     if (wasPrivate && !isPrivate) {
       try {
         await notifyPublishedContent({ data: { kind: "post", id: postId } });
