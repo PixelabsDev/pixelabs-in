@@ -1,0 +1,67 @@
+import { supabase } from "@/integrations/supabase/client";
+
+/**
+ * Edge-cached article text (Cloudflare Worker + D1). Public reads hit the
+ * Cloudflare edge; anything missing or private falls back to Supabase.
+ */
+
+const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+
+export interface PostTextRow {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  content: string;
+  cover_image_url: string | null;
+  author_id: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  category_slug: string | null;
+  is_private: 0 | 1;
+  reading_minutes: number;
+  published_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+/** Full article text from the edge cache; null on any miss/failure. */
+export async function fetchPostText(slug: string): Promise<PostTextRow | null> {
+  if (!CONTENT_URL) return null;
+  try {
+    const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(slug)}`);
+    if (!res.ok) return null;
+    const row = await res.json();
+    return row && typeof row.slug === "string" ? (row as PostTextRow) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Light public-articles list from the edge cache; null → caller falls back to Supabase. */
+export async function fetchPostList(opts: {
+  categoryId?: string | null;
+  authorIds?: string[] | null;
+  limit?: number;
+}): Promise<PostTextRow[] | null> {
+  if (!CONTENT_URL) return null;
+  if (opts.authorIds && opts.authorIds.length === 0) return [];
+  const params = new URLSearchParams();
+  if (opts.limit) params.set("limit", String(opts.limit));
+  if (opts.categoryId) params.set("category", opts.categoryId);
+  if (opts.authorIds?.length) params.set("authors", opts.authorIds.join(","));
+  try {
+    const res = await fetch(`${CONTENT_URL}/posts?${params.toString()}`);
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) ? (rows as PostTextRow[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fire-and-forget: refresh (or remove) one article in the edge cache after a write. */
+export function syncPost(slug: string) {
+  if (!CONTENT_URL) return;
+  void supabase.functions.invoke("sync-post", { body: { slug } }).catch(() => undefined);
+}
