@@ -139,8 +139,17 @@ function PostPage() {
   const ssrProseRef = useRef<HTMLDivElement>(null);
   const proseRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (ssrProseRef.current) highlightCodeBlocks(ssrProseRef.current);
-    if (proseRef.current) highlightCodeBlocks(proseRef.current);
+    const run = () => {
+      if (ssrProseRef.current) highlightCodeBlocks(ssrProseRef.current);
+      if (proseRef.current) highlightCodeBlocks(proseRef.current);
+    };
+    run();
+    const raf = requestAnimationFrame(run);
+    const t = window.setTimeout(run, 300);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t);
+    };
   }, [post, loading, ssrContent]);
 
   useEffect(() => {
