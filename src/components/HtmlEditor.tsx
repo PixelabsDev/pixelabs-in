@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { highlightCodeBlocks } from "@/lib/syntax-highlight";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
@@ -49,6 +50,8 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [tab, setTab] = useState<"write" | "preview">("write");
+  const previewRef = useRef<HTMLDivElement>(null);
 
 
   const wordCount = useMemo(
@@ -63,6 +66,14 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
   );
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
   const progress = Math.min(100, Math.round((wordCount / goal) * 100));
+
+  // Live syntax colors in the Preview tab.
+  useEffect(() => {
+    if (tab === "preview" && previewRef.current) {
+      highlightCodeBlocks(previewRef.current);
+    }
+  }, [tab, value]);
+
 
   function wrap(before: string, after = before, placeholder = "") {
     const ta = textareaRef.current;
@@ -227,7 +238,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
         </ToolBtn>
       </div>
 
-      <Tabs defaultValue="write">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as "write" | "preview")}>
         <TabsList>
           <TabsTrigger value="write">Write</TabsTrigger>
           <TabsTrigger value="preview">Preview</TabsTrigger>
@@ -244,7 +255,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
             className="font-mono text-[15px] leading-relaxed"
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Supports HTML: &lt;h1&gt; &lt;h2&gt; &lt;p&gt; &lt;strong&gt; &lt;em&gt; &lt;a&gt; &lt;img&gt; &lt;blockquote&gt; &lt;ul&gt; &lt;table&gt; &lt;details&gt; &lt;iframe&gt; &lt;mark&gt; &lt;code&gt;
+            Supports HTML: {'<h1> <h2> <p> <strong> <em> <a> <img> <blockquote> <ul> <table> <details> <iframe> <mark> <code>'}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             By publishing you agree to our{" "}
@@ -252,7 +263,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
           </p>
         </TabsContent>
         <TabsContent value="preview" className="mt-2">
-          <div className="rounded-md border border-border bg-background p-6">
+          <div ref={previewRef} className="rounded-md border border-border bg-background p-6">
             {cover && (
               <img
                 src={cover}
@@ -265,6 +276,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
               >
+
                 {value}
               </ReactMarkdown>
             </div>
