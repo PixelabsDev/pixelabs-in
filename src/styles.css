@@ -2,8 +2,7 @@
 @source "..";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
-
+@custom-variant dark (&:is(.dark **));
 @theme inline {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -131,3 +130,48 @@
   & .callout p:last-child { margin-bottom: 0; }
   & iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; margin: 1.5rem 0; }
 }
+
+/* ---------- Code syntax highlighting (hljs-* classes; see src/lib/syntax-highlight.ts) ----------
+   Code blocks get a fixed dark surface so the github-dark token colours
+   below stay readable in both the light and dark site themes. */
+.prose-post pre {
+  background: #0d1117;
+  color: #e6edf3;
+}
+.prose-post pre code {
+  color: inherit;
+  background: transparent;
+}
+.hljs-comment,
+.hljs-quote { color: #8b949e; font-style: italic; }
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-type,
+.hljs-name,
+.hljs-section { color: #ff7b72; }
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-selector-attr,
+.hljs-selector-pseudo { color: #a5d6ff; }
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link { color: #ffa657; }
+.hljs-title,
+.hljs-title.function_,
+.hljs-selector-id,
+.hljs-selector-class { color: #d2a8ff; }
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-params { color: #79c0ff; }
+.hljs-built_in { color: #aff5b4; }
+.hljs-meta,
+.hljs-subst { color: #8b949e; }
+.hljs-deletion { color: #ffa198; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }

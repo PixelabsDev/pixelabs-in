@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { highlightCodeBlocks } from "@/lib/syntax-highlight";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
@@ -20,6 +21,7 @@ import {
   Quote,
   List,
   ListOrdered,
+  Table,
   Image as ImageIcon,
   Upload,
   Link as LinkIcon,
@@ -42,6 +44,8 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [tab, setTab] = useState<"write" | "preview">("write");
+  const previewRef = useRef<HTMLDivElement>(null);
 
 
   const wordCount = useMemo(
@@ -115,11 +119,11 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         return;
       }
       const alt = file.name.replace(/\.[^.]+$/, "");
-      insertLine(`![${alt}](${url})`);
-      toast.success("Image uploaded");
-    } finally {
-      setUploading(false);
-    }
+        insertLine(`![${alt}](${url})`);
+        toast.success("Image uploaded");
+      } finally {
+        setUploading(false);
+      }
   }
 
   function triggerUpload() {
@@ -132,6 +136,17 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
     if (file) await uploadImageFile(file);
   }
 
+
+  // Live syntax colors in the Preview tab.
+  useEffect(() => {
+    if (tab === "preview" && previewRef.current) {
+      highlightCodeBlocks(previewRef.current);
+    }
+  }, [tab, value]);
+
+  function insertTable() {
+    insertLine("| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |");
+  }
 
   function insertLink() {
     const url = window.prompt("Link URL");
@@ -165,13 +180,14 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       </div>
 
       <div className="flex flex-wrap gap-1 rounded-md border border-border bg-card p-1.5">
-        <ToolBtn onClick={() => wrap("**", "**", "bold")} title="Bold"><Bold className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={() => wrap(**", "**", "bold")} title="Bold"><Bold className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => wrap("*", "*", "italic")} title="Italic"><Italic className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("## Heading")} title="Heading 2"><Heading2 className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("### Subheading")} title="Heading 3"><Heading3 className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("> A quote that lands.")} title="Quote"><Quote className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("- Item")} title="Bulleted list"><List className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("1. Item")} title="Numbered list"><ListOrdered className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertTable} title="Table"><Table className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertLink} title="Link"><LinkIcon className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertImage} title="Image by URL"><ImageIcon className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={triggerUpload} title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}>
@@ -196,7 +212,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         </ToolBtn>
       </div>
 
-      <Tabs defaultValue="write">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as "write" | "preview")}>
         <TabsList>
           <TabsTrigger value="write">Write</TabsTrigger>
           <TabsTrigger value="preview">Preview</TabsTrigger>
@@ -216,12 +232,12 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
             Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · &gt; quote · - list · ```code```
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            By publishing you agree to our{" "}
+            By publishing you agree to our "}
             <a href="/guidelines" className="underline underline-offset-4 hover:text-foreground">Community Guidelines</a>.
           </p>
         </TabsContent>
         <TabsContent value="preview" className="mt-2">
-          <div className="rounded-md border border-border bg-background p-6">
+          <div ref={previewRef} className="rounded-md border border-border bg-background p-6">
             {cover && (
               <img
                 src={cover}
@@ -234,7 +250,6 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
               >
-
                 {value}
               </ReactMarkdown>
             </div>
