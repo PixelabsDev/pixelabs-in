@@ -119,11 +119,11 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         return;
       }
       const alt = file.name.replace(/\.[^.]+$/, "");
-        insertLine(`![${alt}](${url})`);
-        toast.success("Image uploaded");
-      } finally {
-        setUploading(false);
-      }
+      insertLine(`![${alt}](${url})`);
+      toast.success("Image uploaded");
+    } finally {
+      setUploading(false);
+    }
   }
 
   function triggerUpload() {
@@ -180,7 +180,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       </div>
 
       <div className="flex flex-wrap gap-1 rounded-md border border-border bg-card p-1.5">
-        <ToolBtn onClick={() => wrap(**", "**", "bold")} title="Bold"><Bold className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={() => wrap("**", "**", "bold")} title="Bold"><Bold className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => wrap("*", "*", "italic")} title="Italic"><Italic className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("## Heading")} title="Heading 2"><Heading2 className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("### Subheading")} title="Heading 3"><Heading3 className="h-4 w-4" /></ToolBtn>
@@ -229,10 +229,10 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
             className="font-mono text-[15px] leading-relaxed"
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · &gt; quote · - list · ```code```
+            Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · > quote · - list · ```code```
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            By publishing you agree to our "}
+            By publishing you agree to our{" "}
             <a href="/guidelines" className="underline underline-offset-4 hover:text-foreground">Community Guidelines</a>.
           </p>
         </TabsContent>
@@ -250,6 +250,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
               >
+
                 {value}
               </ReactMarkdown>
             </div>
