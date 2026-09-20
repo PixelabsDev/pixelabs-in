@@ -84,6 +84,56 @@ function EditPost() {
     return () => { cancelled = true; };
   }, [slug, navigate]);
 
+  // Auto-save recovery: offer the newer draft if the editor died mid-edit.
+  useEffect(() => {
+    if (loading || !postId) return;
+    try {
+      const raw = localStorage.getItem(`pixelabs:edit-autosave:${slug}`);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Partial<{
+        title: string; content: string; excerpt: string; cover: string;
+        categoryId: string; isPrivate: boolean;
+      }>;
+      const same =
+        (saved.content ?? "") === content &&
+        (saved.title ?? "") === title;
+      if (same) return;
+      if (!window.confirm("Auto-saved changes to this article were found. Restore them?")) {
+        localStorage.removeItem(`pixelabs:edit-autosave:${slug}`);
+        return;
+      }
+      setTitle(saved.title ?? "");
+      setContent(saved.content ?? "");
+      setExcerpt(saved.excerpt ?? "");
+      setCover(saved.cover ?? "");
+      setCategoryId(saved.categoryId ?? undefined);
+      setIsPrivate(saved.isPrivate ?? false);
+      toast.success("Auto-saved changes restored");
+    } catch { /* storage blocked */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, postId]);
+
+  // Auto-save every 10s and on background so an edit is never lost.
+  useEffect(() => {
+    if (loading || !postId) return;
+    const save = () => {
+      try {
+        if (!content.trim()) return;
+        localStorage.setItem(
+          `pixelabs:edit-autosave:${slug}`,
+          JSON.stringify({ title, content, excerpt, cover, categoryId, isPrivate }),
+        );
+      } catch { /* storage blocked */ }
+    };
+    const onHide = () => { if (document.visibilityState === "hidden") save(); };
+    const timer = window.setInterval(save, 10_000);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [loading, postId, slug, title, content, excerpt, cover, categoryId, isPrivate]);
+
   if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
   if (missing) throw notFound();
 
@@ -134,6 +184,7 @@ function EditPost() {
       setBusy(false);
       return toast.error(error.message);
     }
+    try { localStorage.removeItem(`pixelabs:edit-autosave:${slug}`); } catch { /* ignore */ }
     // Fire-and-forget: refresh the Cloudflare D1 edge cache for this article.
     syncPost(slug);
     if (wasPrivate && !isPrivate) {

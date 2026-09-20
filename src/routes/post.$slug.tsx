@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { highlightCodeBlocks } from "@/lib/syntax-highlight";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -133,6 +134,15 @@ function PostPage() {
   );
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
+  // Syntax-highlight code blocks wherever the article renders
+  // (SSR first paint and the fully loaded post).
+  const ssrProseRef = useRef<HTMLDivElement>(null);
+  const proseRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ssrProseRef.current) highlightCodeBlocks(ssrProseRef.current);
+    if (proseRef.current) highlightCodeBlocks(proseRef.current);
+  }, [post, loading, ssrContent]);
+
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentUserId(data.user?.id ?? null));
   }, []);
@@ -200,7 +210,7 @@ function PostPage() {
                 <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{loaderData.excerpt}</p>
               )}
             </header>
-            <div className="prose-post mt-10">
+            <div ref={ssrProseRef} className="prose-post mt-10">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
@@ -288,7 +298,7 @@ function PostPage() {
         </div>
       )}
 
-      <div className="prose-post mt-10">
+      <div ref={proseRef} className="prose-post mt-10">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}

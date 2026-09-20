@@ -98,6 +98,7 @@ function NewPost() {
   const [editorMode, setEditorMode] = useState<"markdown" | "html">("markdown");
 
   // Draft handed over from a short post via "Expand to article".
+  // Otherwise recover the last auto-saved draft (crash / closed tab / dead battery).
   useEffect(() => {
     try {
       const draft = sessionStorage.getItem("pixelabs:article-draft");
@@ -106,9 +107,51 @@ function NewPost() {
         setTitle(draft.split("\n")[0].slice(0, 80));
         sessionStorage.removeItem("pixelabs:article-draft");
         toast.success("Your post was loaded as a draft.");
+        return;
       }
+      const raw = localStorage.getItem("pixelabs:new-post-autosave");
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Partial<{
+        title: string; content: string; excerpt: string; cover: string;
+        categoryId: string; coverAi: "yes" | "no";
+      }>;
+      const meaningful =
+        ((saved.content ?? "") !== MD_STARTER && (saved.content ?? "") !== HTML_STARTER && !!(saved.content ?? "").trim()) ||
+        (saved.title ?? "").trim().length > 0;
+      if (!meaningful) return;
+      if (!window.confirm("An auto-saved draft of your last article was found. Restore it?")) return;
+      setTitle(saved.title ?? "");
+      setContent(saved.content ?? MD_STARTER);
+      setExcerpt(saved.excerpt ?? "");
+      setCover(saved.cover ?? "");
+      setCategoryId(saved.categoryId ?? undefined);
+      setCoverAi(saved.coverAi ?? null);
+      toast.success("Draft restored");
     } catch { /* storage blocked */ }
   }, []);
+
+  // Auto-save every 10s and when the app goes to the background.
+  useEffect(() => {
+    const save = () => {
+      try {
+        const meaningful =
+          (content.trim() && content !== MD_STARTER && content !== HTML_STARTER) ||
+          title.trim().length > 0;
+        if (!meaningful) return;
+        localStorage.setItem(
+          "pixelabs:new-post-autosave",
+          JSON.stringify({ title, content, excerpt, cover, categoryId, coverAi }),
+        );
+      } catch { /* storage blocked */ }
+    };
+    const onHide = () => { if (document.visibilityState === "hidden") save(); };
+    const timer = window.setInterval(save, 10_000);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [title, content, excerpt, cover, categoryId, coverAi]);
 
   useEffect(() => {
     supabase
@@ -198,6 +241,7 @@ function NewPost() {
       setBusy(false);
       return toast.error(error?.message ?? "Couldn't publish");
     }
+    try { localStorage.removeItem("pixelabs:new-post-autosave"); } catch { /* ignore */ }
     try {
       await notifyPublishedContent({ data: { kind: "post", id: data.id } });
     } catch (notificationError) {
