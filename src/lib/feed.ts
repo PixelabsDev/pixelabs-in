@@ -34,6 +34,7 @@ export interface ArticleItem {
   title: string;
   excerpt: string | null;
   cover_image_url: string | null;
+  cover_image_ai?: boolean;
   is_private: boolean;
   category: { name: string; slug: string } | null;
   comment_count: number;
@@ -168,6 +169,7 @@ async function fetchArticles(opts: {
       title: r.title,
       excerpt: r.excerpt,
       cover_image_url: r.cover_image_url,
+      cover_image_ai: !!r.cover_image_ai,
       is_private: !!r.is_private,
       category: r.category_name ? { name: r.category_name, slug: r.category_slug ?? "" } : null,
       comment_count: 0,
@@ -177,7 +179,7 @@ async function fetchArticles(opts: {
     if (opts.uid) {
       let priv = supabase
         .from("posts")
-        .select("id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)")
+        .select("id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private, category:categories(name, slug)")
         .eq("published", true)
         .eq("is_private", true)
         .eq("author_id", opts.uid)
@@ -197,6 +199,7 @@ async function fetchArticles(opts: {
           title: r.title,
           excerpt: r.excerpt,
           cover_image_url: r.cover_image_url,
+          cover_image_ai: !!(r as { cover_image_ai?: boolean }).cover_image_ai,
           is_private: true,
           category: (r as { category: { name: string; slug: string } | null }).category ?? null,
           comment_count: 0,
@@ -224,7 +227,7 @@ async function fetchArticlesFromSupabase(opts: {
   let q = supabase
     .from("posts")
     .select(
-      "id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)",
+      "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private, category:categories(name, slug)",
     )
     .eq("published", true)
     .order("published_at", { ascending: false })
@@ -251,6 +254,7 @@ async function fetchArticlesFromSupabase(opts: {
     title: r.title,
     excerpt: r.excerpt,
     cover_image_url: r.cover_image_url,
+    cover_image_ai: !!(r as { cover_image_ai?: boolean }).cover_image_ai,
     is_private: r.is_private,
     category: (r as { category: { name: string; slug: string } | null }).category ?? null,
     comment_count: 0,
@@ -277,6 +281,7 @@ interface RecPost {
   excerpt: string | null;
   content: string | null;
   cover_image_url: string | null;
+  cover_image_ai?: boolean;
   published_at: string | null;
   created_at: string;
   author_id: string;
@@ -316,6 +321,7 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
     title: r.title,
     excerpt: r.excerpt,
     cover_image_url: r.cover_image_url,
+    cover_image_ai: !!r.cover_image_ai,
     is_private: r.is_private,
     category: r.category_id ? catMap.get(r.category_id) ?? null : null,
     comment_count: 0,

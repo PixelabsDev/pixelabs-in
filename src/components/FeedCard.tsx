@@ -129,6 +129,11 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
                 className="mb-3 aspect-video w-full rounded-xl border border-border bg-muted/40 object-cover"
               />
             )}
+            {item.cover_image_ai && (
+              <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[0.65rem] text-muted-foreground">
+                🤖 AI-generated image
+              </span>
+            )}
             <h2 className="font-display text-lg font-semibold leading-snug tracking-tight">{item.title}</h2>
             {item.excerpt && (
               <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{item.excerpt}</p>

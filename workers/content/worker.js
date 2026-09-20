@@ -26,7 +26,7 @@ function json(data, init = {}) {
   });
 }
 
-const COLS = "id, slug, title, excerpt, content, cover_image_url, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at";
+const COLS = "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at";
 
 async function ensureSchema(env) {
   await env.DB.prepare(
@@ -35,6 +35,10 @@ async function ensureSchema(env) {
   await env.DB.prepare(
     `create index if not exists posts_public_idx on posts (published, is_private, published_at)`,
   ).run();
+  try {
+    // Disclosure column for AI-generated cover images (idempotent).
+    await env.DB.prepare(`alter table posts add column cover_image_ai integer not null default 0`).run();
+  } catch { /* column already exists */ }
 }
 
 export default {
@@ -68,7 +72,7 @@ export default {
         const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "30", 10) || 30, 100);
         const category = url.searchParams.get("category");
         const authors = (url.searchParams.get("authors") ?? "").split(",").filter(Boolean);
-        let sql = `select id, slug, title, excerpt, cover_image_url, author_id, category_id, category_name, category_slug, is_private, reading_minutes, published_at, created_at from posts where published = 1 and is_private = 0`;
+        let sql = `select id, slug, title, excerpt, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, is_private, reading_minutes, published_at, created_at from posts where published = 1 and is_private = 0`;
         const binds = [];
         if (category) { sql += ` and category_id = ?`; binds.push(category); }
         if (authors.length) { sql += ` and author_id in (${authors.map(() => "?").join(",")})`; binds.push(...authors); }
@@ -95,17 +99,16 @@ export default {
             continue;
           }
           stmts.push(env.DB.prepare(
-            `insert into posts (id, slug, title, excerpt, content, cover_image_url, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
-             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?12,?13,?14)
+            `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
+             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?12,?13,?14,?15)
              on conflict (id) do update set
                slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
-               cover_image_url=excluded.cover_image_url, author_id=excluded.author_id, category_id=excluded.category_id,
+               cover_image_url=excluded.cover_image_url, cover_image_ai=excluded.cover_image_ai, author_id=excluded.author_id, category_id=excluded.category_id,
                category_name=excluded.category_name, category_slug=excluded.category_slug,
-               reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
-               created_at=excluded.created_at, updated_at=excluded.updated_at`,
+               reading_minutes=excluded.reading_minutes, published_at=excluded.published_at, created_at=excluded.created_at, updated_at=excluded.updated_at`,
           ).bind(
             String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-            p.cover_image_url ?? null, p.author_id ?? null, p.category_id ?? null,
+            p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null, p.category_id ?? null,
             p.category_name ?? null, p.category_slug ?? null,
             Math.max(1, Number(p.reading_minutes ?? 1) || 1),
             p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
@@ -138,7 +141,7 @@ export default {
         let from = 0;
         for (;;) {
           const res = await fetch(
-            `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=${from}`,
+            `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=${from}`,
             { headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` } },
           );
           const rows = await res.json();
@@ -157,7 +160,7 @@ export default {
           const words = (p.content ?? "").trim().split(/\s+/).filter(Boolean).length;
           return {
             id: p.id, slug: p.slug, title: p.title ?? "", excerpt: p.excerpt ?? null, content: p.content ?? "",
-            cover_image_url: p.cover_image_url ?? null, author_id: p.author_id ?? null,
+            cover_image_url: p.cover_image_url ?? null, cover_image_ai: p.cover_image_ai === true, author_id: p.author_id ?? null,
             category_id: cat?.id ?? null, category_name: cat?.name ?? null, category_slug: cat?.slug ?? null,
             published: true, is_private: false,
             reading_minutes: Math.max(1, Math.round(words / 220)),
@@ -167,17 +170,16 @@ export default {
         // upsert directly (batches of 25 prepared statements)
         for (let i = 0; i < mapped.length; i += 25) {
           const batch = mapped.slice(i, i + 25).map((p) => env.DB.prepare(
-            `insert into posts (id, slug, title, excerpt, content, cover_image_url, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
-             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?12,?13,?14)
+            `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
+             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?12,?13,?14,?15)
              on conflict (id) do update set
                slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
-               cover_image_url=excluded.cover_image_url, author_id=excluded.author_id, category_id=excluded.category_id,
+               cover_image_url=excluded.cover_image_url, cover_image_ai=excluded.cover_image_ai, author_id=excluded.author_id, category_id=excluded.category_id,
                category_name=excluded.category_name, category_slug=excluded.category_slug,
-               reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
-               created_at=excluded.created_at, updated_at=excluded.updated_at`,
+               reading_minutes=excluded.reading_minutes, published_at=excluded.published_at, created_at=excluded.created_at, updated_at=excluded.updated_at`,
           ).bind(
             String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-            p.cover_image_url ?? null, p.author_id ?? null, p.category_id ?? null,
+            p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null, p.category_id ?? null,
             p.category_name ?? null, p.category_slug ?? null,
             Math.max(1, Number(p.reading_minutes ?? 1) || 1),
             p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,

@@ -14,6 +14,7 @@ export interface PostTextRow {
   excerpt: string | null;
   content: string;
   cover_image_url: string | null;
+  cover_image_ai: 0 | 1;
   author_id: string | null;
   category_id: string | null;
   category_name: string | null;
