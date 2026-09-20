@@ -3,7 +3,7 @@
 Pixelabs.in — a blogging and social platform. Share thoughts, publish
 articles, and engage through comments, likes, and more.
 
-**Live site**: https://pixelabs.in
+**Live site**: https://web.pixelabs.in
 
 ## Tech Stack
 
