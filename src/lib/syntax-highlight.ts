@@ -1,7 +1,7 @@
 // Lightweight, dependency-free syntax highlighting for article code blocks.
-// Emits the same `hljs-*` class names the site CSS already themes, so the
-// colours live in styles.css and both the article page and the editor
-// preview stay consistent.
+// Every span carries BOTH an hljs-* class (for the theme in styles.css)
+// AND an inline colour, so code shows colours even when the stylesheet
+// is stale or the class rules are overridden.
 
 const KEYWORDS = new Set([
   // control flow + declarations (js/ts/python/go-ish)
@@ -26,9 +26,9 @@ const KEYWORDS = new Set([
 const MASTER = new RegExp(
   [
     // 1: strings
-    `("(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`(?:[^\`\\\\]|\\\\.)*\`)`,
+    `("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\`(?:[^\`\\]|\\.)*\`)`,
     // 2: hex colour (so "#fff" is a number, not a comment)
-    `(#[0-9a-fA-F]{3,8}(?![\\w-]))`,
+    `(#[0-9a-fA-F]{3,8}(?!\\w-))`,
     // 3: comments
     `(\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|#[^\\n]*)`,
     // 4: numbers (hex / decimal)
@@ -39,12 +39,25 @@ const MASTER = new RegExp(
   "g",
 );
 
+// "&" is built at runtime so this source file stays free of HTML entities.
+const AMP = String.fromCharCode(38);
+
 function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return s.replace(/&/g, AMP + "amp;").replace(/</g, AMP + "lt;").replace(/>/g, AMP + "gt;");
 }
 
+const COLORS: Record<string, string> = {
+  "hljs-comment": "#8b949e",
+  "hljs-keyword": "#ff7b72",
+  "hljs-string": "#a5d6ff",
+  "hljs-number": "#ffa657",
+  "hljs-variable": "#79c0ff",
+};
+
 function span(cls: string, text: string): string {
-  return `<span class="${cls}">${escapeHtml(text)}</span>`;
+  const color = COLORS[cls];
+  const style = color ? ` style="color:${color}"` : "";
+  return `<span class="${cls}"${style}>${escapeHtml(text)}</span>`;
 }
 
 /** Highlight every `pre > code` block under `root`. Idempotent per element. */

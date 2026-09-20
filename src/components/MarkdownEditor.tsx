@@ -137,11 +137,25 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   }
 
 
-  // Live syntax colors in the Preview tab.
+  // Live syntax colors in the Preview tab. The preview content can commit a
+  // frame after the tab state changes, so retry a few times (idempotent).
   useEffect(() => {
-    if (tab === "preview" && previewRef.current) {
-      highlightCodeBlocks(previewRef.current);
-    }
+    if (tab !== "preview" || !previewRef.current) return;
+    highlightCodeBlocks(previewRef.current);
+    const raf = requestAnimationFrame(() => {
+      if (previewRef.current) highlightCodeBlocks(previewRef.current);
+    });
+    const t1 = window.setTimeout(() => {
+      if (previewRef.current) highlightCodeBlocks(previewRef.current);
+    }, 50);
+    const t2 = window.setTimeout(() => {
+      if (previewRef.current) highlightCodeBlocks(previewRef.current);
+    }, 300);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [tab, value]);
 
   function insertTable() {
@@ -168,7 +182,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       <div className="flex items-center justify-between">
         <Label htmlFor="content">Content</Label>
         <div className="text-xs text-muted-foreground">
-          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v2
+          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v3
         </div>
       </div>
 
