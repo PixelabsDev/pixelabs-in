@@ -105,7 +105,7 @@ interface PostFull {
   created_at: string;
   author_id: string;
   is_private: boolean;
-  category: { name: string; slug: slug } | null;
+  category: { name: string; slug: string } | null;
   author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
 }
 
