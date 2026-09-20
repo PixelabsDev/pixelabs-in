@@ -52,6 +52,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
   const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<"write" | "preview">("write");
   const previewRef = useRef<HTMLDivElement>(null);
+  const [hlDebug, setHlDebug] = useState(-1);
 
 
   const wordCount = useMemo(
@@ -72,6 +73,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
   useEffect(() => {
     if (tab !== "preview" || !previewRef.current) return;
     highlightCodeBlocks(previewRef.current);
+    setHlDebug(previewRef.current.querySelectorAll("pre code").length);
     const raf = requestAnimationFrame(() => {
       if (previewRef.current) highlightCodeBlocks(previewRef.current);
     });
@@ -79,7 +81,10 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
       if (previewRef.current) highlightCodeBlocks(previewRef.current);
     }, 50);
     const t2 = window.setTimeout(() => {
-      if (previewRef.current) highlightCodeBlocks(previewRef.current);
+      if (previewRef.current) {
+        highlightCodeBlocks(previewRef.current);
+        setHlDebug(previewRef.current.querySelectorAll("pre code").length);
+      }
     }, 300);
     return () => {
       cancelAnimationFrame(raf);
@@ -191,7 +196,8 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
       <div className="flex items-center justify-between">
         <Label htmlFor="content">Content (HTML)</Label>
         <div className="text-xs text-muted-foreground">
-          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v3
+          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v4
+          {hlDebug >= 0 ? ` k${hlDebug}` : ""} <span style={{ color: "#ff0000" }}>●</span>
         </div>
       </div>
 
@@ -282,7 +288,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
               <img
                 src={cover}
                 alt=""
-                className="mb-6 aspect-[16/9] w-full rounded-lg object-cover"
+                className="mb-6 aspect-[16:9] w-full rounded-lg object-cover"
               />
             )}
             <div className="prose-post">
