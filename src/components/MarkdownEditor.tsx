@@ -46,7 +46,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<"write" | "preview">("write");
   const previewRef = useRef<HTMLDivElement>(null);
-  const [hlDebug, setHlDebug] = useState(-1);
+  const [hlStatus, setHlStatus] = useState("");
 
 
   const wordCount = useMemo(
@@ -138,22 +138,52 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   }
 
 
-  // Live syntax colors in the Preview tab. The preview content can commit a
-  // frame after the tab state changes, so retry a few times (idempotent).
+  // Self-healing highlighter (v5): whenever ANY DOM change happens inside
+  // the editor (tab switch, preview content mounting, re-render), re-run
+  // highlighting. Idempotent, so re-runs are cheap. Independent of React
+  // state and effect timing.
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (tab !== "preview" || !previewRef.current) return;
-    highlightCodeBlocks(previewRef.current);
-    setHlDebug(previewRef.current.querySelectorAll("pre code").length);
+    const root = rootRef.current;
+    if (!root || typeof MutationObserver === "undefined") return;
+    const mo = new MutationObserver(() => {
+      try {
+        highlightCodeBlocks(root);
+      } catch {
+        // the highlighter must never break the editor
+      }
+    });
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+
+  // Diagnostics for the direct-highlight path (v5): status is set BEFORE
+  // anything that could throw, and errors are caught and displayed.
+  useEffect(() => {
+    if (tab !== "preview" || !previewRef.current) {
+      if (tab === "preview") setHlStatus("r0");
+      return;
+    }
+    setHlStatus(`k${previewRef.current.querySelectorAll("pre code").length}`);
+    try {
+      highlightCodeBlocks(previewRef.current);
+    } catch (err) {
+      setHlStatus(`ERR:${err instanceof Error ? err.name : "?"}`);
+      return;
+    }
     const raf = requestAnimationFrame(() => {
-      if (previewRef.current) highlightCodeBlocks(previewRef.current);
+      if (previewRef.current) {
+        try { highlightCodeBlocks(previewRef.current); } catch { /* diagnosed above */ }
+      }
     });
     const t1 = window.setTimeout(() => {
-      if (previewRef.current) highlightCodeBlocks(previewRef.current);
+      if (previewRef.current) {
+        try { highlightCodeBlocks(previewRef.current); } catch { /* diagnosed above */ }
+      }
     }, 50);
     const t2 = window.setTimeout(() => {
       if (previewRef.current) {
-        highlightCodeBlocks(previewRef.current);
-        setHlDebug(previewRef.current.querySelectorAll("pre code").length);
+        try { highlightCodeBlocks(previewRef.current); } catch { /* diagnosed above */ }
       }
     }, 300);
     return () => {
@@ -183,12 +213,12 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   }
 
   return (
-    <div className="space-y-2">
+    <div ref={rootRef} className="space-y-2">
       <div className="flex items-center justify-between">
         <Label htmlFor="content">Content</Label>
         <div className="text-xs text-muted-foreground">
-          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v4
-          {hlDebug >= 0 ? ` k${hlDebug}` : ""} <span style={{ color: "#ff0000" }}>●</span>
+          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v5
+          {hlStatus ? ` ${hlStatus}` : ""} <span style={{ color: "#ff0000" }}>●</span>
         </div>
       </div>
 
