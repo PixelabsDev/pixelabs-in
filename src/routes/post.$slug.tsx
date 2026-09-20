@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { highlightCodeBlocks } from "@/lib/syntax-highlight";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -109,6 +110,78 @@ interface PostFull {
   author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
 }
 
+
+interface TocEntry {
+  id: string;
+  text: string;
+  level: 2 | 3;
+}
+
+function textOf(node: ReactNode): string {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (typeof node === "object" && "props" in (node as Record<string, unknown>)) {
+    return textOf(((node as { props?: { children?: ReactNode } }).props?.children));
+  }
+  return "";
+}
+
+function headingId(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .slice(0, 60) || "section";
+}
+
+/** Pull h2/h3 headings from markdown OR raw-HTML article content. */
+function extractHeadings(content: string): TocEntry[] {
+  const out: TocEntry[] = [];
+  let m: RegExpExecArray | null;
+  const md = /^#{2,3}\s+(.+)$/gm;
+  while ((m = md.exec(content)) !== null) {
+    const text = m[1].trim();
+    out.push({ text, level: m[0].startsWith("###") ? 3 : 2, id: headingId(text) });
+  }
+  const html = /<(h[23])[^>]*>([\s\S]*?)<\/\1>/gi;
+  while ((m = html.exec(content)) !== null) {
+    const text = m[2].replace(/<[^>]+>/g, "").trim();
+    out.push({ text, level: m[1].toLowerCase() === "h3" ? 3 : 2, id: headingId(text) });
+  }
+  return out;
+}
+
+function TocNav({ entries }: { entries: TocEntry[] }) {
+  return (
+    <details className="mt-8 rounded-lg border border-border bg-card">
+      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">
+        Table of contents
+      </summary>
+      <nav className="px-4 pb-3 pt-1">
+        <ul className="space-y-1.5 text-sm">
+          {entries.map((h) => (
+            <li key={h.id} className={h.level === 3 ? "pl-4" : ""}>
+              <a
+                href={`#${h.id}`}
+                className="text-muted-foreground underline-offset-4 hover:text-foreground"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.getElementById(h.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  window.history.replaceState(null, "", `#${h.id}`);
+                }}
+              >
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </details>
+  );
+}
+
 function PostPage() {
   const { slug } = Route.useParams();
   const loaderData = Route.useLoaderData() as {
@@ -133,6 +206,26 @@ function PostPage() {
     [contentForStats],
   );
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
+
+  const toc = useMemo(
+    () => extractHeadings(post?.content ?? ssrContent ?? ""),
+    [post, ssrContent],
+  );
+
+  const proseComponents = {
+    img: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => (
+      <img {...props} loading="lazy" alt={(props.alt as string) ?? ""} />
+    ),
+    a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => (
+      <a {...props} target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
+    ),
+    h2: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => (
+      <h2 id={headingId(textOf(children))} {...props}>{children}</h2>
+    ),
+    h3: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => (
+      <h3 id={headingId(textOf(children))} {...props}>{children}</h3>
+    ),
+  };
 
   // Syntax-highlight code blocks wherever the article renders
   // (SSR first paint and the fully loaded post).
@@ -230,14 +323,7 @@ function PostPage() {
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
-                components={{
-                  img: ({ node, ...props }) => (
-                    <img {...props} loading="lazy" alt={props.alt ?? ""} />
-                  ),
-                  a: ({ node, ...props }) => (
-                    <a {...props} target={props.href?.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
-                  ),
-                }}
+                components={proseComponents}
               >
                 {ssrContent}
               </ReactMarkdown>
@@ -314,18 +400,13 @@ function PostPage() {
         </div>
       )}
 
+      {toc.length >= 3 && <TocNav entries={toc} />}
+
       <div ref={proseRef} className="prose-post mt-10">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
-          components={{
-            img: ({ node, ...props }) => (
-              <img {...props} loading="lazy" alt={props.alt ?? ""} />
-            ),
-            a: ({ node, ...props }) => (
-              <a {...props} target={props.href?.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
-            ),
-          }}
+          components={proseComponents}
         >
           {post.content}
         </ReactMarkdown>
