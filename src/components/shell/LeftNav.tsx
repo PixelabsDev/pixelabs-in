@@ -9,7 +9,6 @@ import {
   MessageCircle,
   UserRound,
   UserRoundSearch,
-  Sparkles,
   PenLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,7 +23,6 @@ export const NAV_ITEMS = [
   { to: "/messages", label: "Messages", icon: MessageCircle, exact: false },
   { to: "/notifications", label: "Notifications", icon: Bell, exact: false },
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark, exact: false },
-  { to: "/pro", label: "Pixelabs Pro", icon: Sparkles, exact: false },
   { to: "/profile", label: "Profile", icon: UserRound, exact: false },
 ] as const;
 
