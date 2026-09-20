@@ -168,7 +168,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       <div className="flex items-center justify-between">
         <Label htmlFor="content">Content</Label>
         <div className="text-xs text-muted-foreground">
-          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read
+          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v2
         </div>
       </div>
 
