@@ -46,7 +46,6 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<"write" | "preview">("write");
   const previewRef = useRef<HTMLDivElement>(null);
-  const [hlStatus, setHlStatus] = useState("");
 
 
   const wordCount = useMemo(
@@ -138,7 +137,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   }
 
 
-  // Self-healing highlighter (v5): whenever ANY DOM change happens inside
+  // Self-healing highlighter: whenever ANY DOM change happens inside
   // the editor (tab switch, preview content mounting, re-render), re-run
   // highlighting. Idempotent, so re-runs are cheap. Independent of React
   // state and effect timing.
@@ -156,42 +155,6 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
     mo.observe(root, { childList: true, subtree: true });
     return () => mo.disconnect();
   }, []);
-
-  // Diagnostics for the direct-highlight path (v5): status is set BEFORE
-  // anything that could throw, and errors are caught and displayed.
-  useEffect(() => {
-    if (tab !== "preview" || !previewRef.current) {
-      if (tab === "preview") setHlStatus("r0");
-      return;
-    }
-    setHlStatus(`k${previewRef.current.querySelectorAll("pre code").length}`);
-    try {
-      highlightCodeBlocks(previewRef.current);
-    } catch (err) {
-      setHlStatus(`ERR:${err instanceof Error ? err.name : "?"}`);
-      return;
-    }
-    const raf = requestAnimationFrame(() => {
-      if (previewRef.current) {
-        try { highlightCodeBlocks(previewRef.current); } catch { /* diagnosed above */ }
-      }
-    });
-    const t1 = window.setTimeout(() => {
-      if (previewRef.current) {
-        try { highlightCodeBlocks(previewRef.current); } catch { /* diagnosed above */ }
-      }
-    }, 50);
-    const t2 = window.setTimeout(() => {
-      if (previewRef.current) {
-        try { highlightCodeBlocks(previewRef.current); } catch { /* diagnosed above */ }
-      }
-    }, 300);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-  }, [tab, value]);
 
   function insertTable() {
     insertLine("| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |");
@@ -217,8 +180,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       <div className="flex items-center justify-between">
         <Label htmlFor="content">Content</Label>
         <div className="text-xs text-muted-foreground">
-          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read · v5
-          {hlStatus ? ` ${hlStatus}` : ""} <span style={{ color: "#ff0000" }}>●</span>
+          {wordCount.toLocaleString()} / {goal.toLocaleString()} words · {readMinutes} min read
         </div>
       </div>
 

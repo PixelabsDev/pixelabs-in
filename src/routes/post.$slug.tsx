@@ -105,7 +105,7 @@ interface PostFull {
   created_at: string;
   author_id: string;
   is_private: boolean;
-  category: { name: string; slug: string } | null;
+  category: { name: string; slug: slug } | null;
   author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
 }
 
@@ -139,17 +139,24 @@ function PostPage() {
   const ssrProseRef = useRef<HTMLDivElement>(null);
   const proseRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const run = () => {
-      if (ssrProseRef.current) highlightCodeBlocks(ssrProseRef.current);
-      if (proseRef.current) highlightCodeBlocks(proseRef.current);
-    };
-    run();
-    const raf = requestAnimationFrame(run);
-    const t = window.setTimeout(run, 300);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t);
-    };
+    if (ssrProseRef.current) highlightCodeBlocks(ssrProseRef.current);
+    if (proseRef.current) highlightCodeBlocks(proseRef.current);
+    // Self-healing: re-run whenever the article DOM changes.
+    const roots = [ssrProseRef.current, proseRef.current].filter(
+      (el): el is HTMLDivElement => el !== null,
+    );
+    const observers = roots.map((root) => {
+      const mo = new MutationObserver(() => {
+        try {
+          highlightCodeBlocks(root);
+        } catch {
+          // never break the article page
+        }
+      });
+      mo.observe(root, { childList: true, subtree: true });
+      return mo;
+    });
+    return () => observers.forEach((mo) => mo.disconnect());
   }, [post, loading, ssrContent]);
 
   useEffect(() => {
