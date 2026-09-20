@@ -20,6 +20,7 @@ import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
 import { fetchPostText } from "@/lib/content";
 import { AppShell } from "@/components/shell/AppShell";
+import { CaptionedImage } from "@/components/CaptionedImage";
 
 const SITE_URL = "https://web.pixelabs.in";
 
@@ -153,6 +154,29 @@ function extractHeadings(content: string): TocEntry[] {
   return out;
 }
 
+function ReadingProgress() {
+  const [pct, setPct] = useState(0);
+  useEffect(() => {
+    const onScroll = () => {
+      const el = document.documentElement;
+      const max = el.scrollHeight - el.clientHeight;
+      setPct(max > 0 ? Math.min(100, Math.round((el.scrollTop / max) * 100)) : 0);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+  return (
+    <div className="fixed inset-x-0 top-0 z-50 h-0.5" aria-hidden>
+      <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
 function TocNav({ entries }: { entries: TocEntry[] }) {
   return (
     <details className="mt-8 rounded-lg border border-border bg-card">
@@ -213,8 +237,8 @@ function PostPage() {
   );
 
   const proseComponents = {
-    img: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => (
-      <img {...props} loading="lazy" alt={(props.alt as string) ?? ""} />
+    img: (props: { node?: unknown } & Record<string, unknown>) => (
+      <CaptionedImage {...props} />
     ),
     a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => (
       <a {...props} target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
@@ -351,6 +375,7 @@ function PostPage() {
   return (
     <AppShell>
       <article className="px-5 pb-24 pt-6 sm:px-6">
+      <ReadingProgress />
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">Back</Link>
 
       <header className="mt-6">
