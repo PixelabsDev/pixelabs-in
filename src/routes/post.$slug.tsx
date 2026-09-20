@@ -99,6 +99,7 @@ interface PostFull {
   excerpt: string | null;
   content: string;
   cover_image_url: string | null;
+  cover_image_ai: boolean | null;
   published_at: string | null;
   created_at: string;
   author_id: string;
@@ -150,6 +151,7 @@ function PostPage() {
             excerpt: edge.excerpt,
             content: edge.content,
             cover_image_url: edge.cover_image_url,
+            cover_image_ai: !!edge.cover_image_ai,
             published_at: edge.published_at,
             created_at: edge.created_at,
             author_id: edge.author_id,
@@ -160,7 +162,7 @@ function PostPage() {
       if (!data) {
         const res = await supabase
           .from("posts")
-          .select(`id, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private,
+          .select(`id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private,
             category:categories(name, slug)`)
           .eq("slug", slug)
           .maybeSingle();
@@ -275,7 +277,15 @@ function PostPage() {
       </header>
 
       {post.cover_image_url && (
-        <PostImages images={[post.cover_image_url]} className="mt-8" />
+        <div className="mt-8">
+          <PostImages images={[post.cover_image_url]} />
+          {post.cover_image_ai && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span aria-hidden>🤖</span>
+              AI-generated image (synthetic content)
+            </p>
+          )}
+        </div>
       )}
 
       <div className="prose-post mt-10">

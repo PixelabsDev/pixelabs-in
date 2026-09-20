@@ -43,6 +43,7 @@ function EditPost() {
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState("");
   const [cover, setCover] = useState("");
+  const [coverAi, setCoverAi] = useState<"yes" | "no" | null>(null);
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [isPrivate, setIsPrivate] = useState(false);
   const [wasPrivate, setWasPrivate] = useState(false);
@@ -55,7 +56,7 @@ function EditPost() {
     (async () => {
       const [{ data: post }, { data: cats }, { data: u }] = await Promise.all([
         supabase.from("posts")
-          .select("id, author_id, title, excerpt, content, cover_image_url, category_id, is_private")
+          .select("id, author_id, title, excerpt, content, cover_image_url, cover_image_ai, category_id, is_private")
           .eq("slug", slug).maybeSingle(),
         supabase.from("categories").select("id, name").order("name"),
         supabase.auth.getUser(),
@@ -73,6 +74,7 @@ function EditPost() {
       setExcerpt(post.excerpt ?? "");
       setContent(post.content);
       setCover(post.cover_image_url ?? "");
+      setCoverAi(post.cover_image_url ? ((post as { cover_image_ai?: boolean }).cover_image_ai ? "yes" : "no") : null);
       setCategoryId(post.category_id ?? undefined);
       setIsPrivate(post.is_private ?? false);
       setWasPrivate(post.is_private ?? false);
@@ -105,6 +107,7 @@ function EditPost() {
       const optimized = await compressImage(file);
       const url = await uploadPublicImage(optimized, optimized.name);
       setCover(url);
+      setCoverAi(null);
       toast.success("Cover uploaded");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
@@ -115,12 +118,15 @@ function EditPost() {
     e.preventDefault();
     if (!postId || !authorId) return;
     if (!title.trim() || !content.trim()) return toast.error("Title and content are required");
+    if (cover.trim() && coverAi === null)
+      return toast.error("Please mark whether the cover image is AI-generated.");
     setBusy(true);
     const { error } = await supabase.from("posts").update({
       title: title.trim(),
       excerpt: excerpt.trim() || null,
       content: content.trim(),
       cover_image_url: cover.trim() || null,
+      cover_image_ai: cover.trim() ? coverAi === "yes" : false,
       category_id: categoryId || null,
       is_private: isPrivate,
     }).eq("id", postId);
@@ -167,7 +173,7 @@ function EditPost() {
           <div className="space-y-1.5">
             <Label htmlFor="cover">Cover image</Label>
             <div className="flex gap-2">
-              <Input id="cover" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://… or upload" />
+              <Input id="cover" value={cover} onChange={(e) => { setCover(e.target.value); setCoverAi(null); }} placeholder="https://… or upload" />
               <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-sm hover:bg-muted">
                 Upload
                 <input
@@ -182,6 +188,34 @@ function EditPost() {
                 />
               </label>
             </div>
+            {cover.trim() && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-xs text-muted-foreground">Is this image AI-generated?</span>
+                <button
+                  type="button"
+                  onClick={() => setCoverAi("no")}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                    coverAi === "no"
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  📷 Real photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCoverAi("yes")}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                    coverAi === "yes"
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  🤖 AI-generated
+                </button>
+                <span className="text-[0.65rem] text-muted-foreground">required</span>
+              </div>
+            )}
           </div>
         </div>
 

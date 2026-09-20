@@ -92,6 +92,7 @@ function NewPost() {
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState(MD_STARTER);
   const [cover, setCover] = useState("");
+  const [coverAi, setCoverAi] = useState<"yes" | "no" | null>(null);
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [editorMode, setEditorMode] = useState<"markdown" | "html">("markdown");
@@ -155,6 +156,7 @@ function NewPost() {
       const optimized = await compressImage(file);
       const url = await uploadPublicImage(optimized, optimized.name);
       setCover(url);
+      setCoverAi(null);
       toast.success("Cover uploaded");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
@@ -167,6 +169,8 @@ function NewPost() {
       return toast.error("Title and content are required");
     if (wordCount < 50)
       return toast.error("Your post is too short — aim for a real read.");
+    if (cover.trim() && coverAi === null)
+      return toast.error("Please mark whether the cover image is AI-generated.");
     setBusy(true);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) {
@@ -183,6 +187,7 @@ function NewPost() {
         excerpt: excerpt.trim() || null,
         content: content.trim(),
         cover_image_url: cover.trim() || null,
+        cover_image_ai: cover.trim() ? coverAi === "yes" : false,
         category_id: categoryId || null,
         published: true,
         published_at: new Date().toISOString(),
@@ -270,7 +275,10 @@ function NewPost() {
               <Input
                 id="cover"
                 value={cover}
-                onChange={(e) => setCover(e.target.value)}
+                onChange={(e) => {
+                  setCover(e.target.value);
+                  setCoverAi(null);
+                }}
                 placeholder="https://… or upload"
               />
               <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-sm hover:bg-muted">
@@ -287,6 +295,34 @@ function NewPost() {
                 />
               </label>
             </div>
+            {cover.trim() && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-xs text-muted-foreground">Is this image AI-generated?</span>
+                <button
+                  type="button"
+                  onClick={() => setCoverAi("no")}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                    coverAi === "no"
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  📷 Real photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCoverAi("yes")}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                    coverAi === "yes"
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  🤖 AI-generated
+                </button>
+                <span className="text-[0.65rem] text-muted-foreground">required</span>
+              </div>
+            )}
           </div>
         </div>
 
