@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadPublicImage } from "@/lib/media-upload";
 import { toast } from "sonner";
 import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
+import { CaptionedImage } from "@/components/CaptionedImage";
 import {
   Bold,
   Italic,
@@ -136,6 +137,22 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
     if (file) await uploadImageFile(file);
   }
 
+  // Paste a screenshot straight from the clipboard into the article.
+  async function onPasteImage(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          await uploadImageFile(file);
+        }
+        return;
+      }
+    }
+  }
+
 
   // Self-healing highlighter: whenever ANY DOM change happens inside
   // the editor (tab switch, preview content mounting, re-render), re-run
@@ -236,6 +253,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
             value={value}
             onChange={(e) => onChange(e.target.value)}
             rows={rows}
+            onPaste={onPasteImage}
             placeholder="Start writing…"
             required
             className="font-mono text-[15px] leading-relaxed"
@@ -261,6 +279,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
+                components={{ img: (props) => <CaptionedImage {...props} /> }}
               >
 
                 {value}
