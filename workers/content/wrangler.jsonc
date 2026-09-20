@@ -1,3 +1,4 @@
+// pixelabs-content worker config — deployed via Cloudflare Workers Builds (Git)
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pixelabs-content",
