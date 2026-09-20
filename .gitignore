@@ -1,3 +1,6 @@
+# Environment (injected from GitHub Secrets in CI)
+.env
+
 # Logs
 logs
 *.log

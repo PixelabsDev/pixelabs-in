@@ -28,6 +28,32 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Write .env from GitHub Secrets
+        env:
+          SUPABASE_JWKS_URL: ${{ secrets.SUPABASE_JWKS_URL }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+          VITE_SUPABASE_PROJECT_ID: ${{ secrets.VITE_SUPABASE_PROJECT_ID }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_CONTENT_URL: ${{ secrets.VITE_CONTENT_URL }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const crypto = require('crypto');
+            const vars = ['SUPABASE_JWKS_URL','SUPABASE_PROJECT_ID','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_URL','TURNSTILE_SECRET','VITE_SUPABASE_PROJECT_ID','VITE_SUPABASE_PUBLISHABLE_KEY','VITE_SUPABASE_URL','VITE_CONTENT_URL'];
+            const lines = vars.map(k => k + '=' + JSON.stringify(process.env[k] || ''));
+            fs.writeFileSync('.env', lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
+            vars.forEach(k => {
+              const v = process.env[k] || '';
+              console.log('ENVCHK ' + k + ' len=' + v.length + ' sha=' + crypto.createHash('sha256').update(v).digest('hex').slice(0, 12));
+            });
+            console.log('.env written: ' + vars.filter(k => process.env[k]).length + ' of ' + vars.length + ' vars set');
+          "
+
       - name: Inject TURN secrets for server bundle
         env:
           TURN_TOKEN_ID: ${{ secrets.TURN_TOKEN_ID }}
