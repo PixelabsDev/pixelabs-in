@@ -229,7 +229,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
             className="font-mono text-[15px] leading-relaxed"
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · > quote · - list · ```code```
+            Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · {'>'} quote · - list · ```code```
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             By publishing you agree to our{" "}
