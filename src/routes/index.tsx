@@ -157,7 +157,7 @@ function Index() {
         {feed.isError && (
           <p className="py-10 text-center text-sm text-destructive">Couldn't load the feed. Please refresh.</p>
         )}
-        {feed.data?.length === 0 && (
+        {items.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border py-14 text-center">
             <p className="text-sm text-muted-foreground">
               {tab === "following" ? "Follow some people to fill this tab." : "Nothing here yet — be the first to post."}
