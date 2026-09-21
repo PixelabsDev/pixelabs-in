@@ -8,12 +8,80 @@ const MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const MAX_MESSAGES = 20;
 const MAX_CHARS = 4000;
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
+
+// --- Security hardening: user auth, per-user rate limit, CORS allowlist ---
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const HOURLY_LIMIT = 30;
+const ALLOWED_ORIGINS = new Set(["https://web.pixelabs.in", "https://pixelabs.in"]);
+
+// Request-scoped CORS headers (only allowed app origins are echoed).
+let CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "https://web.pixelabs.in",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
 };
+
+function resolveCors(req: Request) {
+  const origin = req.headers.get("origin") ?? "";
+  if (ALLOWED_ORIGINS.has(origin)) {
+    CORS = { ...CORS, "Access-Control-Allow-Origin": origin };
+  } else {
+    CORS = { ...CORS, "Access-Control-Allow-Origin": "https://web.pixelabs.in" };
+  }
+}
+
+// Verify a real signed-in user via their Supabase access token.
+async function requireUser(req: Request): Promise<string | null> {
+  const auth = req.headers.get("authorization");
+  if (!auth?.startsWith("Bearer ")) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { authorization: auth, apikey: SERVICE_ROLE_KEY },
+    });
+    if (!res.ok) return null;
+    const user = await res.json();
+    return typeof user?.id === "string" ? user.id : null;
+  } catch {
+    return null;
+  }
+}
+
+// Persistent per-user, per-function hourly budget (service-role only table).
+async function underRateLimit(user: string, fn: string): Promise<boolean> {
+  if (!SERVICE_ROLE_KEY) return false;
+  try {
+    const since = new Date(Date.now() - 3_600_000).toISOString();
+    const countUrl =
+      `${SUPABASE_URL}/rest/v1/edge_fn_usage?select=id` +
+      `&user_id=eq.${user}&fn=eq.${fn}&created_at=gte.${since}`;
+    const res = await fetch(countUrl, {
+      headers: {
+        apikey: SERVICE_ROLE_KEY,
+        authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+      },
+    });
+    if (!res.ok) return false; // fail closed
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length >= HOURLY_LIMIT) return false;
+    await fetch(`${SUPABASE_URL}/rest/v1/edge_fn_usage`, {
+      method: "POST",
+      headers: {
+        apikey: SERVICE_ROLE_KEY,
+        authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ user_id: user, fn }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+
 
 const SYSTEM_PROMPT = `You are the Pixelabs.in assistant — a friendly AI helper for users of Pixelabs.in (https://web.pixelabs.in). Reply in the language the user writes in (English or Hindi/Hinglish). Keep answers short and practical. You are an AI, not a human. Never pretend to be human or a site admin. Never ask for passwords, OTP codes, or payment details.
 
@@ -65,6 +133,7 @@ function json(body: unknown, status = 200) {
 }
 
 Deno.serve(async (req) => {
+  resolveCors(req);
   // Browser CORS preflight — must be answered with the CORS headers themselves.
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: CORS });
@@ -74,6 +143,16 @@ Deno.serve(async (req) => {
     return json({ error: "Method not allowed" }, 405);
   }
 
+  const user = await requireUser(req);
+  if (!user) {
+    return json({ error: "Please sign in to use this feature." }, 401);
+  }
+  if (!(await underRateLimit(user, "ask-ai"))) {
+    return json(
+      { error: "You have sent too many requests this hour. Please try again later." },
+      429,
+    );
+  }
   if (!GROQ_API_KEY) {
     return json(
       {
