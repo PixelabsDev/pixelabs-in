@@ -18,6 +18,12 @@
  * the live state in Supabase and purges stale rows, and the app calls
  * /sync-slug right after a privacy toggle so the cache updates instantly.
  * Reads fail CLOSED when live state can't be verified.
+ *
+ * v4 — self-healing in both directions: a cache MISS now also checks the
+ * live source, so a post that was private (purged from D1) and is made
+ * public again is restored to the cache and served in the same request
+ * (no dependence on the app's sync call). cover_image_ai column support
+ * restored in all write paths.
  */
 
 const CORS = {
@@ -34,7 +40,7 @@ function json(data, init = {}) {
   });
 }
 
-const COLS = "id, slug, title, excerpt, content, cover_image_url, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at";
+const COLS = "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at";
 
 // v3: query Supabase REST with the service key (server-side only).
 async function supabaseGet(env, restPath) {
@@ -45,6 +51,52 @@ async function supabaseGet(env, restPath) {
   return res.json();
 }
 
+// v4: read the CURRENT state of one post from Supabase and make D1 match.
+// public+published → upsert and return the flat row; anything else → purge
+// and return null. Used by /sync-slug AND the cache-miss read path, so the
+// cache heals in BOTH directions (private → removed, public → restored).
+async function syncOne(env, slug) {
+  const rows = await supabaseGet(
+    env,
+    `posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&slug=eq.${encodeURIComponent(slug)}&limit=1`,
+  );
+  const p = Array.isArray(rows) && rows[0];
+  if (!p || p.published === false || p.is_private === true) {
+    const stmts = [env.DB.prepare(`delete from posts where slug = ?`).bind(slug)];
+    if (p && p.id) stmts.push(env.DB.prepare(`delete from posts where id = ?`).bind(String(p.id)));
+    await env.DB.batch(stmts);
+    return null;
+  }
+  const cat = p.category ?? null;
+  const words = (p.content ?? "").trim().split(/\s+/).filter(Boolean).length;
+  await env.DB.prepare(
+    `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
+     values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,1,0,?12,?13,?14,?15)
+     on conflict (id) do update set
+       slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
+       cover_image_url=excluded.cover_image_url, cover_image_ai=excluded.cover_image_ai, author_id=excluded.author_id,
+       category_id=excluded.category_id, category_name=excluded.category_name, category_slug=excluded.category_slug,
+       reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
+       created_at=excluded.created_at, updated_at=excluded.updated_at`,
+  ).bind(
+    String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
+    p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null,
+    cat?.id ?? null, cat?.name ?? null, cat?.slug ?? null,
+    Math.max(1, Math.round(words / 220)),
+    p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
+  ).run();
+  return {
+    id: String(p.id), slug: p.slug, title: p.title ?? "", excerpt: p.excerpt ?? null,
+    content: p.content ?? "", cover_image_url: p.cover_image_url ?? null,
+    cover_image_ai: p.cover_image_ai === true ? 1 : 0,
+    author_id: p.author_id ?? null,
+    category_id: cat?.id ?? null, category_name: cat?.name ?? null, category_slug: cat?.slug ?? null,
+    published: 1, is_private: 0,
+    reading_minutes: Math.max(1, Math.round(words / 220)),
+    published_at: p.published_at ?? null, created_at: p.created_at ?? null, updated_at: p.updated_at ?? null,
+  };
+}
+
 async function ensureSchema(env) {
   await env.DB.prepare(
     `create table if not exists posts (id text primary key, slug text not null unique, title text not null, excerpt text, content text not null default '', cover_image_url text, author_id text, category_id text, category_name text, category_slug text, published integer not null default 1, is_private integer not null default 0, reading_minutes integer not null default 1, published_at text, created_at text, updated_at text)`,
@@ -52,6 +104,10 @@ async function ensureSchema(env) {
   await env.DB.prepare(
     `create index if not exists posts_public_idx on posts (published, is_private, published_at)`,
   ).run();
+  try {
+    // Disclosure column for AI-generated cover images (idempotent).
+    await env.DB.prepare(`alter table posts add column cover_image_ai integer not null default 0`).run();
+  } catch { /* column already exists */ }
 }
 
 export default {
@@ -75,7 +131,14 @@ export default {
         )
           .bind(decodeURIComponent(one[1]))
           .first();
-        if (!row) return json({ error: "not_found" }, { status: 404 });
+        if (!row) {
+          // v4: cache miss — heal from the live source. A post that was
+          // private (purged) and is now public again is restored to the
+          // cache and served in the same request.
+          const fresh = await syncOne(env, decodeURIComponent(one[1]));
+          if (!fresh) return json({ error: "not_found" }, { status: 404 });
+          return json(fresh, { headers: { "Cache-Control": "public, max-age=60" } });
+        }
         // v3: verify live privacy state; purge the stale row if it changed.
         // Fails CLOSED (404) when the live state can't be verified.
         const slug = decodeURIComponent(one[1]);
@@ -100,7 +163,7 @@ export default {
         const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "30", 10) || 30, 100);
         const category = url.searchParams.get("category");
         const authors = (url.searchParams.get("authors") ?? "").split(",").filter(Boolean);
-        let sql = `select id, slug, title, excerpt, cover_image_url, author_id, category_id, category_name, category_slug, is_private, reading_minutes, published_at, created_at from posts where published = 1 and is_private = 0`;
+        let sql = `select id, slug, title, excerpt, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, is_private, reading_minutes, published_at, created_at from posts where published = 1 and is_private = 0`;
         const binds = [];
         if (category) { sql += ` and category_id = ?`; binds.push(category); }
         if (authors.length) { sql += ` and author_id in (${authors.map(() => "?").join(",")})`; binds.push(...authors); }
@@ -128,17 +191,18 @@ export default {
             continue;
           }
           stmts.push(env.DB.prepare(
-            `insert into posts (id, slug, title, excerpt, content, cover_image_url, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
-             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?12,?13,?14)
+            `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
+             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,1,0,?12,?13,?14,?15)
              on conflict (id) do update set
                slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
-               cover_image_url=excluded.cover_image_url, author_id=excluded.author_id, category_id=excluded.category_id,
+               cover_image_url=excluded.cover_image_url, cover_image_ai=excluded.cover_image_ai, author_id=excluded.author_id, category_id=excluded.category_id,
                category_name=excluded.category_name, category_slug=excluded.category_slug,
                reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
                created_at=excluded.created_at, updated_at=excluded.updated_at`,
           ).bind(
             String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-            p.cover_image_url ?? null, p.author_id ?? null, p.category_id ?? null,
+            p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null,
+            p.category_id ?? null,
             p.category_name ?? null, p.category_slug ?? null,
             Math.max(1, Number(p.reading_minutes ?? 1) || 1),
             p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
@@ -179,34 +243,8 @@ export default {
         const slug = body && typeof body.slug === "string" ? body.slug : "";
         if (!slug || slug.length > 200) return json({ error: "bad_request" }, { status: 400 });
         await ensureSchema(env);
-        const rows = await supabaseGet(
-          env,
-          `posts?select=id,slug,title,excerpt,content,cover_image_url,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&slug=eq.${encodeURIComponent(slug)}&limit=1`,
-        );
-        const p = Array.isArray(rows) && rows[0];
-        if (!p || p.published === false || p.is_private === true) {
-          const stmts = [env.DB.prepare(`delete from posts where slug = ?`).bind(slug)];
-          if (p && p.id) stmts.push(env.DB.prepare(`delete from posts where id = ?`).bind(String(p.id)));
-          await env.DB.batch(stmts);
-          return json({ removed: true });
-        }
-        const cat = p.category ?? null;
-        const words = (p.content ?? "").trim().split(/\s+/).filter(Boolean).length;
-        await env.DB.prepare(
-          `insert into posts (id, slug, title, excerpt, content, cover_image_url, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
-           values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?12,?13,?14)
-           on conflict (id) do update set
-             slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
-             cover_image_url=excluded.cover_image_url, author_id=excluded.author_id, category_id=excluded.category_id,
-             category_name=excluded.category_name, category_slug=excluded.category_slug,
-             reading_minutes=excluded.reading_minutes, published_at=excluded.published_at, created_at=excluded.created_at, updated_at=excluded.updated_at`,
-        ).bind(
-          String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-          p.cover_image_url ?? null, p.author_id ?? null, cat?.id ?? null, cat?.name ?? null, cat?.slug ?? null,
-          Math.max(1, Math.round(words / 220)),
-          p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
-        ).run();
-        return json({ upserted: true });
+        const row = await syncOne(env, slug);
+        return json(row ? { upserted: true } : { removed: true });
       }
 
       // GET /__backfill?token=... — one-time (or repair) pull from Supabase
@@ -221,7 +259,7 @@ export default {
         let from = 0;
         for (;;) {
           const res = await fetch(
-            `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=${from}`,
+            `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=${from}`,
             { headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` } },
           );
           const rows = await res.json();
@@ -240,7 +278,8 @@ export default {
           const words = (p.content ?? "").trim().split(/\s+/).filter(Boolean).length;
           return {
             id: p.id, slug: p.slug, title: p.title ?? "", excerpt: p.excerpt ?? null, content: p.content ?? "",
-            cover_image_url: p.cover_image_url ?? null, author_id: p.author_id ?? null,
+            cover_image_url: p.cover_image_url ?? null, cover_image_ai: p.cover_image_ai === true,
+            author_id: p.author_id ?? null,
             category_id: cat?.id ?? null, category_name: cat?.name ?? null, category_slug: cat?.slug ?? null,
             published: true, is_private: false,
             reading_minutes: Math.max(1, Math.round(words / 220)),
@@ -250,17 +289,18 @@ export default {
         // upsert directly (batches of 25 prepared statements)
         for (let i = 0; i < mapped.length; i += 25) {
           const batch = mapped.slice(i, i + 25).map((p) => env.DB.prepare(
-            `insert into posts (id, slug, title, excerpt, content, cover_image_url, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
-             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,1,0,?11,?12,?13,?14)
+            `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
+             values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,1,0,?12,?13,?14,?15)
              on conflict (id) do update set
                slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
-               cover_image_url=excluded.cover_image_url, author_id=excluded.author_id, category_id=excluded.category_id,
+               cover_image_url=excluded.cover_image_url, cover_image_ai=excluded.cover_image_ai, author_id=excluded.author_id, category_id=excluded.category_id,
                category_name=excluded.category_name, category_slug=excluded.category_slug,
                reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
                created_at=excluded.created_at, updated_at=excluded.updated_at`,
           ).bind(
             String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-            p.cover_image_url ?? null, p.author_id ?? null, p.category_id ?? null,
+            p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null,
+            p.category_id ?? null,
             p.category_name ?? null, p.category_slug ?? null,
             Math.max(1, Number(p.reading_minutes ?? 1) || 1),
             p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
