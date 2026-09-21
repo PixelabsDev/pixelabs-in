@@ -1,8 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getEdgePostText, getEdgePostList } from "@/lib/content-proxy.functions";
 
 /**
- * Edge-cached article text (Cloudflare Worker + D1). Public reads hit the
- * Cloudflare edge; anything missing or private falls back to Supabase.
+ * Edge-cached article text (Cloudflare Worker + D1). Public reads go
+ * through the same-origin server relay in content-proxy.functions.ts:
+ * direct browser fetches to content.pixelabs.in are blocked by
+ * browser/edge policy ("Failed to fetch"), while the server can reach
+ * the worker fine.
  */
 
 const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -35,27 +39,16 @@ export const edgeFailure: { reason: string | null } = { reason: null };
 
 /** Full article text from the edge cache; null on any miss/failure. */
 export async function fetchPostText(slug: string): Promise<PostTextRow | null> {
-  if (!CONTENT_URL) {
-    edgeFailure.reason = "no VITE_CONTENT_URL";
-    return null;
-  }
   try {
-    // no-store: a browser-cached 404 from the post's private era could
-    // otherwise mask the D1 row restored after re-publishing.
-    const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(slug)}`, { cache: "no-store" });
-    if (!res.ok) {
-      edgeFailure.reason = `HTTP ${res.status}`;
-      return null;
+    const out = await getEdgePostText({ data: { slug } });
+    if (out && out.ok) {
+      edgeFailure.reason = null;
+      return out.row as PostTextRow;
     }
-    const row = await res.json();
-    if (!row || typeof row.slug !== "string") {
-      edgeFailure.reason = "unexpected body";
-      return null;
-    }
-    edgeFailure.reason = null;
-    return row as PostTextRow;
+    edgeFailure.reason = out ? `edge: HTTP ${out.status}` : "relay error";
+    return null;
   } catch (err) {
-    edgeFailure.reason = `network: ${err instanceof Error ? err.message : String(err)}`;
+    edgeFailure.reason = `relay: ${err instanceof Error ? err.message : String(err)}`;
     return null;
   }
 }
@@ -66,30 +59,23 @@ export async function fetchPostList(opts: {
   authorIds?: string[] | null;
   limit?: number;
 }): Promise<PostTextRow[] | null> {
-  if (!CONTENT_URL) {
-    edgeFailure.reason = "no VITE_CONTENT_URL";
-    return null;
-  }
   if (opts.authorIds && opts.authorIds.length === 0) return [];
-  const params = new URLSearchParams();
-  if (opts.limit) params.set("limit", String(opts.limit));
-  if (opts.categoryId) params.set("category", opts.categoryId);
-  if (opts.authorIds?.length) params.set("authors", opts.authorIds.join(","));
   try {
-    const res = await fetch(`${CONTENT_URL}/posts?${params.toString()}`, { cache: "no-store" });
-    if (!res.ok) {
-      edgeFailure.reason = `HTTP ${res.status}`;
-      return null;
+    const out = await getEdgePostList({
+      data: {
+        category: opts.categoryId ?? null,
+        authors: opts.authorIds ?? null,
+        limit: opts.limit ?? null,
+      },
+    });
+    if (out && out.ok) {
+      edgeFailure.reason = null;
+      return out.rows as PostTextRow[];
     }
-    const rows = await res.json();
-    if (!Array.isArray(rows)) {
-      edgeFailure.reason = "unexpected body";
-      return null;
-    }
-    edgeFailure.reason = null;
-    return rows as PostTextRow[];
+    edgeFailure.reason = out ? `edge: HTTP ${out.status}` : "relay error";
+    return null;
   } catch (err) {
-    edgeFailure.reason = `network: ${err instanceof Error ? err.message : String(err)}`;
+    edgeFailure.reason = `relay: ${err instanceof Error ? err.message : String(err)}`;
     return null;
   }
 }
