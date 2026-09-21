@@ -36,7 +36,15 @@ const CORS = {
 function json(data, init = {}) {
   return new Response(JSON.stringify(data), {
     ...init,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...CORS, ...(init.headers ?? {}) },
+    // v4.3: default to no-store — a cached 404 could mask a post that was
+    // made public again moments later. Success paths override this with
+    // "public, max-age=60" via init.headers.
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...CORS,
+      ...(init.headers ?? {}),
+    },
   });
 }
 

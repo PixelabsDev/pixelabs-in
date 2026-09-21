@@ -403,8 +403,19 @@ function PostPage() {
   const date = post.published_at ?? post.created_at;
   const authorName = post.author?.display_name ?? "Anonymous";
   const avatarLetter = post.author?.display_name?.charAt(0).toUpperCase() ?? "A";
-  const handlePrivacyChange = (next: boolean) =>
+  const handlePrivacyChange = (next: boolean) => {
     setPost((prev) => prev ? { ...prev, is_private: next } : prev);
+    // After re-publishing, the worker restores the D1 row; re-check where
+    // the article is served from a moment later so the badge stays honest.
+    if (!next) {
+      setTimeout(async () => {
+        try {
+          const edge = await fetchPostText(slug);
+          setDataSource(edge ? "d1" : "supabase");
+        } catch { /* badge stays as-is */ }
+      }, 2500);
+    }
+  };
 
   return (
     <AppShell>
