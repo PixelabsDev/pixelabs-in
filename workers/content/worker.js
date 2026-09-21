@@ -157,7 +157,7 @@ export default {
         await ensureSchema(env);
         // v3: only ids that are public RIGHT NOW (fail closed on error).
         // NOTE: up to 1000 public posts; paginate here if the site grows.
-        const live = await supabaseGet(env, "posts?select=id&published=eq.true&is_private=eq.false&limit=1000");
+        const live = await supabaseGet(env, "posts?select=id,slug&published=eq.true&is_private=eq.false&limit=1000");
         if (!Array.isArray(live)) return json({ error: "upstream_unavailable" }, { status: 503 });
         const liveIds = new Set(live.map((r) => String(r.id)));
         const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "30", 10) || 30, 100);
@@ -170,7 +170,19 @@ export default {
         sql += ` order by coalesce(published_at, created_at) desc limit ?`;
         binds.push(limit);
         const { results } = await env.DB.prepare(sql).bind(...binds).all();
-        const visible = (results ?? []).filter((r) => liveIds.has(String(r.id)));
+        let visible = (results ?? []).filter((r) => liveIds.has(String(r.id)));
+        // v4.1: heal public posts missing from the cache (e.g. made public
+        // again after a purge) so the feed list is complete without anyone
+        // having to open the post URL first.
+        const haveIds = new Set((results ?? []).map((r) => String(r.id)));
+        const missing = live.filter((r) => r && r.slug && !haveIds.has(String(r.id))).slice(0, 10);
+        if (missing.length) {
+          for (const m of missing) {
+            try { await syncOne(env, String(m.slug)); } catch { /* retry on next call */ }
+          }
+          const rerun = await env.DB.prepare(sql).bind(...binds).all();
+          visible = (rerun.results ?? []).filter((r) => liveIds.has(String(r.id)));
+        }
         return json(visible, { headers: { "Cache-Control": "public, max-age=60" } });
       }
 
