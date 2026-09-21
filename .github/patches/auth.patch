@@ -1,0 +1,61 @@
+--- a/src/routes/auth.tsx	2026-09-21 06:56:15.210052808 +0000
++++ b/src/routes/auth.tsx	2026-09-21 06:56:15.230053408 +0000
+@@ -122,15 +122,6 @@
+     });
+   }, [navigate, search.redirect]);
+ 
+-  async function safeServerFn(fn: () => Promise<any>, label: string) {
+-    try {
+-      return await fn();
+-    } catch (err: any) {
+-      console.warn(`[AUTH] Server fn "${label}" failed (continuing anyway):`, err?.message);
+-      return null;
+-    }
+-  }
+-
+   async function submit(e: React.FormEvent) {
+     e.preventDefault();
+     setBusy(true);
+@@ -154,7 +145,7 @@
+         toast.success("Welcome! You're signed in.");
+         await navigateAfterSignIn();
+       } else if (mode === "forgot") {
+-        await safeServerFn(() => checkRateLimitFn({ data: { email, action: "reset" } }), "rate-limit");
++        await checkRateLimitFn({ data: { email, action: "reset" } });
+         const { error } = await supabase.auth.resetPasswordForEmail(email, {
+           captchaToken: token,
+           redirectTo: `${window.location.origin}/reset-password`,
+@@ -186,7 +177,7 @@
+     setDebugError(null);
+     try {
+       const token = requireToken();
+-      await safeServerFn(() => checkRateLimitFn({ data: { email, action: "otp" } }), "rate-limit-otp");
++      await checkRateLimitFn({ data: { email, action: "otp" } });
+       const { error } = await supabase.auth.signInWithOtp({
+         email,
+         options: { captchaToken: token, shouldCreateUser: false },
+@@ -213,17 +204,15 @@
+     setBusy(true);
+     setDebugError(null);
+     try {
+-      const session = await safeServerFn(() => verifyEmailOtpFn({
++      // Fail-closed: rate-limit and verify calls are NOT wrapped in a
++      // catch-and-continue helper anymore — a "Too many requests" error
++      // now stops the flow instead of being silently ignored.
++      const session = await verifyEmailOtpFn({
+         data: { email, token: otpCode },
+-      }), "verify-otp");
++      });
+ 
+-      if (session) {
+-        const { error } = await supabase.auth.setSession(session);
+-        if (error) throw error;
+-      } else {
+-        const { error } = await supabase.auth.verifyOtp({ email, token: otpCode, type: "email" });
+-        if (error) throw error;
+-      }
++      const { error } = await supabase.auth.setSession(session);
++      if (error) throw error;
+       toast.success("Signed in.");
+       await navigateAfterSignIn();
+     } catch (err: any) {

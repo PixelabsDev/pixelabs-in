@@ -1,0 +1,64 @@
+name: Azure Static Web Apps CI/CD
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches: [main]
+jobs:
+  build_and_deploy_job:
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          lfs: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Assemble patched source files
+        run: |
+          git show 71a0107cdc717800d9facc1880d528c30a42de27:src/routes/auth.tsx > src/routes/auth.tsx
+          git apply --verbose .github/patches/auth.patch
+          cat .github/parts/otp.p* > src/lib/email-otp.functions.ts
+      - name: Write .env from GitHub Secrets
+        env:
+          SUPABASE_JWKS_URL: ${{ secrets.SUPABASE_JWKS_URL }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+          VITE_SUPABASE_PROJECT_ID: ${{ secrets.VITE_SUPABASE_PROJECT_ID }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_CONTENT_URL: ${{ secrets.VITE_CONTENT_URL }}
+        run: node .github/scripts/write-env.mjs
+      - name: Inject TURN secrets for server bundle
+        env:
+          TURN_TOKEN_ID: ${{ secrets.TURN_TOKEN_ID }}
+          TURN_API_TOKEN: ${{ secrets.TURN_API_TOKEN }}
+        run: node .github/scripts/inject-turn.mjs
+      - name: Build with Azure SWA nitro preset
+        env:
+          NITRO_PRESET: azure-swa
+        run: bun run build
+      - name: Prepare SWA output (fix routing + runtime)
+        run: |
+          bash .github/scripts/prepare-swa-1.sh
+          bash .github/scripts/prepare-swa-2.sh
+          bash .github/scripts/prepare-swa-3.sh
+      - name: Build And Deploy
+        id: builddeploy
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_WITTY_CLIFF_0A86D3810 }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: "upload"
+          app_location: ".output/public"
+          api_location: ".output/server"
+          output_location: ""
+          skip_app_build: true

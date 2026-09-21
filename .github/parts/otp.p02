@@ -1,0 +1,45 @@
+  .handler(async ({ data }) => {
+    const supabase = createAdminClient();
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const now = new Date().toISOString();
+
+    // Hourly per-email attempt budget across all aliases (issuing a new
+    // code does not reset it — a fresh alias row still draws from the
+    // same budget until the hour rolls over).
+    const budgetSince = new Date(Date.now() - BUDGET_WINDOW_MS).toISOString();
+    const { data: recentAliases } = await supabase
+      .from("auth_otp_aliases")
+      .select("attempt_count")
+      .eq("email", normalizedEmail)
+      .gte("created_at", budgetSince);
+    const totalAttempts = (recentAliases ?? []).reduce(
+      (sum, row) => sum + (row.attempt_count ?? 0),
+      0,
+    );
+    if (totalAttempts >= MAX_HOURLY_ATTEMPTS) {
+      throw new Error("Too many attempts. Please try again later.");
+    }
+
+    const { data: alias, error: aliasError } = await supabase
+      .from("auth_otp_aliases")
+      .select("id, short_token, full_token, attempt_count, expires_at")
+      .eq("email", normalizedEmail)
+      .eq("action_type", "magiclink")
+      .is("used_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (aliasError) throw aliasError;
+
+    if (!alias || alias.expires_at <= now) {
+      throw new Error("Invalid or expired code");
+    }
+
+    if ((alias.attempt_count ?? 0) >= MAX_ALIAS_ATTEMPTS) {
+      throw new Error("Too many attempts. Please request a new code.");
+    }
+
+    // Count every attempt with an atomic conditional update (optimistic
+    // lock on the value we read). If a concurrent request already bumped
+    // the counter, this update matches zero rows and we fail closed —

@@ -1,0 +1,57 @@
+import { createServerFn } from "@tanstack/react-start";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+const verifySchema = z.object({
+  email: z.string().email(),
+  token: z.string().regex(/^\d{6}$/),
+});
+
+// Per-alias lockout: 5 wrong attempts burn the alias. Per-email budget:
+// at most 10 total attempts across ALL aliases in the last hour, so
+// requesting a fresh code no longer resets the guessing budget.
+const MAX_ALIAS_ATTEMPTS = 5;
+const MAX_HOURLY_ATTEMPTS = 10;
+const BUDGET_WINDOW_MS = 60 * 60 * 1000;
+
+function createBackendFetch(apiKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+    );
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+
+    if (apiKey.startsWith("sb_secret_") && headers.get("Authorization") === `Bearer ${apiKey}`) {
+      headers.delete("Authorization");
+    }
+
+    headers.set("apikey", apiKey);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+function createAdminClient() {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !serviceKey) {
+    throw new Error("Backend auth is not configured");
+  }
+
+  return createClient(supabaseUrl, serviceKey, {
+    global: {
+      fetch: createBackendFetch(serviceKey),
+    },
+    auth: {
+      storage: undefined,
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}
+
+export const verifyEmailOtp = createServerFn({ method: "POST" })
+  .inputValidator((data) => verifySchema.parse(data))
