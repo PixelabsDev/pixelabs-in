@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Composer } from "@/components/Composer";
@@ -84,11 +84,32 @@ function Index() {
   });
 
   const currentItems = feed.data ?? [];
-  const items = cursor === null ? currentItems : [...olderPages, ...currentItems];
+
+  // Recommendations are pinned to the top of the merged feed, so the last
+  // rendered item is NOT necessarily the oldest. The keyset cursor must be
+  // the oldest timestamp on the page, and already-seen items are filtered
+  // out so a post can never render twice.
+  const items = useMemo(() => {
+    const all = cursor === null ? currentItems : [...olderPages, ...currentItems];
+    const seen = new Set<string>();
+    return all.filter((it) => {
+      const key = `${it.kind}-${it.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [cursor, currentItems, olderPages]);
+
+  // A page that returns only already-seen posts means we hit the end.
+  const reachedEnd =
+    currentItems.length === 0 || (cursor !== null && items.length === olderPages.length);
 
   async function loadMore() {
     if (!currentItems.length || feed.isFetching) return;
-    const oldest = currentItems[currentItems.length - 1].created_at;
+    const oldest = currentItems.reduce(
+      (min, it) => (it.created_at < min ? it.created_at : min),
+      currentItems[0].created_at,
+    );
     setOlderPages((prev) => [...prev, ...currentItems]);
     setCursor(oldest);
   }
@@ -151,7 +172,7 @@ function Index() {
           <div className="py-6 text-center">
             {feed.isFetching ? (
               <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
-            ) : currentItems.length === 0 ? (
+            ) : reachedEnd ? (
               <p className="text-sm text-muted-foreground">You're all caught up.</p>
             ) : (
               <Button variant="outline" size="sm" className="rounded-full" onClick={loadMore}>
