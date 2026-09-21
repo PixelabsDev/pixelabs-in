@@ -26,15 +26,36 @@ export interface PostTextRow {
   updated_at: string | null;
 }
 
+/**
+ * Author-facing debug aid (shown in the source badge): why the most
+ * recent edge read fell back to Supabase — null when the edge answered
+ * normally.
+ */
+export const edgeFailure: { reason: string | null } = { reason: null };
+
 /** Full article text from the edge cache; null on any miss/failure. */
 export async function fetchPostText(slug: string): Promise<PostTextRow | null> {
-  if (!CONTENT_URL) return null;
+  if (!CONTENT_URL) {
+    edgeFailure.reason = "no VITE_CONTENT_URL";
+    return null;
+  }
   try {
-    const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(slug)}`);
-    if (!res.ok) return null;
+    // no-store: a browser-cached 404 from the post's private era could
+    // otherwise mask the D1 row restored after re-publishing.
+    const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(slug)}`, { cache: "no-store" });
+    if (!res.ok) {
+      edgeFailure.reason = `HTTP ${res.status}`;
+      return null;
+    }
     const row = await res.json();
-    return row && typeof row.slug === "string" ? (row as PostTextRow) : null;
-  } catch {
+    if (!row || typeof row.slug !== "string") {
+      edgeFailure.reason = "unexpected body";
+      return null;
+    }
+    edgeFailure.reason = null;
+    return row as PostTextRow;
+  } catch (err) {
+    edgeFailure.reason = `network: ${err instanceof Error ? err.message : String(err)}`;
     return null;
   }
 }
@@ -45,18 +66,30 @@ export async function fetchPostList(opts: {
   authorIds?: string[] | null;
   limit?: number;
 }): Promise<PostTextRow[] | null> {
-  if (!CONTENT_URL) return null;
+  if (!CONTENT_URL) {
+    edgeFailure.reason = "no VITE_CONTENT_URL";
+    return null;
+  }
   if (opts.authorIds && opts.authorIds.length === 0) return [];
   const params = new URLSearchParams();
   if (opts.limit) params.set("limit", String(opts.limit));
   if (opts.categoryId) params.set("category", opts.categoryId);
   if (opts.authorIds?.length) params.set("authors", opts.authorIds.join(","));
   try {
-    const res = await fetch(`${CONTENT_URL}/posts?${params.toString()}`);
-    if (!res.ok) return null;
+    const res = await fetch(`${CONTENT_URL}/posts?${params.toString()}`, { cache: "no-store" });
+    if (!res.ok) {
+      edgeFailure.reason = `HTTP ${res.status}`;
+      return null;
+    }
     const rows = await res.json();
-    return Array.isArray(rows) ? (rows as PostTextRow[]) : null;
-  } catch {
+    if (!Array.isArray(rows)) {
+      edgeFailure.reason = "unexpected body";
+      return null;
+    }
+    edgeFailure.reason = null;
+    return rows as PostTextRow[];
+  } catch (err) {
+    edgeFailure.reason = `network: ${err instanceof Error ? err.message : String(err)}`;
     return null;
   }
 }
