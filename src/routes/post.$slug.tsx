@@ -332,6 +332,17 @@ function PostPage() {
         data.is_private = !!(vis.data as { is_private: boolean | null }).is_private;
       }
       if (!data) { setMissing(true); setLoading(false); return; }
+      // Private posts are for their author alone on the public page.
+      // Admins retain full RLS access for the admin dashboard, but the
+      // public article page never shows someone else's private post.
+      if ((data as { is_private?: boolean | null }).is_private) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user?.id !== (data as { author_id?: string }).author_id) {
+          setMissing(true);
+          setLoading(false);
+          return;
+        }
+      }
       let author: PostFull["author"] = null;
       const authorId = (data as { author_id?: string }).author_id;
       if (authorId) {

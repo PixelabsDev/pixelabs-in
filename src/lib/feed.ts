@@ -175,8 +175,10 @@ async function fetchArticles(opts: {
         );
         cached = cached.filter((r) => {
           if (!visMap.has(r.id)) return false;
-          r.is_private = visMap.get(r.id) ? 1 : 0;
-          return true;
+          const priv = visMap.get(r.id) ? 1 : 0;
+          r.is_private = priv;
+          // A private post stays visible only to its author (not admins).
+          return !priv || r.author_id === opts.uid;
         });
       }
     }
