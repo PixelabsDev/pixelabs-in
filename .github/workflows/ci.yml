@@ -14,16 +14,11 @@ jobs:
         with:
           submodules: true
           lfs: false
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - name: Assemble patched source files
-        run: |
-          git show 71a0107cdc717800d9facc1880d528c30a42de27:src/routes/auth.tsx > src/routes/auth.tsx
-          git apply --verbose .github/patches/auth.patch
-          cat .github/parts/otp.p* > src/lib/email-otp.functions.ts
       - name: Write .env from GitHub Secrets
         env:
           SUPABASE_JWKS_URL: ${{ secrets.SUPABASE_JWKS_URL }}
