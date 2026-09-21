@@ -61,8 +61,27 @@ export async function fetchPostList(opts: {
   }
 }
 
-/** Fire-and-forget: refresh (or remove) one article in the edge cache after a write. */
-export function syncPost(slug: string) {
+/**
+ * Fire-and-forget: refresh (or remove) one article in the edge cache after a
+ * write or privacy toggle. The worker verifies the caller's Supabase JWT and
+ * reads the current row itself, so nothing unverified is ever trusted. The
+ * cache also self-heals on read (live privacy check), so a failed call here
+ * only delays the update, never leaks it.
+ */
+export async function syncPost(slug: string) {
   if (!CONTENT_URL) return;
-  void supabase.functions.invoke("sync-post", { body: { slug } }).catch(() => undefined);
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return;
+    await fetch(`${CONTENT_URL}/sync-slug`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ slug }),
+    });
+  } catch {
+    /* fire-and-forget — the worker's read-time check also purges stale rows */
+  }
 }

@@ -163,6 +163,23 @@ async function fetchArticles(opts: {
     if (opts.before) {
       cached = cached.filter((r) => (r.published_at ?? r.created_at) < (opts.before as string));
     }
+    // The D1 cache is a snapshot and can serve stale rows for posts that
+    // were made private/unpublished/deleted after caching. Verify against
+    // Supabase (RLS) so only posts this viewer may see are listed.
+    {
+      const ids = cached.map((r) => r.id);
+      if (ids.length) {
+        const { data: vis } = await supabase.from("posts").select("id, is_private").in("id", ids);
+        const visMap = new Map(
+          ((vis ?? []) as Array<{ id: string; is_private: boolean | null }>).map((v) => [v.id, !!v.is_private]),
+        );
+        cached = cached.filter((r) => {
+          if (!visMap.has(r.id)) return false;
+          r.is_private = visMap.get(r.id) ? 1 : 0;
+          return true;
+        });
+      }
+    }
     const rows: ArticleItem[] = cached.map((r) => ({
       kind: "article",
       id: r.id,

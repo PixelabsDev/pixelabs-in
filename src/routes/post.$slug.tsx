@@ -313,6 +313,24 @@ function PostPage() {
         if (res.error) console.error("post fetch error:", res.error);
         data = (res.data as Record<string, unknown> | null) ?? null;
       }
+      // The edge cache can hold a stale copy of a post that was made
+      // private or unpublished after it was cached — never trust it
+      // blindly. Verify visibility with Supabase (RLS decides who may
+      // see the post) before rendering anything from the cache.
+      if (edge) {
+        const vis = await supabase
+          .from("posts")
+          .select("id, is_private")
+          .eq("slug", slug)
+          .maybeSingle();
+        if (cancelled) return;
+        if (vis.error || !vis.data) {
+          setMissing(true);
+          setLoading(false);
+          return;
+        }
+        data.is_private = !!(vis.data as { is_private: boolean | null }).is_private;
+      }
       if (!data) { setMissing(true); setLoading(false); return; }
       let author: PostFull["author"] = null;
       const authorId = (data as { author_id?: string }).author_id;
