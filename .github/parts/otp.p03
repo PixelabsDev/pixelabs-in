@@ -1,3 +1,8 @@
+    }
+
+    // Count every attempt with an atomic conditional update (optimistic
+    // lock on the value we read). If a concurrent request already bumped
+    // the counter, this update matches zero rows and we fail closed —
     // parallel guesses can no longer keep the counter frozen while their
     // token comparison is evaluated.
     const attempts = alias.attempt_count ?? 0;

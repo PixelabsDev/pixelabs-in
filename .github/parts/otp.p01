@@ -55,3 +55,9 @@ function createAdminClient() {
 
 export const verifyEmailOtp = createServerFn({ method: "POST" })
   .inputValidator((data) => verifySchema.parse(data))
+  .handler(async ({ data }) => {
+    const supabase = createAdminClient();
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const now = new Date().toISOString();
+
+    // Hourly per-email attempt budget across all aliases (issuing a new

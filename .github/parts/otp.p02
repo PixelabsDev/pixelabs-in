@@ -1,9 +1,3 @@
-  .handler(async ({ data }) => {
-    const supabase = createAdminClient();
-    const normalizedEmail = data.email.trim().toLowerCase();
-    const now = new Date().toISOString();
-
-    // Hourly per-email attempt budget across all aliases (issuing a new
     // code does not reset it — a fresh alias row still draws from the
     // same budget until the hour rolls over).
     const budgetSince = new Date(Date.now() - BUDGET_WINDOW_MS).toISOString();
@@ -33,13 +27,24 @@
     if (aliasError) throw aliasError;
 
     if (!alias || alias.expires_at <= now) {
-      throw new Error("Invalid or expired code");
+      // No alias row exists for this email (the email-webhook alias
+      // system is not active), so the code the user received is
+      // Supabase's own email OTP token. Fall back to Supabase's native
+      // verifyOtp — Supabase enforces its own per-token attempt limits
+      // server side (codes are single-use and rate limited).
+      const { error: nativeError, data: nativeVerified } = await supabase.auth.verifyOtp({
+        email: normalizedEmail,
+        token: data.token,
+        type: "email",
+      });
+      if (nativeError || !nativeVerified.session) {
+        throw new Error(nativeError?.message ?? "Invalid or expired code");
+      }
+      return {
+        access_token: nativeVerified.session.access_token,
+        refresh_token: nativeVerified.session.refresh_token,
+      };
     }
 
     if ((alias.attempt_count ?? 0) >= MAX_ALIAS_ATTEMPTS) {
       throw new Error("Too many attempts. Please request a new code.");
-    }
-
-    // Count every attempt with an atomic conditional update (optimistic
-    // lock on the value we read). If a concurrent request already bumped
-    // the counter, this update matches zero rows and we fail closed —
