@@ -19,6 +19,7 @@ import { PostOwnerActions } from "@/components/PostOwnerActions";
 import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
 import { fetchPostText } from "@/lib/content";
+import { SourceBadge } from "@/components/SourceBadge";
 import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
 
@@ -224,6 +225,9 @@ function PostPage() {
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  // Which layer served this article: "d1" (Cloudflare edge cache) or
+  // "supabase" (direct database read). Author-only debug aid.
+  const [dataSource, setDataSource] = useState<"d1" | "supabase" | null>(null);
   const contentForStats = post?.content ?? "";
   const wordCount = useMemo(
     () => contentForStats.trim().split(/\s+/).filter(Boolean).length,
@@ -353,6 +357,7 @@ function PostPage() {
           .maybeSingle();
         author = prof ?? null;
       }
+      setDataSource(edge ? "d1" : "supabase");
       setPost({ ...(data as any), author });
       setLoading(false);
     })();
@@ -433,8 +438,11 @@ function PostPage() {
             </div>
             <div>
               <div className="font-medium">{authorName}</div>
-              <div className="text-xs text-muted-foreground">
-                {format(new Date(date), "MMM d, yyyy")} | {readMinutes} min read | {wordCount.toLocaleString()} words
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <span>
+                  {format(new Date(date), "MMM d, yyyy")} | {readMinutes} min read | {wordCount.toLocaleString()} words
+                </span>
+                <SourceBadge source={dataSource} authorId={post.author_id} />
               </div>
             </div>
           </div>

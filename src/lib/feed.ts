@@ -39,6 +39,8 @@ export interface ArticleItem {
   category: { name: string; slug: string } | null;
   comment_count: number;
   reading_minutes: number;
+  /** Which layer served this row: the Cloudflare D1 cache or Supabase. */
+  source?: "d1" | "supabase";
 }
 
 export type FeedItem = NoteItem | ArticleItem;
@@ -184,6 +186,7 @@ async function fetchArticles(opts: {
     }
     const rows: ArticleItem[] = cached.map((r) => ({
       kind: "article",
+      source: "d1",
       id: r.id,
       created_at: r.published_at ?? r.created_at,
       author_id: r.author_id,
@@ -215,6 +218,7 @@ async function fetchArticles(opts: {
         if (rows.some((x) => x.id === r.id)) continue;
         rows.push({
           kind: "article",
+          source: "supabase",
           id: r.id,
           created_at: r.published_at ?? r.created_at,
           author_id: r.author_id,
@@ -266,6 +270,7 @@ async function fetchArticlesFromSupabase(opts: {
 
   const rows = (data ?? []).map((r): ArticleItem => ({
     kind: "article",
+    source: "supabase",
     id: r.id,
     created_at: r.published_at ?? r.created_at,
     author_id: r.author_id,
@@ -327,6 +332,7 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
 
   const rows: ArticleItem[] = recs.map((r): ArticleItem => ({
     kind: "article",
+    source: "supabase",
     id: r.id,
     created_at: r.published_at ?? r.created_at,
     author_id: r.author_id,

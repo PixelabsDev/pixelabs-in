@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { FeedActions } from "@/components/FeedActions";
 import { firstUrl } from "@/lib/text";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { SourceBadge } from "@/components/SourceBadge";
 import { PostImages } from "@/components/ImageLightbox";
 import type { FeedItem } from "@/lib/feed";
 
@@ -113,6 +114,7 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
             <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[0.65rem] font-medium text-accent-foreground">
               Article
             </span>
+            <SourceBadge source={item.source} authorId={item.author_id} />
             <Suspense fallback={null}>
               <OwnerMenu kind="article" id={item.id} authorId={item.author_id} slug={item.slug} />
             </Suspense>
