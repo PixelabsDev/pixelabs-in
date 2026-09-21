@@ -68,8 +68,8 @@ jobs:
               'export const TURN_TOKEN_ID = ' + JSON.stringify(id) + ';',
               'export const TURN_API_TOKEN = ' + JSON.stringify(token) + ';'
             ];
-            fs.writeFileSync('src/lib/turn-secret.ts', lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
-            console.log('turn-secret.ts: id set=' + !!id + ', token set=' + !!token);
+            fs.writeFileSync('src/lib/turn-secret.server.ts', lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
+            console.log('turn-secret.server.ts: id set=' + !!id + ', token set=' + !!token);
           "
 
       - name: Build with Azure SWA nitro preset
@@ -81,7 +81,7 @@ jobs:
         run: |
           # Nitro generates a staticwebapp.config.json at the repo root during
           # the build (rewrites to /api/server + platform.apiRuntime node:22).
-          # IMPORTANT: the build OVERWRITES the repo's committed
+          # IMPORTANT: the build OVERSRITES the repo's committed
           # staticwebapp.config.json, so route fixes must be applied here
           # (after the build), not in the committed file.
           # navigationFallback only applies to GET requests: POST/PUT etc. to
@@ -198,39 +198,4 @@ jobs:
           PKGJSON
 
           # Ensure index.html exists (Azure SWA requires it)
-          if [ ! -f ".output/public/index.html" ] || [ ! -s ".output/public/index.html" ]; then
-            echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pixelabs</title></head><body><div id="root"></div></body></html>' > .output/public/index.html
-          fi
-
-          echo "=== staticwebapp.config.json ==="
-          cat .output/public/staticwebapp.config.json
-          echo ""
-          echo "=== .output/server/ contents ==="
-          ls -la .output/server/
-          echo ""
-          echo "=== function.json ==="
-          cat .output/server/server/function.json
-
-      - name: Build And Deploy
-        id: builddeploy
-        uses: Azure/static-web-apps-deploy@v1
-        with:
-          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_WITTY_CLIFF_0A86D3810 }}
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          action: "upload"
-          app_location: ".output/public"
-          api_location: ".output/server"
-          output_location: ""
-          skip_app_build: true
-
-  close_pull_request_job:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
-    runs-on: ubuntu-latest
-    name: Close Pull Request Job
-    steps:
-      - name: Close Pull Request
-        id: closepullrequest
-        uses: Azure/static-web-apps-deploy@v1
-        with:
-          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_WITTY_CLIFF_0A86D3810 }}
-          action: "close"
+          if [ ! -f "+›İ]]ÜX›XËÚ[™^š[ˆNÈ[‚ˆXÚÈ	ÏQĞÕTH[[XYY]HÚ\œÙ]H]‹N]O”^[XœÏİ]OÚXY›ÙO]ˆYHœ›ÛİÙ]Ø›ÙOÚ[‰Èˆ›İ]]ÜX›XËÚ[™^š[ˆšB‚ˆXÚÈOOHİ]XİÙX˜\˜ÛÛ™šYËšœÛÛˆOOH‚ˆØ]›İ]]ÜX›XËÜİ]XİÙX˜\˜ÛÛ™šYËšœÛÛ‚ˆXÚÈˆ‚ˆXÚÈOOH›İ]]ÜÙ\™\‹ÈÛÛ[ÈOOH‚ˆÈ[H›İ]]ÜÙ\™\‹ÂˆXÚÈˆ‚ˆXÚÈOOH[˜İ[Û‹šœÛÛˆOOH‚ˆØ]›İ]]ÜÙ\™\‹ÜÙ\™\‹Ù[˜İ[Û‹šœÛÛ‚‚ˆH˜[YNˆZ[[™\ŞBˆYˆZ[\ŞBˆ\Ù\Îˆ^\™KÜİ]XË]ÙX‹X\ËY\ŞPŒBˆÚ]‚ˆ^\™WÜİ]X×İÙX—Ø\×Ø\WİÚÙ[ˆ	ŞÈÙXÜ™]ËV•T‘WÔÕUP×ÕÑP—ĞT×ĞTWÕÒÑS—ÕÒUWĞÓQ‘—ÌN‘ÎL_Bˆ™\×İÚÙ[ˆ	ŞÈÙXÜ™]Ë‘ÒUP—ÕÒÑSˆ_BˆXİ[Ûˆ\ØY‚ˆ\ÛØØ][Ûˆ‹›İ]]ÜX›XÈ‚ˆ\WÛØØ][Ûˆ‹›İ]]ÜÙ\™\ˆ‚ˆİ]]ÛØØ][Ûˆˆ‚ˆÚÚ\Ø\ØZ[ˆYB‚ˆÛÜÙWÜ[Ü™\]Y\İÚ›Ø‚ˆYˆÚ]X‹™]™[Û˜[YHOH	Ü[Ü™\]Y\İ	È	‰ˆÚ]X‹™]™[˜Xİ[ÛˆOH	ØÛÜÙY	Âˆ[œË[ÛˆX[K[]\İˆ˜[YNˆÛÜÙH[™\]Y\İ›Ø‚ˆİ\Î‚ˆH˜[YNˆÛÜÙH[™\]Y\İˆYˆÛÜÙ\[™\]Y\İˆ\Ù\Îˆ^\™KÜİ]XË]ÙX‹X\ËY\ŞPŒBˆÚ]‚ˆ^\™WÜİ]X×İÙX—Ø\×Ø\WİÚÙ[ˆ	ŞÈÙXÜ™]ËV•T‘WÔÕUP×ÕÑP—ĞT×ĞTWÕÒÑS—ÕÒUWĞÓQ‘—ÌN‘ÎL_BˆXİ[Ûˆ˜ÛÜÙH‚

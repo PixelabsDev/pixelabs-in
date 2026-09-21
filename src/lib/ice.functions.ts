@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { TURN_API_TOKEN, TURN_TOKEN_ID } from "./turn-secret";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { TURN_API_TOKEN, TURN_TOKEN_ID } from "./turn-secret.server";
 
 const STUN: RTCIceServer[] = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
@@ -9,22 +10,17 @@ const STUN: RTCIceServer[] = [
  * Cloudflare Realtime TURN issues short-lived credentials: POST
  * https://rtc.live.cloudflare.com/v1/turn/keys/<token-id> with the API
  * token returns an iceServers list (urls + username + credential) valid
- * for the requested ttl. Credentials are cached in memory for an hour so
- * normal page loads / calls do not hit the Cloudflare API every time.
+ * for the requested ttl. Credentials are minted per request (no shared
+ * cross-user cache) and capped at 4 hours.
  */
 interface TurnIceServersResponse {
   iceServers?: RTCIceServer[];
 }
 
-let turnCache: { servers: RTCIceServer[]; expiresAt: number } | null = null;
-
 async function fetchCloudflareTurnIceServers(
   tokenId: string,
   apiToken: string,
 ): Promise<RTCIceServer[]> {
-  if (turnCache && turnCache.expiresAt > Date.now()) {
-    return turnCache.servers;
-  }
   const res = await fetch(
     `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(tokenId)}`,
     {
@@ -33,7 +29,7 @@ async function fetchCloudflareTurnIceServers(
         Authorization: `Bearer ${apiToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ ttl: 86400 }),
+      body: JSON.stringify({ ttl: 14400 }),
     },
   );
   if (!res.ok) {
@@ -44,29 +40,31 @@ async function fetchCloudflareTurnIceServers(
   if (servers.length === 0) {
     throw new Error("Cloudflare TURN response contained no iceServers");
   }
-  turnCache = { servers, expiresAt: Date.now() + 60 * 60 * 1000 };
   return servers;
 }
 
 /**
- * Returns the ICE server list for WebRTC calls.
- * STUN handles NAT traversal for most networks; TURN relays traffic when a
+ * Returns the ICE server list for WebRTC calls. Requires a signed-in
+ * session — anonymous callers cannot mint TURN relay credentials. STUN
+ * handles NAT traversal for most networks; TURN relays traffic when a
  * direct path is blocked (CGNAT / strict firewalls — common on mobile
  * networks). TURN credentials come from the build-time injected
- * src/lib/turn-secret.ts (GitHub Secrets) with runtime env override.
+ * src/lib/turn-secret.server.ts (GitHub Secrets) with runtime env override.
  */
-export const getIceServers = createServerFn({ method: "GET" }).handler(async () => {
-  const tokenId = process.env["TURN_TOKEN_ID"] || TURN_TOKEN_ID;
-  const apiToken = process.env["TURN_API_TOKEN"] || TURN_API_TOKEN;
+export const getIceServers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const tokenId = process.env["TURN_TOKEN_ID"] || TURN_TOKEN_ID;
+    const apiToken = process.env["TURN_API_TOKEN"] || TURN_API_TOKEN;
 
-  if (tokenId && apiToken) {
-    try {
-      const turnServers = await fetchCloudflareTurnIceServers(tokenId, apiToken);
-      return [...STUN, ...turnServers] satisfies RTCIceServer[];
-    } catch (err) {
-      console.error("Failed to fetch Cloudflare TURN credentials:", err);
+    if (tokenId && apiToken) {
+      try {
+        const turnServers = await fetchCloudflareTurnIceServers(tokenId, apiToken);
+        return [...STUN, ...turnServers] satisfies RTCIceServer[];
+      } catch (err) {
+        console.error("Failed to fetch Cloudflare TURN credentials:", err);
+      }
     }
-  }
 
-  return [...STUN] satisfies RTCIceServer[];
-});
+    return [...STUN] satisfies RTCIceServer[];
+  });
