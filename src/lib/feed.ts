@@ -92,6 +92,7 @@ async function fetchNotes(opts: {
   uid: string | null;
   categoryId: string | null;
   authorIds?: string[] | null;
+  before?: string | null;
 }): Promise<NoteItem[]> {
   let q = supabase
     .from("notes")
@@ -99,6 +100,8 @@ async function fetchNotes(opts: {
     .is("parent_id", null)
     .order("created_at", { ascending: false })
     .limit(30);
+  // M11: keyset pagination — fetch the page strictly older than the cursor.
+  if (opts.before) q = q.lt("created_at", opts.before);
 
   if (opts.uid) q = q.or(`is_private.eq.false,author_id.eq.${opts.uid}`);
   else q = q.eq("is_private", false);
@@ -154,11 +157,16 @@ async function fetchArticles(opts: {
   uid: string | null;
   categoryId: string | null;
   authorIds?: string[] | null;
+  before?: string | null;
 }): Promise<ArticleItem[]> {
   // Public article metadata comes from the Cloudflare D1 edge cache —
   // Supabase is only queried for the user's own private posts and counts.
-  const cached = await fetchPostList({ categoryId: opts.categoryId, authorIds: opts.authorIds });
+  let cached = await fetchPostList({ categoryId: opts.categoryId, authorIds: opts.authorIds });
   if (cached) {
+    // M11: keyset pagination — drop rows at or newer than the cursor.
+    if (opts.before) {
+      cached = cached.filter((r) => (r.published_at ?? r.created_at) < (opts.before as string));
+    }
     const rows: ArticleItem[] = cached.map((r) => ({
       kind: "article",
       id: r.id,
@@ -185,6 +193,7 @@ async function fetchArticles(opts: {
         .eq("author_id", opts.uid)
         .order("published_at", { ascending: false })
         .limit(30);
+      if (opts.before) priv = priv.lt("published_at", opts.before);
       if (opts.categoryId) priv = priv.eq("category_id", opts.categoryId);
       const { data: mine } = await priv;
       for (const r of mine ?? []) {
@@ -223,6 +232,7 @@ async function fetchArticlesFromSupabase(opts: {
   uid: string | null;
   categoryId: string | null;
   authorIds?: string[] | null;
+  before?: string | null;
 }): Promise<ArticleItem[]> {
   let q = supabase
     .from("posts")
@@ -232,6 +242,7 @@ async function fetchArticlesFromSupabase(opts: {
     .eq("published", true)
     .order("published_at", { ascending: false })
     .limit(30);
+  if (opts.before) q = q.lt("published_at", opts.before);
 
   if (opts.uid) q = q.or(`is_private.eq.false,author_id.eq.${opts.uid}`);
   else q = q.eq("is_private", false);
@@ -338,7 +349,11 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
   return rows;
 }
 
-export async function fetchFeed(tab: FeedTab, categoryId: string | null): Promise<FeedItem[]> {
+export async function fetchFeed(
+  tab: FeedTab,
+  categoryId: string | null,
+  before?: string | null,
+): Promise<FeedItem[]> {
   const { data: userData } = await supabase.auth.getUser();
   const uid = userData.user?.id ?? null;
 
@@ -350,7 +365,7 @@ export async function fetchFeed(tab: FeedTab, categoryId: string | null): Promis
   }
 
   if (tab === "articles") {
-    const articles = await fetchArticles({ uid, categoryId, authorIds });
+    const articles = await fetchArticles({ uid, categoryId, authorIds, before });
     await attachAuthors(articles);
     return sortDesc(articles);
   }
@@ -358,9 +373,12 @@ export async function fetchFeed(tab: FeedTab, categoryId: string | null): Promis
   // "For You" blends embedding-based recommendations on top of the
   // chronological feed (signed-in users who liked/bookmarked something).
   const [notes, articles, recommended] = await Promise.all([
-    fetchNotes({ uid, categoryId, authorIds }),
-    fetchArticles({ uid, categoryId, authorIds }),
-    tab === "for-you" && uid && !categoryId
+    fetchNotes({ uid, categoryId, authorIds, before }),
+    fetchArticles({ uid, categoryId, authorIds, before }),
+    // M11: recommendations only lead the first page — older pages are pure
+    // chronological keyset pages (the old .slice(0, 40) made anything past
+    // item #40 permanently unreachable).
+    tab === "for-you" && uid && !categoryId && !before
       ? fetchRecommendedArticles(uid)
       : Promise.resolve([] as ArticleItem[]),
   ]);
@@ -372,7 +390,7 @@ export async function fetchFeed(tab: FeedTab, categoryId: string | null): Promis
     ...articles.filter((a) => !recIds.has(a.id)),
   ];
   await attachAuthors(merged);
-  return recommended.length > 0 ? merged.slice(0, 40) : sortDesc(merged).slice(0, 40);
+  return recommended.length > 0 ? merged : sortDesc(merged);
 }
 
 export async function fetchTrendingCategories() {

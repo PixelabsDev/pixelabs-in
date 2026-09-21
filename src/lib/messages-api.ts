@@ -100,25 +100,24 @@ export async function listMessageablePeople(): Promise<DMPartner[]> {
 }
 
 export async function listConversations(): Promise<DMConversation[]> {
-  const userId = await getCurrentUserId();
-  const { data } = await supabase
-    .from("direct_messages")
-    .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
-    .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
-    .order("created_at", { ascending: false })
-    .limit(500);
+  // M11: the conversation list used to scan the last 500 DM rows on every
+  // render and group them in JS. A security_invoker RPC now returns one row
+  // per partner (last message + unread count), so the work happens in the
+  // database under the same RLS rules.
+  const { data: rpcRows, error: rpcError } = await supabase.rpc("get_dm_conversations");
+  if (rpcError) throw new Error(rpcError.message);
+  const rows = (rpcRows ?? []) as Array<{
+    partner_id: string;
+    last_ciphertext: string | null;
+    last_iv: string | null;
+    last_e2ee: boolean | null;
+    last_deleted_at: string | null;
+    last_at: string;
+    unread: number;
+  }>;
+  if (!rows.length) return [];
 
-  const rows = (data ?? []).filter((r: any) => !((r.deleted_for ?? []) as string[]).includes(userId));
-  const byPartner = new Map<string, { last: any; unread: number }>();
-  for (const row of rows) {
-    const partnerId = row.sender_id === userId ? row.recipient_id : row.sender_id;
-    const entry = byPartner.get(partnerId) ?? { last: row, unread: 0 };
-    if (row.recipient_id === userId && !row.read_at) entry.unread += 1;
-    byPartner.set(partnerId, entry);
-  }
-  if (!byPartner.size) return [];
-
-  const partnerIds = Array.from(byPartner.keys());
+  const partnerIds = rows.map((r) => r.partner_id);
   const [{ data: profiles }, { data: keys }] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).in("id", partnerIds),
     supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
@@ -126,17 +125,17 @@ export async function listConversations(): Promise<DMConversation[]> {
   const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p as DMPartner]));
   const keyMap = new Map((keys ?? []).map((k: any) => [k.user_id, k.public_key as unknown as PublicJwk]));
 
-  const conversations: DMConversation[] = Array.from(byPartner.entries()).map(([partnerId, entry]) => ({
+  const conversations: DMConversation[] = rows.map((row) => ({
     partner:
-      profileMap.get(partnerId) ??
-      ({ id: partnerId, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
-    partner_public_key: keyMap.get(partnerId) ?? null,
-    last_message: entry.last.deleted_at ? "This message was deleted" : null,
-    last_ciphertext: entry.last.deleted_at ? "" : entry.last.ciphertext,
-    last_iv: entry.last.deleted_at ? "" : entry.last.iv,
-    last_e2ee: entry.last.deleted_at ? false : entry.last.e2ee,
-    last_at: entry.last.created_at,
-    unread: entry.unread,
+      profileMap.get(row.partner_id) ??
+      ({ id: row.partner_id, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
+    partner_public_key: keyMap.get(row.partner_id) ?? null,
+    last_message: row.last_deleted_at ? "This message was deleted" : null,
+    last_ciphertext: row.last_deleted_at ? "" : row.last_ciphertext ?? "",
+    last_iv: row.last_deleted_at ? "" : row.last_iv ?? "",
+    last_e2ee: row.last_deleted_at ? false : !!row.last_e2ee,
+    last_at: row.last_at,
+    unread: Number(row.unread ?? 0),
   }));
   return conversations.sort((a, b) => (a.last_at < b.last_at ? 1 : -1));
 }

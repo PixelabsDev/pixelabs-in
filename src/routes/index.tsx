@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Composer } from "@/components/Composer";
 import { FeedCard } from "@/components/FeedCard";
-import { fetchCategories, fetchFeed, type FeedTab } from "@/lib/feed";
+import { fetchCategories, fetchFeed, type FeedItem, type FeedTab } from "@/lib/feed";
 import { cn } from "@/lib/utils";
 
 const TABS: { value: FeedTab; label: string }[] = [
@@ -53,8 +56,8 @@ export const Route = createFileRoute("/")({
     });
     const categoryId = categories.find((c) => c.slug === deps.topic)?.id ?? null;
     await context.queryClient.ensureQueryData({
-      queryKey: ["feed", deps.tab, categoryId],
-      queryFn: () => fetchFeed(deps.tab, categoryId),
+      queryKey: ["feed", deps.tab, categoryId, null],
+      queryFn: () => fetchFeed(deps.tab, categoryId, null),
     });
   },
   component: Index,
@@ -65,10 +68,30 @@ function Index() {
   const categories = useQuery({ queryKey: ["categories"], queryFn: fetchCategories });
   const activeCategory = categories.data?.find((c) => c.slug === topic) ?? null;
 
+  // M11: keyset pagination. "olderPages" holds pages the user has already
+  // loaded; "cursor" is the created_at of the oldest visible item and the
+  // keyset for the next fetch. Reset both whenever the tab or topic changes.
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [olderPages, setOlderPages] = useState<FeedItem[]>([]);
+  useEffect(() => {
+    setCursor(null);
+    setOlderPages([]);
+  }, [tab, topic]);
+
   const feed = useQuery({
-    queryKey: ["feed", tab, activeCategory?.id ?? null],
-    queryFn: () => fetchFeed(tab, activeCategory?.id ?? null),
+    queryKey: ["feed", tab, activeCategory?.id ?? null, cursor],
+    queryFn: () => fetchFeed(tab, activeCategory?.id ?? null, cursor),
   });
+
+  const currentItems = feed.data ?? [];
+  const items = cursor === null ? currentItems : [...olderPages, ...currentItems];
+
+  async function loadMore() {
+    if (!currentItems.length || feed.isFetching) return;
+    const oldest = currentItems[currentItems.length - 1].created_at;
+    setOlderPages((prev) => [...prev, ...currentItems]);
+    setCursor(oldest);
+  }
 
   return (
     <div className="px-4">
@@ -120,9 +143,23 @@ function Index() {
             </p>
           </div>
         )}
-        {feed.data?.map((item, i) => (
+        {items.map((item, i) => (
           <FeedCard key={`${item.kind}-${item.id}`} item={item} priority={i === 0} />
         ))}
+
+        {items.length > 0 && (
+          <div className="py-6 text-center">
+            {feed.isFetching ? (
+              <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
+            ) : currentItems.length === 0 ? (
+              <p className="text-sm text-muted-foreground">You're all caught up.</p>
+            ) : (
+              <Button variant="outline" size="sm" className="rounded-full" onClick={loadMore}>
+                Load more
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
