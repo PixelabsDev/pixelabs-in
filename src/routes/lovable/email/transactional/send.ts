@@ -59,6 +59,28 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
+        // Admin-only gate (code review H4 / credential finding 4): every
+        // template in the registry (support replies, admin messages,
+        // sanction notices) is a site-team operation. Previously ANY
+        // signed-in user could send ANY template to ANY recipient with
+        // caller-controlled data from the verified noreply@ sender domain.
+        const { data: roleRows } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .eq('role', 'admin')
+          .limit(1)
+
+        if (!roleRows || roleRows.length === 0) {
+          console.warn('Non-admin transactional send blocked', {
+            user_id: user.id,
+          })
+          return Response.json(
+            { error: 'Only the site team can send this email' },
+            { status: 403 }
+          )
+        }
+
         // Parse request body
         let templateName: string
         let recipientEmail: string
@@ -114,6 +136,28 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
             { status: 400 }
           )
         }
+
+        // Per-user hourly send budget (admins included) so a compromised
+        // admin session cannot use the verified sender as a bulk relay.
+        const budgetSince = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+        const { count: recentSends } = await supabase
+          .from('transactional_send_log')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .gte('created_at', budgetSince)
+
+        if ((recentSends ?? 0) >= 60) {
+          return Response.json(
+            { error: 'Too many emails sent this hour. Please try again later.' },
+            { status: 429 }
+          )
+        }
+
+        await supabase.from('transactional_send_log').insert({
+          user_id: user.id,
+          template: templateName,
+          recipient: effectiveRecipient,
+        })
 
         // 2. Check suppression list (fail-closed: if we can't verify, don't send)
         const { data: suppressed, error: suppressionError } = await supabase
