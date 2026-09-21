@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { bumpRateLimit, clientIp } from "@/lib/server-rate-limit.server";
 
 export interface LinkPreviewData {
   url: string;
@@ -38,6 +39,14 @@ export const fetchLinkPreview = createServerFn({ method: "GET" })
     const domain = new URL(data.url).hostname.replace(/^www\./, "");
     const empty = { url: data.url, domain, title: null, description: null, image: null };
     try {
+      // Per-IP budget (M7): the open fetcher was unauthenticated and
+      // unthrottled. 60 fetches/IP/hour; over budget returns an empty
+      // preview instead of an error so feeds degrade gracefully.
+      const ip = clientIp();
+      if (ip && (await bumpRateLimit("link-preview", ip, 60, 3600))) {
+        return empty;
+      }
+
       const { safeFetch } = await import("@/lib/url-guard.server");
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6000);

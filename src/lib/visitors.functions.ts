@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { bumpRateLimit } from "@/lib/server-rate-limit.server";
 
 const visitSchema = z.object({
   path: z.string().max(300).optional(),
@@ -16,14 +17,18 @@ const visitSchema = z.object({
 export const recordVisit = createServerFn({ method: "POST" })
   .inputValidator((d) => visitSchema.parse(d))
   .handler(async ({ data }) => {
-    console.log("[recordVisit] handler called", { path: data.path, timezone: data.timezone });
-
     const forwarded = getRequestHeader("x-forwarded-for");
     const ip =
       getRequestHeader("cf-connecting-ip") ??
       (forwarded ? forwarded.split(",")[0]?.trim() : undefined) ??
       getRequestHeader("x-real-ip") ??
       null;
+
+    // Per-IP budget (M4): unauthenticated visitor tracking was trivially
+    // spam-able (service-role inserts, no limit). 30 rows/IP/hour.
+    if (await bumpRateLimit("visit", ip ?? "unknown", 30, 3600)) {
+      return { ok: false, error: "Rate limited" };
+    }
 
     // Identify the caller when a valid bearer token is present (best-effort).
     let userId: string | null = null;
@@ -59,7 +64,6 @@ export const recordVisit = createServerFn({ method: "POST" })
       return { ok: false, error: error.message };
     }
 
-    console.log("[recordVisit] insert OK");
     return { ok: true };
   });
 

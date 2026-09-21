@@ -31,16 +31,22 @@ export const Route = createFileRoute("/auth")({
 });
 
 function describeError(err: any, step: string): string {
+  // M9: stack traces and raw JSON dumps are internal details — only
+  // shown in dev builds. Production users see the step and message;
+  // the full detail still goes to the browser console via console.error.
+  const dev = import.meta.env.DEV;
   const parts = [`Step: ${step}`];
   if (err?.name) parts.push(`Type: ${err.name}`);
   if (err?.message) parts.push(`Message: ${err.message}`);
-  if (err?.stack) parts.push(`Stack: ${err.stack.slice(0, 500)}`);
+  if (dev && err?.stack) parts.push(`Stack: ${err.stack.slice(0, 500)}`);
   if (typeof err === "string") parts.push(`Raw: ${err}`);
-  if (err?.status) parts.push(`Status: ${err.status}`);
-  if (err?.code) parts.push(`Code: ${err.code}`);
-  try {
-    parts.push(`JSON: ${JSON.stringify(err, Object.getOwnPropertyNames(err)).slice(0, 800)}`);
-  } catch {}
+  if (dev && err?.status) parts.push(`Status: ${err.status}`);
+  if (dev && err?.code) parts.push(`Code: ${err.code}`);
+  if (dev) {
+    try {
+      parts.push(`JSON: ${JSON.stringify(err, Object.getOwnPropertyNames(err)).slice(0, 800)}`);
+    } catch {}
+  }
   return parts.join(" | ");
 }
 

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { bumpRateLimit, clientIp } from "./server-rate-limit.server";
 
 const schema = z.object({
   email: z.string().email(),
@@ -47,6 +48,19 @@ export const checkAuthRateLimit = createServerFn({ method: "POST" })
     // and verifying here would consume it, causing Supabase to reject with
     // 'captcha_failed: timeout-or-duplicate'.
     const supabase = adminClient();
+
+    // Per-IP budget across all emails (M3): without this, anyone can call
+    // this server function directly ~5 times to lock an arbitrary victim
+    // email out for an hour. 30 calls/IP/hour caps the damage while
+    // leaving normal sign-in flows untouched.
+    const ip = clientIp();
+    if (ip) {
+      const overIpLimit = await bumpRateLimit("auth-check", ip, 30, 3600);
+      if (overIpLimit) {
+        throw new Error("Too many requests. Please try again later.");
+      }
+    }
+
     const email = data.email.trim().toLowerCase();
     const now = Date.now();
     const shortSince = new Date(now - SHORT_WINDOW_SECONDS * 1000).toISOString();
