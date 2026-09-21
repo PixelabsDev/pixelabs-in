@@ -113,7 +113,10 @@ async function ensureSchema(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const path = url.pathname;
+    // v4.2: tolerate trailing slashes so /posts/ and /posts/<slug>/ hit the
+    // same handlers as /posts and /posts/<slug> (browsers and typed URLs
+    // often append one).
+    const path = url.pathname.replace(/\/+$/, "") || "/";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     const token = env.SYNC_TOKEN;
