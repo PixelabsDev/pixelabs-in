@@ -25,6 +25,17 @@ const CONTENT_URL = (
   ""
 ).replace(/\/$/, "");
 
+// Cloudflare's bot filter in front of the worker 403s server-side calls
+// that carry a generic/no User-Agent, while the same call with a regular
+// browser UA passes (verified from Colab). This is our own server fetching
+// our own public API, so present as a normal browser.
+const WORKER_HEADERS: Record<string, string> = {
+  Accept: "application/json",
+  "Accept-Language": "en-US,en;q=0.9",
+  "User-Agent":
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36",
+};
+
 export const getEdgePostText = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ slug: z.string().min(1).max(200) }).parse(d))
   .handler(async ({ data }) => {
@@ -33,7 +44,7 @@ export const getEdgePostText = createServerFn({ method: "GET" })
       // no-store: a cached 404 from the post's private era could otherwise
       // mask the D1 row restored after re-publishing.
       const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(data.slug)}`, {
-        headers: { Accept: "application/json" },
+        headers: WORKER_HEADERS,
         cache: "no-store",
       });
       if (!res.ok) return { ok: false as const, status: res.status };
@@ -63,7 +74,7 @@ export const getEdgePostList = createServerFn({ method: "GET" })
       if (data.category) params.set("category", data.category);
       if (data.authors?.length) params.set("authors", data.authors.join(","));
       const res = await fetch(`${CONTENT_URL}/posts?${params.toString()}`, {
-        headers: { Accept: "application/json" },
+        headers: WORKER_HEADERS,
         cache: "no-store",
       });
       if (!res.ok) return { ok: false as const, status: res.status };
