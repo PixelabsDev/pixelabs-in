@@ -16,7 +16,14 @@ import { z } from "zod";
  * VITE_CONTENT_URL); 0+ is the real HTTP status from the worker.
  */
 
-const CONTENT_URL = (process.env.VITE_CONTENT_URL ?? "").replace(/\/$/, "");
+// import.meta.env is statically inlined into the server bundle at build
+// time (the .env written by CI only exists during the build); the
+// process.env fallback covers any runtime-provided value.
+const CONTENT_URL = (
+  (import.meta.env.VITE_CONTENT_URL as string | undefined) ||
+  process.env.VITE_CONTENT_URL ||
+  ""
+).replace(/\/$/, "");
 
 export const getEdgePostText = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ slug: z.string().min(1).max(200) }).parse(d))
