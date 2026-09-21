@@ -7,6 +7,13 @@ const verifySchema = z.object({
   token: z.string().regex(/^\d{6}$/),
 });
 
+// Per-alias lockout: 5 wrong attempts burn the alias. Per-email budget:
+// at most 10 total attempts across ALL aliases in the last hour, so
+// requesting a fresh code no longer resets the guessing budget.
+const MAX_ALIAS_ATTEMPTS = 5;
+const MAX_HOURLY_ATTEMPTS = 10;
+const BUDGET_WINDOW_MS = 60 * 60 * 1000;
+
 function createBackendFetch(apiKey: string): typeof fetch {
   return (input, init) => {
     const headers = new Headers(
@@ -30,7 +37,7 @@ function createAdminClient() {
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!supabaseUrl || !serviceKey) {
+  if (!supabaseUrl || !serviceKey)) {
     throw new Error("Backend auth is not configured");
   }
 
@@ -53,13 +60,30 @@ export const verifyEmailOtp = createServerFn({ method: "POST" })
     const normalizedEmail = data.email.trim().toLowerCase();
     const now = new Date().toISOString();
 
+    // Hourly per-email attempt budget across all aliases (issuing a new
+    // code does not reset it — a fresh alias row still draws from the
+    // same budget until the hour rolls over).
+    const budgetSince = new Date(Date.now() - BUDGET_WINDOW_MS).toISOString();
+    const { data: recentAliases } = await supabase
+      .from("auth_otp_aliases")
+      .select("attempt_count")
+      .eq("email", normalizedEmail)
+      .gte("created_at", budgetSince);
+    const totalAttempts = (recentAliases ?? []).reduce(
+      (sum, row) => sum + (row.attempt_count ?? 0),
+     ,0,
+    );
+    if (totalAttempts >= MAX_HOURLY_ATTEMPTS) {
+      throw new Error("Too many attempts. Please try again later.");
+    }
+
     const { data: alias, error: aliasError } = await supabase
       .from("auth_otp_aliases")
       .select("id, short_token, full_token, attempt_count, expires_at")
       .eq("email", normalizedEmail)
       .eq("action_type", "magiclink")
       .is("used_at", null)
-      .order("created_at", { ascending: false })
+      .order("created_at"), { ascending: false })
       .limit(1)
       .maybeSingle();
 
@@ -69,15 +93,32 @@ export const verifyEmailOtp = createServerFn({ method: "POST" })
       throw new Error("Invalid or expired code");
     }
 
-    if ((alias.attempt_count ?? 0) >= 5) {
+    if ((alias.attempt_count ?? 0) >= MAX_ALIAS_ATTEMPTS) {
+      throw new Error("Too many attempts. Please request a new code.");
+    }
+
+    // Count every attempt with an atomic conditional update (optimistic
+    // lock on the value we read). If a concurrent request already bumped
+    // the counter, this update matches zero rows and we fail closed —
+    // parallel guesses can no longer keep the counter frozen while their
+    // token comparison is evaluated.
+    const attempts = alias.attempt_count ?? 0;
+    let bump = supabase
+      .from("auth_otp_aliases")
+      .update({ attempt_count: attempts + 1 })
+      .eq("id", alias.id);
+    if (alias.attempt_count === null || alias.attempt_count === undefined) {
+      bump = bump.is("attempt_count", null);
+    } else {
+      bump = bump.eq("attempt_count", alias.attempt_count);
+    }
+    const { data: bumped, error: bumpError } = await bump.select("id").maybeSingle();
+    if (bumpError) throw bumpError;
+    if (!bumped) {
       throw new Error("Too many attempts. Please request a new code.");
     }
 
     if (alias.short_token !== data.token) {
-      await supabase
-        .from("auth_otp_aliases")
-        .update({ attempt_count: (alias.attempt_count ?? 0) + 1 })
-        .eq("id", alias.id);
       throw new Error("Invalid or expired code");
     }
 
@@ -88,17 +129,18 @@ export const verifyEmailOtp = createServerFn({ method: "POST" })
     });
 
     if (verifyError || !verified.session) {
-      await supabase
-        .from("auth_otp_aliases")
-        .update({ attempt_count: (alias.attempt_count ?? 0) + 1 })
-        .eq("id", alias.id);
       throw new Error(verifyError?.message ?? "Invalid or expired code");
     }
 
+    // Consume: delete the verified alias row (it holds live Supabase OTP
+    // token material) and mark any other still-unused aliases for this
+    // email as spent so they cannot be replayed.
+    await supabase.from("auth_otp_aliases").delete().eq("id", alias.id);
     await supabase
       .from("auth_otp_aliases")
       .update({ used_at: now })
-      .eq("id", alias.id);
+      .eq("email", normalizedEmail)
+      .is("used_at", null);
 
     return {
       access_token: verified.session.access_token,
