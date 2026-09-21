@@ -268,6 +268,12 @@ function encodeBase64Url(input: string): string {
   return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+// L4: header injection — CR/LF (and NUL) must never reach raw MIME, or a
+// crafted value could smuggle extra headers into the sent email.
+function headerSafe(value: string): string {
+  return value.replace(/[\r\n\u0000]/g, " ");
+}
+
 function buildRawReply(opts: {
   to: string;
   from: string;
@@ -277,15 +283,15 @@ function buildRawReply(opts: {
   references?: string;
 }): string {
   const headers = [
-    `To: ${opts.to}`,
-    `From: ${opts.from}`,
-    `Subject: ${opts.subject}`,
+    `To: ${headerSafe(opts.to)}`,
+    `From: ${headerSafe(opts.from)}`,
+    `Subject: ${headerSafe(opts.subject)}`,
     "MIME-Version: 1.0",
     'Content-Type: text/plain; charset="UTF-8"',
     "Content-Transfer-Encoding: 7bit",
   ];
-  if (opts.inReplyTo) headers.push(`In-Reply-To: ${opts.inReplyTo}`);
-  if (opts.references) headers.push(`References: ${opts.references}`);
+  if (opts.inReplyTo) headers.push(`In-Reply-To: ${headerSafe(opts.inReplyTo)}`);
+  if (opts.references) headers.push(`References: ${headerSafe(opts.references)}`);
   const msg = headers.join("\r\n") + "\r\n\r\n" + opts.body;
   return encodeBase64Url(msg);
 }

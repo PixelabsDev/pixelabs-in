@@ -15,6 +15,12 @@ import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 
 const MAX_LEN = 1000;
 
+// M12: the accept="image/*" dialog hint is trivially bypassed by picking
+// "All files" — validate type and size explicitly before uploading to the
+// CDN, matching the article editors' policy (JPEG/PNG/WebP/GIF, max 8 MB).
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const OK_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
 export function Composer({
   categories,
   parentId,
@@ -55,6 +61,12 @@ export function Composer({
     e.target.value = "";
     if (!file || !user) return;
     if (images.length >= 4) return toast.error("Up to 4 images per post.");
+    if (!OK_IMAGE_TYPES.includes(file.type)) {
+      return toast.error("Only JPEG, PNG, WebP, or GIF images are allowed.");
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      return toast.error("Image is too large (max 8 MB).");
+    }
     setUploading(true);
     try {
       const optimized = await compressImage(file);
@@ -214,8 +226,7 @@ export function Composer({
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
             >
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-              Photo
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} Photo
             </Button>
 
             {!parentId && (

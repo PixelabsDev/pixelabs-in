@@ -3,12 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function sendEmailViaInternalRoute(args: {
-  templateName: string;
-  recipientEmail: string;
-  idempotencyKey?: string;
-  templateData?: Record<string, unknown>;
-}): Promise<{ ok: boolean; error?: string }> {
+async function sendEmailViaInternalRoute(args: { templateName: string; recipientEmail: string; idempotencyKey?: string; templateData?: Record<string, unknown> }): Promise<{ ok: boolean; error?: string }> {
   try {
     const req = getRequest();
     const reqUrl = new URL(req.url);
@@ -240,7 +235,6 @@ export const adminSendCustomEmail = createServerFn({ method: "POST" })
   });
 
 
-
 export const adminSetTicketStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
@@ -299,8 +293,14 @@ export const listAllUsers = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(200);
     if (data.search && data.search.trim()) {
-      const s = `%${data.search.trim()}%`;
-      q = q.or(`username.ilike.${s},display_name.ilike.${s}`);
+      // L2: strip characters that alter PostgREST .or() filter structure
+      // (commas split conditions, parens group them, quotes toggle
+      // quoting) so user input can never reshape the query.
+      const term = data.search.trim().replace(/[,()"\\]/g, " ");
+      if (term) {
+        const s = `%${term}%`;
+        q = q.or(`username.ilike.${s},display_name.ilike.${s}`);
+      }
     }
     const { data: users, error } = await q;
     if (error) throw error;
