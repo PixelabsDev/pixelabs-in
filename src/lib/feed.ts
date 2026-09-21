@@ -68,21 +68,6 @@ async function attachAuthors(items: FeedItem[]) {
   });
 }
 
-async function countMap(
-  table: "note_likes" | "reposts",
-  column: "note_id",
-  ids: string[],
-) {
-  const map = new Map<string, number>();
-  if (!ids.length) return map;
-  const { data } = await supabase.from(table).select(column).in(column, ids);
-  (data ?? []).forEach((row: Record<string, unknown>) => {
-    const key = row[column] as string;
-    if (key) map.set(key, (map.get(key) ?? 0) + 1);
-  });
-  return map;
-}
-
 export async function fetchCategories(): Promise<Category[]> {
   const { data } = await supabase.from("categories").select("id, name, slug").order("name");
   return (data ?? []) as Category[];
@@ -129,21 +114,21 @@ async function fetchNotes(opts: {
     repost_count: 0,
   }));
 
+  // M10: counts come from a database-side RPC instead of fetching every
+  // like/repost/reply row and counting them in JS.
   const ids = rows.map((r) => r.id);
   if (ids.length) {
-    const [likes, reposts, replies] = await Promise.all([
-      countMap("note_likes", "note_id", ids),
-      countMap("reposts", "note_id", ids),
-      supabase.from("notes").select("parent_id").in("parent_id", ids),
-    ]);
-    const replyCounts = new Map<string, number>();
-    (replies.data ?? []).forEach((r) => {
-      if (r.parent_id) replyCounts.set(r.parent_id, (replyCounts.get(r.parent_id) ?? 0) + 1);
-    });
+    const { data: counts } = await supabase.rpc("get_note_counts", { p_ids: ids });
+    const countMap = new Map(
+      ((counts ?? []) as Array<{ note_id: string; like_count: number; reply_count: number; repost_count: number }>).map(
+        (c) => [c.note_id, c],
+      ),
+    );
     rows.forEach((r) => {
-      r.like_count = likes.get(r.id) ?? 0;
-      r.repost_count = reposts.get(r.id) ?? 0;
-      r.reply_count = replyCounts.get(r.id) ?? 0;
+      const c = countMap.get(r.id);
+      r.like_count = Number(c?.like_count ?? 0);
+      r.reply_count = Number(c?.reply_count ?? 0);
+      r.repost_count = Number(c?.repost_count ?? 0);
     });
   }
   return rows;
@@ -151,6 +136,17 @@ async function fetchNotes(opts: {
 
 export function readingMinutes(text: string) {
   return Math.max(1, Math.round(text.trim().split(/\s+/).length / 220));
+}
+
+async function attachCommentCounts(rows: ArticleItem[]) {
+  const ids = rows.map((r) => r.id);
+  if (!ids.length) return;
+  // M10: comment counts via RPC instead of fetching every comment row.
+  const { data: counts } = await supabase.rpc("get_post_comment_counts", { p_ids: ids });
+  const map = new Map(
+    ((counts ?? []) as Array<{ post_id: string; comment_count: number }>).map((c) => [c.post_id, c]),
+  );
+  rows.forEach((r) => (r.comment_count = Number(map.get(r.id)?.comment_count ?? 0)));
 }
 
 async function fetchArticles(opts: {
@@ -216,13 +212,7 @@ async function fetchArticles(opts: {
         });
       }
     }
-    const ids = rows.map((r) => r.id);
-    if (ids.length) {
-      const { data: cc } = await supabase.from("comments").select("post_id").in("post_id", ids);
-      const counts = new Map<string, number>();
-      (cc ?? []).forEach((r) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
-      rows.forEach((r) => (r.comment_count = counts.get(r.id) ?? 0));
-    }
+    await attachCommentCounts(rows);
     return rows;
   }
   return fetchArticlesFromSupabase(opts);
@@ -272,13 +262,7 @@ async function fetchArticlesFromSupabase(opts: {
     reading_minutes: readingMinutes(r.content ?? ""),
   }));
 
-  const ids = rows.map((r) => r.id);
-  if (ids.length) {
-    const { data: cc } = await supabase.from("comments").select("post_id").in("post_id", ids);
-    const counts = new Map<string, number>();
-    (cc ?? []).forEach((r) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
-    rows.forEach((r) => (r.comment_count = counts.get(r.id) ?? 0));
-  }
+  await attachCommentCounts(rows);
   return rows;
 }
 
@@ -339,13 +323,7 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
     reading_minutes: readingMinutes(r.content ?? ""),
   }));
 
-  const ids = rows.map((r) => r.id);
-  if (ids.length) {
-    const { data: cc } = await supabase.from("comments").select("post_id").in("post_id", ids);
-    const counts = new Map<string, number>();
-    (cc ?? []).forEach((r: { post_id: string }) => counts.set(r.post_id, (counts.get(r.post_id) ?? 0) + 1));
-    rows.forEach((r) => (r.comment_count = counts.get(r.id) ?? 0));
-  }
+  await attachCommentCounts(rows);
   return rows;
 }
 
