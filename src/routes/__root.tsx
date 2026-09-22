@@ -16,6 +16,7 @@ import { Footer } from "@/components/Footer";
 import { BottomNav } from "@/components/shell/BottomNav";
 import { AppShell } from "@/components/shell/AppShell";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { CallProvider } from "@/components/CallProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
@@ -163,6 +164,50 @@ function RootComponent() {
 
   useEffect(() => {
     void registerServiceWorker();
+  }, []);
+
+  // Self-update after deploys: browsers keep old tabs alive (Android freezes
+  // background tabs and restores them as-is, back/forward cache, cached
+  // HTML), so visitors can run days-old code and hit already-fixed bugs.
+  // /version.txt is rewritten with the new commit SHA on every build; when it
+  // no longer matches the SHA this bundle was built with, reload to pick up
+  // the new version. Checked once shortly after load and whenever the tab
+  // becomes visible again (throttled), never mid-typing more than the 45s
+  // post-load window.
+  useEffect(() => {
+    const BUILD_ID = import.meta.env.VITE_BUILD_ID as string | undefined;
+    if (!BUILD_ID) return;
+    let stopped = false;
+    let reloading = false;
+    const check = async () => {
+      if (stopped || reloading) return;
+      try {
+        const res = await fetch(`/version.txt?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const latest = (await res.text()).trim();
+        if (latest && latest !== BUILD_ID) {
+          reloading = true;
+          toast.info("Updating Pixelabs.in to the latest version…", { duration: 1500 });
+          window.setTimeout(() => location.reload(), 1600);
+        }
+      } catch {
+        /* offline or blocked — the next visibility change retries */
+      }
+    };
+    const timer = window.setTimeout(() => void check(), 45_000);
+    let lastCheck = Date.now();
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastCheck < 5 * 60_000) return;
+      lastCheck = Date.now();
+      void check();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   useEffect(() => {

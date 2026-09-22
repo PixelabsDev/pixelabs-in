@@ -40,12 +40,16 @@ jobs:
       - name: Build with Azure SWA nitro preset
         env:
           NITRO_PRESET: azure-swa
+          # Baked into the client bundle; /version.txt (written below) carries
+          # the same value — a mismatch tells old tabs to self-reload.
+          VITE_BUILD_ID: ${{ github.sha }}
         run: bun run build
       - name: Prepare SWA output (fix routing + runtime)
         run: |
           bash .github/scripts/prepare-swa-1.sh
           bash .github/scripts/prepare-swa-2.sh
           bash .github/scripts/prepare-swa-3.sh
+          printf '%s' "${{ github.sha }}" > .output/public/version.txt
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
