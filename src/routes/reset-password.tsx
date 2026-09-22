@@ -33,6 +33,11 @@ function ResetPasswordPage() {
     // temporary session. Wait for it to land before allowing the form submit.
     const sub = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
+      // The recovery session can be wiped after it was established (the
+      // email link opened again elsewhere, or an exchange race) — reflect
+      // that in the UI instead of leaving an enabled form that errors on
+      // submit with a cryptic "Auth session missing!".
+      if (event === "SIGNED_OUT") setReady(false);
     });
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) setReady(true);
@@ -46,6 +51,21 @@ function ResetPasswordPage() {
     if (password !== confirm) return toast.error("Passwords do not match");
     setBusy(true);
     try {
+      // The recovery session can drop between landing and submit (link
+      // re-opened in another app/browser, or the token exchange settling).
+      // Verify it still exists first, with one short re-check to let a late
+      // exchange finish — and give a real, actionable message instead of
+      // the raw "Auth session missing!" from the SDK.
+      let { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        await new Promise((r) => setTimeout(r, 1500));
+        ({ data } = await supabase.auth.getSession());
+      }
+      if (!data.session) {
+        setReady(false);
+        toast.error("Your reset link session expired. Open the reset email link again, or request a new reset email.");
+        return;
+      }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       toast.success("Password updated. You're signed in.");
