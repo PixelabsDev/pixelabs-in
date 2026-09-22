@@ -47,19 +47,13 @@ export default defineConfig({
           skipWaiting: true,
           runtimeCaching: [
             {
-              // HTML navigations: always try the network first so signed-in
-              // pages are never served stale from cache.
-              urlPattern: ({ url, request }: { url: URL; request: Request }) =>
-                request.mode === "navigate" &&
-                !/^\/(~oauth|api|mcp|lovable|\.mcp|\.well-known)/.test(url.pathname),
-              handler: "NetworkFirst",
-              options: {
-                cacheName: "pixelabs-pages",
-                networkTimeoutSeconds: 4,
-                expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 },
-              },
-            },
-            {
+              // HTML navigations are NEVER cached. The previous NetworkFirst
+              // rule (4s timeout) served days-old HTML whenever the network
+              // was slower than the timeout — resurrecting already-fixed
+              // auth bugs for returning visitors. Navigations now always go
+              // to the network (which also sends Cache-Control: no-store for
+              // HTML — see src/server.ts).
+              //
               // Hashed build assets are immutable — safe to serve cache-first.
               urlPattern: ({ url, request }: { url: URL; request: Request }) =>
                 url.origin === self.location.origin &&

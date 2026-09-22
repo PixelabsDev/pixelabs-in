@@ -76,22 +76,23 @@ function sweepCookies(key: string): void {
   expireCookie(cookieName(key));
 }
 
-function writeValue(key: string, value: string): void {
+function writeValue(key: string, value: string): boolean {
   // Sweep first: the new value may need fewer chunks than the old one.
   sweepCookies(key);
   const encoded = encodeURIComponent(value);
   const chunks = Math.ceil(encoded.length / CHUNK_SIZE);
   if (chunks <= 1) {
     setCookie(cookieName(key), encoded);
-    return;
+    return true;
   }
   if (chunks > MAX_CHUNKS) {
     console.error('[cookieAuthStorage] session too large for cookies; not persisting');
-    return;
+    return false;
   }
   for (let i = 0; i < chunks; i++) {
     setCookie(cookieName(key, i), encoded.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
   }
+  return true;
 }
 
 export function cookieAuthStorage() {
@@ -118,7 +119,17 @@ export function cookieAuthStorage() {
         sweepCookies(key);
         return;
       }
-      writeValue(key, value);
+      if (!writeValue(key, value)) return;
+      // Cookie writes can fail silently (blocked cookies, quota, or another
+      // tab rewriting the same chunked cookies mid-write). Verify what
+      // actually landed and rewrite once — otherwise this tab looks signed
+      // in while every future page load finds no (or torn) session.
+      if (readValue(parseCookies(), key) !== value) {
+        writeValue(key, value);
+        if (readValue(parseCookies(), key) !== value) {
+          console.warn('[cookieAuthStorage] session cookie verification failed after retry');
+        }
+      }
     },
     removeItem: async (key: string): Promise<void> => {
       sweepCookies(key);

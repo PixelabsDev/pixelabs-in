@@ -37,18 +37,36 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+// Browsers must never serve a stale HTML shell: an old shell loads old JS
+// chunks and resurrects already-fixed bugs (session/auth regressions). The
+// shell is rendered per-request (often per-user), so caching it is wrong
+// anyway. Hashed build assets keep their immutable cache via the
+// /assets/* route rule in staticwebapp.config.json.
+function forceHtmlNoStore(request: Request, response: Response): Response {
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/html")) return response;
+  response.headers.set("Cache-Control", "no-store, must-revalidate");
+  response.headers.delete("etag");
+  response.headers.delete("last-modified");
+  return response;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return forceHtmlNoStore(request, await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return forceHtmlNoStore(
+        request,
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };

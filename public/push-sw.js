@@ -2,6 +2,33 @@
    Loaded standalone in dev/preview, and via importScripts() from the
    generated offline service worker in production. */
 
+// --- Service-worker lifecycle self-healing -------------------------------
+// New worker versions must take over immediately, and the legacy HTML page
+// cache ("pixelabs-pages", written by old offline builds that cached
+// navigations) must be deleted everywhere — otherwise returning visitors can
+// keep being served days-old app shells with already-fixed bugs.
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const names = await caches.keys();
+        await Promise.all(
+          names
+            .filter((n) => n.startsWith("pixelabs-pages"))
+            .map((n) => caches.delete(n)),
+        );
+      } catch {
+        /* CacheStorage unavailable — nothing to clean */
+      }
+      await self.clients.claim();
+    })(),
+  );
+});
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
