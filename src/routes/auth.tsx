@@ -100,11 +100,14 @@ function AuthPage() {
     }
   }
 
-  async function postLoginDestination() {
+  async function postLoginDestination(): Promise<string | null> {
     const requestedPath = safeRedirectPath();
     const { data: userData } = await supabase.auth.getUser();
     const user = userData.user;
-    if (!user) return requestedPath ?? "/";
+    // A stale local session that the server no longer recognizes must NOT
+    // navigate anywhere — otherwise the sign-in page bounces the visitor
+    // off it on every visit until site data is manually cleared.
+    if (!user) return null;
 
     const { data } = await supabase
       .from("user_roles")
@@ -119,13 +122,22 @@ function AuthPage() {
 
   async function navigateAfterSignIn() {
     const target = await postLoginDestination();
-    navigate({ to: target as any, replace: true });
+    if (target) navigate({ to: target as any, replace: true });
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void navigateAfterSignIn();
+    // Validate against the server, not local storage: a stale local
+    // session (left behind after a sign-out race) used to pass the old
+    // getSession() check and instantly bounce the visitor off the sign-in
+    // page — recoverable only by clearing site data. getUser() rejects
+    // stale tokens, and we wipe them so the sign-in form shows.
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return;
+      if (data.user) void navigateAfterSignIn();
+      else void supabase.auth.signOut().catch(() => {});
     });
+    return () => { cancelled = true; };
   }, [navigate, search.redirect]);
 
   async function submit(e: React.FormEvent) {
