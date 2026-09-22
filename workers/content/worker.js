@@ -105,17 +105,36 @@ async function syncOne(env, slug) {
   };
 }
 
-async function ensureSchema(env) {
-  await env.DB.prepare(
-    `create table if not exists posts (id text primary key, slug text not null unique, title text not null, excerpt text, content text not null default '', cover_image_url text, author_id text, category_id text, category_name text, category_slug text, published integer not null default 1, is_private integer not null default 0, reading_minutes integer not null default 1, published_at text, created_at text, updated_at text)`,
-  ).run();
-  await env.DB.prepare(
-    `create index if not exists posts_public_idx on posts (published, is_private, published_at)`,
-  ).run();
-  try {
-    // Disclosure column for AI-generated cover images (idempotent).
-    await env.DB.prepare(`alter table posts add column cover_image_ai integer not null default 0`).run();
-  } catch { /* column already exists */ }
+// v4.4: run once per isolate and check the column list first — the old
+// always-attempt ALTER (with a catch) kept succeeding at the JS level but
+// D1 telemetry logged "duplicate column name" errors on every sync, and
+// the DDL round-trips added latency to every request.
+let schemaPromise = null;
+function ensureSchema(env) {
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      await env.DB.prepare(
+        `create table if not exists posts (id text primary key, slug text not null unique, title text not null, excerpt text, content text not null default '', cover_image_url text, cover_image_ai integer not null default 0, author_id text, category_id text, category_name text, category_slug text, published integer not null default 1, is_private integer not null default 0, reading_minutes integer not null default 1, published_at text, created_at text, updated_at text)`,
+      ).run();
+      await env.DB.prepare(
+        `create index if not exists posts_public_idx on posts (published, is_private, published_at)`,
+      ).run();
+      // Disclosure column for AI-generated cover images: only add when the
+      // table actually lacks it, so no error span is ever emitted.
+      try {
+        const cols = await env.DB.prepare(`pragma table_info(posts)`).all();
+        const has = (cols.results || []).some((c) => c.name === "cover_image_ai");
+        if (has) return;
+      } catch { /* pragma unavailable — fall through and try the ALTER */ }
+      try {
+        await env.DB.prepare(`alter table posts add column cover_image_ai integer not null default 0`).run();
+      } catch { /* column already exists */ }
+    })().catch((err) => {
+      schemaPromise = null; // transient failure — retry on the next request
+      throw err;
+    });
+  }
+  return schemaPromise;
 }
 
 export default {
