@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -100,10 +101,17 @@ function AuthPage() {
     }
   }
 
-  async function postLoginDestination(): Promise<string | null> {
+  async function postLoginDestination(authUser?: User): Promise<string | null> {
     const requestedPath = safeRedirectPath();
-    const { data: userData } = await supabase.auth.getUser();
-    const user = userData.user;
+    // When called right after a successful sign-in we already hold the
+    // authenticated user — skip the extra getUser() round-trip, because a
+    // failed/slow getUser on flaky mobile networks silently cancels the
+    // post-login navigation (toast shows, page never moves).
+    let user = authUser ?? null;
+    if (!user) {
+      const { data: userData } = await supabase.auth.getUser();
+      user = userData.user;
+    }
     // A stale local session that the server no longer recognizes must NOT
     // navigate anywhere — otherwise the sign-in page bounces the visitor
     // off it on every visit until site data is manually cleared.
@@ -120,8 +128,8 @@ function AuthPage() {
     return requestedPath && !requestedPath.startsWith("/admin") ? requestedPath : "/";
   }
 
-  async function navigateAfterSignIn() {
-    const target = await postLoginDestination();
+  async function navigateAfterSignIn(authUser?: User) {
+    const target = await postLoginDestination(authUser);
     if (target) navigate({ to: target as any, replace: true });
   }
 
@@ -134,7 +142,7 @@ function AuthPage() {
     let cancelled = false;
     supabase.auth.getUser().then(({ data }) => {
       if (cancelled) return;
-      if (data.user) void navigateAfterSignIn();
+      if (data.user) void navigateAfterSignIn(data.user);
       else void supabase.auth.signOut().catch(() => {});
     });
     return () => { cancelled = true; };
@@ -150,7 +158,7 @@ function AuthPage() {
         // Turnstile token is verified solely by Supabase via captchaToken below.
         // Pre-verifying it here would consume the single-use token and cause
         // Supabase's own captcha check to fail with "timeout-or-duplicate".
-        const { error } = await supabase.auth.signUp({
+        const { data: signUpData, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -161,7 +169,7 @@ function AuthPage() {
         });
         if (error) throw error;
         toast.success("Welcome! You're signed in.");
-        await navigateAfterSignIn();
+        await navigateAfterSignIn(signUpData.session?.user);
       } else if (mode === "forgot") {
         await checkRateLimitFn({ data: { email, action: "reset" } });
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -173,9 +181,9 @@ function AuthPage() {
         setMode("signin");
       } else {
         // Turnstile token is verified solely by Supabase via captchaToken below.
-        const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: token } });
+        const { data: pwData, error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: token } });
         if (error) throw error;
-        await navigateAfterSignIn();
+        await navigateAfterSignIn(pwData.user);
       }
     } catch (err: any) {
       const detail = describeError(err, mode === "signup" ? "signup" : mode === "forgot" ? "forgot" : "signin");
@@ -229,10 +237,10 @@ function AuthPage() {
         data: { email, token: otpCode },
       });
 
-      const { error } = await supabase.auth.setSession(session);
+      const { data: sessionData, error } = await supabase.auth.setSession(session);
       if (error) throw error;
       toast.success("Signed in.");
-      await navigateAfterSignIn();
+      await navigateAfterSignIn(sessionData.session?.user);
     } catch (err: any) {
       const detail = describeError(err, "verifyOtp");
       console.error("[AUTH DEBUG]", detail, err);
