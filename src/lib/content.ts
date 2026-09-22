@@ -1,12 +1,15 @@
 import { supabase } from "@/integrations/supabase/client";
-import { getEdgePostText, getEdgePostList } from "@/lib/content-proxy.functions";
 
 /**
- * Edge-cached article text (Cloudflare Worker + D1). Public reads go
- * through the same-origin server relay in content-proxy.functions.ts:
- * direct browser fetches to content.pixelabs.in are blocked by
- * browser/edge policy ("Failed to fetch"), while the server can reach
- * the worker fine.
+ * Edge-cached article text (Cloudflare Worker + D1), fetched DIRECTLY by
+ * the browser — no server relay. VITE_CONTENT_URL points at the worker's
+ * workers.dev hostname, which sits outside the zone firewall (the custom
+ * domain content.pixelabs.in is protected by zone bot filtering that
+ * applies to datacenter traffic).
+ *
+ * The page CSP must list the workers.dev origin in connect-src; if it
+ * doesn't, the fetch throws and the caller falls back to Supabase while
+ * edgeFailure records the reason for the author-only source badge.
  */
 
 const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -39,16 +42,27 @@ export const edgeFailure: { reason: string | null } = { reason: null };
 
 /** Full article text from the edge cache; null on any miss/failure. */
 export async function fetchPostText(slug: string): Promise<PostTextRow | null> {
-  try {
-    const out = await getEdgePostText({ data: { slug } });
-    if (out && out.ok) {
-      edgeFailure.reason = null;
-      return out.row as PostTextRow;
-    }
-    edgeFailure.reason = out ? `edge: HTTP ${out.status}` : "relay error";
+  if (!CONTENT_URL) {
+    edgeFailure.reason = "no VITE_CONTENT_URL";
     return null;
+  }
+  try {
+    // no-store: never let a cached 404 from the post's private era mask the
+    // row restored after re-publishing.
+    const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(slug)}`, { cache: "no-store" });
+    if (!res.ok) {
+      edgeFailure.reason = `HTTP ${res.status}`;
+      return null;
+    }
+    const row = await res.json();
+    if (!row || typeof row.slug !== "string") {
+      edgeFailure.reason = "bad body";
+      return null;
+    }
+    edgeFailure.reason = null;
+    return row as PostTextRow;
   } catch (err) {
-    edgeFailure.reason = `relay: ${err instanceof Error ? err.message : String(err)}`;
+    edgeFailure.reason = `network: ${err instanceof Error ? err.message : String(err)}`;
     return null;
   }
 }
@@ -60,22 +74,29 @@ export async function fetchPostList(opts: {
   limit?: number;
 }): Promise<PostTextRow[] | null> {
   if (opts.authorIds && opts.authorIds.length === 0) return [];
-  try {
-    const out = await getEdgePostList({
-      data: {
-        category: opts.categoryId ?? null,
-        authors: opts.authorIds ?? null,
-        limit: opts.limit ?? null,
-      },
-    });
-    if (out && out.ok) {
-      edgeFailure.reason = null;
-      return out.rows as PostTextRow[];
-    }
-    edgeFailure.reason = out ? `edge: HTTP ${out.status}` : "relay error";
+  if (!CONTENT_URL) {
+    edgeFailure.reason = "no VITE_CONTENT_URL";
     return null;
+  }
+  try {
+    const params = new URLSearchParams();
+    if (opts.limit) params.set("limit", String(opts.limit));
+    if (opts.categoryId) params.set("category", opts.categoryId);
+    if (opts.authorIds?.length) params.set("authors", opts.authorIds.join(","));
+    const res = await fetch(`${CONTENT_URL}/posts?${params.toString()}`, { cache: "no-store" });
+    if (!res.ok) {
+      edgeFailure.reason = `HTTP ${res.status}`;
+      return null;
+    }
+    const rows = await res.json();
+    if (!Array.isArray(rows)) {
+      edgeFailure.reason = "bad body";
+      return null;
+    }
+    edgeFailure.reason = null;
+    return rows as PostTextRow[];
   } catch (err) {
-    edgeFailure.reason = `relay: ${err instanceof Error ? err.message : String(err)}`;
+    edgeFailure.reason = `network: ${err instanceof Error ? err.message : String(err)}`;
     return null;
   }
 }
