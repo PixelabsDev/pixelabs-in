@@ -139,11 +139,24 @@ function AuthPage() {
     // getSession() check and instantly bounce the visitor off the sign-in
     // page — recoverable only by clearing site data. getUser() rejects
     // stale tokens, and we wipe them so the sign-in form shows.
+    //
+    // BUT: getUser() also returns a null user when the network call itself
+    // fails. Blindly signing out there killed perfectly valid sessions —
+    // with multiple tabs open (Android reloads background tabs under
+    // memory pressure), a background reload of this page silently signed
+    // the visitor out everywhere: the default global signOut revokes every
+    // session, including other tabs and devices, and it also wiped a fresh
+    // recovery session on /reset-password ("Auth session missing!").
+    // So: wipe ONLY when the server explicitly rejected the session
+    // (401/403), keep it LOCAL, and leave network failures alone.
     let cancelled = false;
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(({ data, error }) => {
       if (cancelled) return;
-      if (data.user) void navigateAfterSignIn(data.user);
-      else void supabase.auth.signOut().catch(() => {});
+      if (data.user) {
+        void navigateAfterSignIn(data.user);
+      } else if (error && (error.status === 401 || error.status === 403)) {
+        void supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      }
     });
     return () => { cancelled = true; };
   }, [navigate, search.redirect]);
