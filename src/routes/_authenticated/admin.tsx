@@ -3,14 +3,29 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: async () => {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) throw redirect({ to: "/auth" });
-    const { data } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", u.user.id)
-      .eq("role", "admin")
-      .maybeSingle();
+    // Same network-failure tolerance as the _authenticated guard: a flaky
+    // getUser() must not kick the admin out — only an explicit server
+    // rejection (401/403) or a genuinely missing session should.
+    const { data: sessionData } = await supabase.auth.getSession();
+    const localUser = sessionData.session?.user ?? null;
+    const { data: u, error } = await supabase.auth.getUser();
+    const status = (error as { status?: number } | null)?.status;
+    const user = u.user ?? localUser;
+    if (status === 401 || status === 403 || !user) throw redirect({ to: "/auth" });
+
+    const roleQuery = () =>
+      supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+    let { data } = await roleQuery();
+    if (!data) {
+      // One retry for flaky networks before fail-closing to home.
+      await new Promise((r) => setTimeout(r, 1200));
+      ({ data } = await roleQuery());
+    }
     if (!data) throw redirect({ to: "/" });
   },
   component: AdminLayout,
