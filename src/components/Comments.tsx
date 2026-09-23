@@ -18,7 +18,7 @@ interface CommentRow {
 }
 
 // Content-Moderation-Model (own FastAPI service on Render). Direct call, no relay.
-const MODERATION_URL = "https://ion-model.onrender.com/moderate";
+const MODERATION_URL = "https://content-moderation-model.onrender.com/moderate";
 
 async function looksToxic(text: string): Promise<boolean> {
   try {
