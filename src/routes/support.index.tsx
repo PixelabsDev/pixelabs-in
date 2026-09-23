@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MessageSquare, ShieldQuestion, Trash2, Plus, ShieldCheck } from "lucide-react";
+import { SignInTroubleFaq } from "@/components/SignInTroubleFaq";
 
 export const Route = createFileRoute("/support/")({
   head: () => ({
@@ -116,6 +117,8 @@ function SupportPage() {
           icon={<Trash2 className="h-5 w-5" />}
           title="Delete my data" body="Formal data deletion request." />
       </section>
+
+      <SignInTroubleFaq />
 
       {user && (
         <section className="mb-10">

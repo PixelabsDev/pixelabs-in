@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/diag")({
+  // Keep the diagnostics page out of search indexes; it is only reached
+  // from the sign-in FAQ on /support (runtime-built link, no crawlable href).
+  head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
   component: Diag,
 });
 
