@@ -8,6 +8,65 @@ export const Route = createFileRoute("/diag")({
 
 type Row = { label: string; value: string; bad?: boolean };
 
+// Reassemble the chunked auth cookie exactly the way cookieAuthStorage does,
+// so we can tell "chunks present but unreadable" apart from "no session".
+function readStoredSessionValue(): string | null {
+  const map = new Map<string, string>();
+  for (const part of document.cookie.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const name = part.slice(0, idx).trim();
+    if (name) map.set(name, part.slice(idx + 1).trim());
+  }
+  let base: string | null = null;
+  for (const name of map.keys()) {
+    if (/^(__Host-)?sb-.*-auth-token$/.test(name)) base = name;
+  }
+  if (base === null) return null;
+  const chunks: Array<[number, string]> = [];
+  let single: string | null = null;
+  for (const [name, value] of map) {
+    if (name === base) {
+      single = value;
+    } else if (name.startsWith(`${base}.`)) {
+      const suffix = name.slice(base.length + 1);
+      if (/^\d+$/.test(suffix)) chunks.push([Number(suffix), value]);
+    }
+  }
+  const encoded = chunks.length
+    ? chunks.sort((a, b) => a[0] - b[0]).map((c) => c[1]).join("")
+    : single;
+  if (encoded === null) return null;
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+}
+
+// Escape hatch for a poisoned cookie jar: wipe every auth cookie chunk
+// (and the legacy localStorage key), then reload. Deletion must include
+// Secure for __Host- cookies or the browser rejects it.
+function clearAuthCookies(): void {
+  const names = document.cookie
+    .split(";")
+    .map((s) => s.trim().split("=")[0])
+    .filter(Boolean);
+  const attrs = `Path=/; SameSite=Lax; Max-Age=0${location.protocol === "https:" ? "; Secure" : ""}`;
+  for (const n of names) {
+    if (n.includes("sb-")) document.cookie = `${n}=; ${attrs}`;
+  }
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.includes("sb-") && k.includes("auth-token")) localStorage.removeItem(k);
+    }
+  } catch {
+    /* ignore */
+  }
+  location.reload();
+}
+
 function Diag() {
   const [rows, setRows] = useState<Row[]>([]);
   const [ready, setReady] = useState(false);
@@ -31,7 +90,7 @@ function Diag() {
         const attrs = `Path=/; SameSite=Lax; Max-Age=120${location.protocol === "https:" ? "; Secure" : ""}`;
         document.cookie = `${t}=1; ${attrs}`;
         cookieWriteOk = document.cookie.includes(t);
-        document.cookie = `${t}=; Path=/; Max-Age=0`;
+        document.cookie = `${t}=; Path=/; Max-Age=0${location.protocol === "https:" ? "; Secure" : ""}`;
       } catch {
         /* ignore */
       }
@@ -40,7 +99,21 @@ function Diag() {
       const names = document.cookie.split(";").map((s) => s.trim().split("=")[0]).filter(Boolean);
       const authChunks = names.filter((n) => n.includes("sb-"));
       rows.push({ label: "Auth cookies", value: authChunks.length ? `${authChunks.length} chunks` : "none" });
+      rows.push({ label: "Auth cookie names", value: authChunks.join(", ") || "none" });
       rows.push({ label: "Total cookies", value: String(names.length) });
+
+      // Do the chunks reassemble into a parseable session?
+      const stored = readStoredSessionValue();
+      if (stored === null) {
+        rows.push({ label: "Stored session", value: authChunks.length ? "CORRUPT — chunks present but unreadable" : "none", bad: authChunks.length > 0 });
+      } else {
+        try {
+          const parsed = JSON.parse(stored) as { user?: { email?: string } };
+          rows.push({ label: "Stored session", value: parsed.user?.email ?? "parses, no user field" });
+        } catch {
+          rows.push({ label: "Stored session", value: "CORRUPT — does not parse as JSON", bad: true });
+        }
+      }
 
       try {
         localStorage.setItem("__diag", "1");
@@ -90,6 +163,15 @@ function Diag() {
           </div>
         ))}
       </div>
+      <button
+        onClick={clearAuthCookies}
+        className="mt-6 w-full rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 active:bg-red-100"
+      >
+        Clear session cookies & reload
+      </button>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Wipes leftover sign-in cookies and reloads. If you are stuck signed out, tap this, then sign in again.
+      </p>
     </div>
   );
 }

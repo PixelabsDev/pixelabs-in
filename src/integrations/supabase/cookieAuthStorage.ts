@@ -45,7 +45,14 @@ function setCookie(name: string, value: string): void {
 }
 
 function expireCookie(name: string): void {
-  document.cookie = `${name}=; Path=/; SameSite=Lax; Max-Age=0`;
+  // A __Host- cookie write is rejected by the browser unless it carries
+  // Secure, Path=/ and no Domain — and deletion is a write. Without the
+  // Secure attribute every sweep/expiry silently no-oped, so stale
+  // session chunks survived sign-out forever and later corrupted
+  // reassembly ("signed out but auth cookies present").
+  const attrs = ['Path=/', 'SameSite=Lax', 'Max-Age=0'];
+  if (isHttps()) attrs.push('Secure');
+  document.cookie = `${name}=; ${attrs.join('; ')}`;
 }
 
 function readValue(cookies: Map<string, string>, key: string): string | null {
