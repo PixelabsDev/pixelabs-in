@@ -109,31 +109,48 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       });
     }
 
-    // Fallback: getUser() against the Auth server (works for projects
-    // using symmetric HMAC signing where getClaims may not apply).
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) {
-      // Include the real Supabase error so the on-screen debug box shows
-      // the actual cause instead of a generic message.
+    // Fallback: verify through PostgREST instead of the Auth server.
+    //
+    // This project has JWT signing keys enabled (the JWKS endpoint is
+    // live), and during the transition session tokens are still signed
+    // with the legacy HS256 secret. PostgREST accepts those tokens (every
+    // browser query works), but the Auth server's getUser() rejects them
+    // with "token signature is invalid: signature is invalid" — which
+    // broke every authenticated server function. The get_current_uid()
+    // RPC returns auth.uid(), the platform's cryptographically verified
+    // identity: PostgREST validates the JWT signature and expiry before
+    // it runs the function, so a forged or expired token never gets this
+    // far. The decoded claims below can therefore be trusted.
+    const { data: uid, error: rpcError } = await supabase.rpc('get_current_uid');
+    if (rpcError || !uid) {
+      // Include the real error so the on-screen debug box shows the
+      // actual cause instead of a generic message.
       throw new Error(
         'Unauthorized: Invalid token' +
-          (error?.message
-            ? ` (${error.message})`
+          (rpcError?.message
+            ? ` (${rpcError.message})`
             : claimsError?.message
               ? ` (${claimsError.message})`
-              : ' (no detail from Supabase)'),
+              : ' (no valid session for token)'),
       );
     }
 
-    if (!data.user.id) {
-      throw new Error('Unauthorized: No user ID found in token');
+    // Claims: decode the payload locally — trustworthy because PostgREST
+    // only executed the RPC above after verifying this exact JWT.
+    let claims: Record<string, unknown> | undefined;
+    try {
+      claims = JSON.parse(
+        Buffer.from(token.split('.')[1]!, 'base64url').toString('utf8'),
+      );
+    } catch {
+      claims = undefined;
     }
 
     return next({
       context: {
         supabase,
-        userId: data.user.id,
-        claims: undefined,
+        userId: String(uid),
+        claims,
       },
     });
   },
