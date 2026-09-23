@@ -1,0 +1,241 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { adminResolveReport } from "@/lib/admin.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/admin/moderation")({
+  component: ModerationPage,
+});
+
+type HiddenComment = {
+  id: string;
+  content: string;
+  created_at: string;
+  author_name: string;
+  moderation_score: number | null;
+  moderation_state: string | null;
+};
+
+type ReportedComment = {
+  report_id: string;
+  comment_id: string | null;
+  reason: string | null;
+  created_at: string;
+  content: string | null;
+  is_hidden: boolean | null;
+  moderation_state: string | null;
+  moderation_score: number | null;
+};
+
+async function loadHidden(): Promise<HiddenComment[]> {
+  const { data, error } = await supabase
+    .from("comments")
+    .select("id, content, created_at, author_id, moderation_score, moderation_state")
+    .eq("is_hidden", true)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  const rows: any[] = data ?? [];
+  const ids = Array.from(new Set(rows.map((r) => r.author_id)));
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const { data: profs } = await supabase
+      .from("profiles")
+      .select("id, display_name, username")
+      .in("id", ids);
+    for (const p of profs ?? []) {
+      names.set(p.id, p.display_name ?? p.username ?? "Anonymous");
+    }
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    content: r.content,
+    created_at: r.created_at,
+    moderation_score: r.moderation_score,
+    moderation_state: r.moderation_state,
+    author_name: names.get(r.author_id) ?? "Anonymous",
+  }));
+}
+
+async function loadReported(): Promise<ReportedComment[]> {
+  const { data, error } = await supabase
+    .from("reports")
+    .select("id, target_id, reason, created_at")
+    .eq("target_type", "comment")
+    .eq("status", "open")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  const rows: any[] = data ?? [];
+  const ids = rows.map((r) => r.target_id).filter(Boolean) as string[];
+  const byId = new Map<string, any>();
+  if (ids.length) {
+    const { data: cs } = await supabase
+      .from("comments")
+      .select("id, content, is_hidden, moderation_state, moderation_score")
+      .in("id", Array.from(new Set(ids)));
+    for (const c of cs ?? []) byId.set(c.id, c);
+  }
+  return rows.map((r) => {
+    const c = r.target_id ? byId.get(r.target_id) : undefined;
+    return {
+      report_id: r.id,
+      comment_id: (r.target_id as string) ?? null,
+      reason: r.reason,
+      created_at: r.created_at,
+      content: c?.content ?? "(comment deleted)",
+      is_hidden: c?.is_hidden ?? null,
+      moderation_state: c?.moderation_state ?? null,
+      moderation_score: c?.moderation_score ?? null,
+    };
+  });
+}
+
+function StateBadge({ state, score }: { state: string | null; score: number | null }) {
+  if (state === "toxic") return <Badge variant="destructive">toxic {score !== null ? score.toFixed(2) : ""}</Badge>;
+  if (state === "clean") return <Badge variant="secondary">clean {score !== null ? score.toFixed(2) : ""}</Badge>;
+  return <Badge variant="outline">{state ?? "unknown"}</Badge>;
+}
+
+function ModerationPage() {
+  const resolveFn = useServerFn(adminResolveReport);
+  const hiddenQ = useQuery({ queryKey: ["admin", "moderation", "hidden"], queryFn: loadHidden });
+  const reportedQ = useQuery({ queryKey: ["admin", "moderation", "reported"], queryFn: loadReported });
+
+  async function setHidden(commentId: string, hide: boolean) {
+    const { error } = await supabase.from("comments").update({ is_hidden: hide }).eq("id", commentId);
+    if (error) return toast.error(error.message);
+    toast.success(hide ? "Comment hidden" : "Comment restored");
+    await Promise.all([hiddenQ.refetch(), reportedQ.refetch()]);
+  }
+
+  async function removeComment(commentId: string) {
+    const { error } = await supabase.from("comments").delete().eq("id", commentId);
+    if (error) return toast.error(error.message);
+    toast.success("Comment deleted");
+    await Promise.all([hiddenQ.refetch(), reportedQ.refetch()]);
+  }
+
+  async function resolve(reportId: string, status: string) {
+    try {
+      await resolveFn({ data: { reportId, status } });
+      toast.success(`Marked ${status}`);
+      await reportedQ.refetch();
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed");
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <h2 className="font-display text-lg font-semibold">
+          Hidden comments ({hiddenQ.data?.length ?? 0})
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Auto-hidden by moderation (score >= 0.9 or wordlist) or hidden manually. Restoring a toxic one
+          records it as a false positive for future retraining.
+        </p>
+        {hiddenQ.isLoading && <div className="text-sm text-muted-foreground">Loading...</div>}
+        {hiddenQ.error && <div className="text-sm text-destructive">{(hiddenQ.error as Error).message}</div>}
+        {!hiddenQ.isLoading && !(hiddenQ.data ?? []).length && (
+          <div className="text-sm text-muted-foreground">No hidden comments.</div>
+        )}
+        <ul className="space-y-2">
+          {(hiddenQ.data ?? []).map((c) => (
+            <li key={c.id} className="rounded-md border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-medium">{c.author_name}</div>
+                <StateBadge state={c.moderation_state} score={c.moderation_score} />
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {new Date(c.created_at).toLocaleString()}
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-sm">{c.content}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => setHidden(c.id, false)}>
+                  Restore
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => {
+                    if (window.confirm("Delete this comment permanently?")) removeComment(c.id);
+                  }}
+                >
+                  Delete
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="space-y-3">
+        <h2 className="font-display text-lg font-semibold">
+          Reported comments ({reportedQ.data?.length ?? 0})
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Open user reports on comments. Hiding a clean comment records it as a false negative for
+          future retraining.
+        </p>
+        {reportedQ.isLoading && <div className="text-sm text-muted-foreground">Loading...</div>}
+        {reportedQ.error && (
+          <div className="text-sm text-destructive">{(reportedQ.error as Error).message}</div>
+        )}
+        {!reportedQ.isLoading && !(reportedQ.data ?? []).length && (
+          <div className="text-sm text-muted-foreground">No open comment reports.</div>
+        )}
+        <ul className="space-y-2">
+          {(reportedQ.data ?? []).map((r) => (
+            <li key={r.report_id} className="rounded-md border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-medium">{r.reason ?? "Report"}</div>
+                <StateBadge state={r.moderation_state} score={r.moderation_score} />
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {new Date(r.created_at).toLocaleString()}
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-sm">{r.content}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {r.comment_id && !r.is_hidden && (
+                  <Button size="sm" variant="outline" onClick={() => setHidden(r.comment_id!, true)}>
+                    Hide comment
+                  </Button>
+                )}
+                {r.comment_id && r.is_hidden && (
+                  <Button size="sm" variant="outline" onClick={() => setHidden(r.comment_id!, false)}>
+                    Restore comment
+                  </Button>
+                )}
+                {r.comment_id && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-destructive"
+                    onClick={() => {
+                      if (window.confirm("Delete this comment permanently?")) removeComment(r.comment_id!);
+                    }}
+                  >
+                    Delete
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => resolve(r.report_id, "actioned")}>
+                  Actioned
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => resolve(r.report_id, "dismissed")}>
+                  Dismiss
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}

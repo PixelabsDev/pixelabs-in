@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: async () => {
     // Same network-failure tolerance as the _authenticated guard: a flaky
-    // getUser() must not kick the admin out — only an explicit server
+    // getUser() must not kick the admin out -- only an explicit server
     // rejection (401/403) or a genuinely missing session should.
     const { data: sessionData } = await supabase.auth.getSession();
     const localUser = sessionData.session?.user ?? null;
@@ -40,13 +40,13 @@ function AdminLayout() {
           <Link to="/admin" activeOptions={{ exact: true }} activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Overview</Link>
           <Link to="/admin/tickets" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Tickets</Link>
           <Link to="/admin/reports" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Reports</Link>
+          <Link to="/admin/moderation" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Moderation</Link>
           <Link to="/admin/users" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Users</Link>
           <Link to="/admin/posts" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Posts</Link>
           <Link to="/admin/notes" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Notes</Link>
           <Link to="/admin/email" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Send email</Link>
           <Link to="/admin/inbox" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Gmail inbox</Link>
           <Link to="/admin/visitors" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Visitors</Link>
-
 
         </nav>
       </header>
