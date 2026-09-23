@@ -18,9 +18,14 @@ function readStoredSessionValue(): string | null {
     const name = part.slice(0, idx).trim();
     if (name) map.set(name, part.slice(idx + 1).trim());
   }
+  // The session lives either in one cookie named sb-…-auth-token or in
+  // .0/.1/… chunks of that name — derive the base from either shape.
   let base: string | null = null;
   for (const name of map.keys()) {
-    if (/^(__Host-)?sb-.*-auth-token$/.test(name)) base = name;
+    const stripped = name.replace(/\.\d+$/, "");
+    if (/^(__Host-)?sb-.*-auth-token$/.test(stripped)) {
+      if (base === null || stripped.length < base.length) base = stripped;
+    }
   }
   if (base === null) return null;
   const chunks: Array<[number, string]> = [];
