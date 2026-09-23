@@ -137,7 +137,7 @@ function ModerationPage() {
           Hidden comments ({hiddenQ.data?.length ?? 0})
         </h2>
         <p className="text-xs text-muted-foreground">
-          Auto-hidden by moderation (score >= 0.9 or wordlist) or hidden manually. Restoring a toxic one
+          Auto-hidden by moderation (score 0.9 or higher, or wordlist) or hidden manually. Restoring a toxic one
           records it as a false positive for future retraining.
         </p>
         {hiddenQ.isLoading && <div className="text-sm text-muted-foreground">Loading...</div>}
