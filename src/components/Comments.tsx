@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ReactionButtons } from "./ReactionButtons";
+import { ReportDialog } from "./ReportDialog";
 import { toast } from "sonner";
 
 interface CommentRow {
@@ -179,18 +180,23 @@ export function Comments({ postId }: { postId: string }) {
                 {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
               </span>
             </div>
-            {user?.id === c.author_id && (
-              <button
-                type="button"
-                onClick={() => deleteComment(c.id)}
-                disabled={deletingId === c.id}
-                aria-label="Delete comment"
-                title="Delete comment"
-                className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
+            <div className="flex shrink-0 items-center gap-1">
+              {user && user.id !== c.author_id && (
+                <ReportDialog targetType="comment" targetId={c.id} />
+              )}
+              {user?.id === c.author_id && (
+                <button
+                  type="button"
+                  onClick={() => deleteComment(c.id)}
+                  disabled={deletingId === c.id}
+                  aria-label="Delete comment"
+                  title="Delete comment"
+                  className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{c.content}</p>
           <ReactionButtons commentId={c.id} />
