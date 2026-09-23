@@ -45,6 +45,28 @@ console.log('Done patching all server .mjs files (body only, not Request)');
 PATCHALL
 node /tmp/patch-all-swa.mjs
 
+# Runtime env bootstrap. The recreated Static Web App has no application
+# settings, so server-side code (SSR Supabase queries, OTP verify,
+# Turnstile) has no runtime environment. Fix: ship the .env (written from
+# GitHub Secrets by write-env.mjs) inside the function package and load it
+# via env-boot.mjs, which prepare-swa-2.sh makes the first import of
+# index.mjs — so process.env is filled before any other module runs.
+# Existing app settings (if ever set in Azure) always take precedence.
+cat > .output/server/server/env-boot.mjs << 'ENVBOOT'
+import fs from 'node:fs';
+try {
+  const t = fs.readFileSync(new URL('../.env', import.meta.url), 'utf8');
+  for (const line of t.split('\n')) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m && !process.env[m[1]]) {
+      try { process.env[m[1]] = JSON.parse(m[2]); } catch { process.env[m[1]] = m[2]; }
+    }
+  }
+  console.log('env-boot: runtime env loaded from function package .env');
+} catch { /* no .env in package — rely on platform app settings instead */ }
+ENVBOOT
+cp .env .output/server/.env
+
 # Function app root package.json (ESM).
 cat > .output/server/package.json << 'PKGJSON'
 {
