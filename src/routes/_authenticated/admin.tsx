@@ -46,7 +46,6 @@ function AdminLayout() {
           <Link to="/admin/notes" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Notes</Link>
           <Link to="/admin/email" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Send email</Link>
           <Link to="/admin/inbox" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Gmail inbox</Link>
-          <Link to="/admin/visitors" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Visitors</Link>
 
         </nav>
       </header>
