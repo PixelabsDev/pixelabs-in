@@ -17,6 +17,28 @@ interface CommentRow {
   author: { display_name: string | null; username: string | null; avatar_url: string | null } | null;
 }
 
+// Content-Moderation-Model (own FastAPI service on Render). Direct call, no relay.
+const MODERATION_URL = "https://ion-model.onrender.com/moderate";
+
+async function looksToxic(text: string): Promise<boolean> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(MODERATION_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return false; // fail-open: the database layer still checks
+    const data = await res.json();
+    return typeof data.score === "number" && data.score >= 0.9;
+  } catch {
+    return false; // fail-open: the database layer still checks
+  }
+}
+
 export function Comments({ postId }: { postId: string }) {
   const { user } = useAuth();
   const [comments, setComments] = useState<CommentRow[]>([]);
@@ -64,6 +86,12 @@ export function Comments({ postId }: { postId: string }) {
     if (!text) return;
     if (text.length > 2000) return toast.error("Comment too long");
     setSubmitting(true);
+    if (await looksToxic(text)) {
+      setSubmitting(false);
+      return toast.error(
+        "Comment blocked: auto-moderation flagged this as toxic. Please rephrase.",
+      );
+    }
     const { error } = await supabase
       .from("comments")
       .insert({ post_id: postId, author_id: user.id, content: text });
