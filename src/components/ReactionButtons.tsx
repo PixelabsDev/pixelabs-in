@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/useAuth";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 
 type Target = "post" | "comment";
 
@@ -19,6 +20,7 @@ export function ReactionButtons({
 }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Backward compatibility: Comments.tsx renders <ReactionButtons commentId={c.id} />
   // using the wrong prop name. Treat a commentId with no id as a comment target so
@@ -80,6 +82,11 @@ export function ReactionButtons({
         });
       }
       await refresh();
+      // Keep the feed ordered (liked -> top, disliked -> bottom) without
+      // waiting for a remount: refresh the feed queries right away.
+      if (effectiveTarget === "post") {
+        void queryClient.invalidateQueries({ queryKey: ["feed"] });
+      }
     } finally {
       setBusy(false);
     }

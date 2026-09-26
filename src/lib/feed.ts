@@ -352,6 +352,42 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
   return rows;
 }
 
+// Reaction ordering (per user): posts the signed-in user LIKED float to the
+// top of the feed, posts they DISLIKED sink to the bottom. Nothing is ever
+// removed — only the position changes. Anonymous visitors get the unchanged
+// feed. RLS on post_reactions allows reading, so one small query is enough.
+async function orderFeedByReactions(
+  items: FeedItem[],
+  uid: string | null,
+): Promise<FeedItem[]> {
+  if (!uid) return items;
+  const ids = items
+    .filter((i): i is ArticleItem => i.kind === "article")
+    .map((i) => i.id);
+  if (!ids.length) return items;
+
+  const { data } = await supabase
+    .from("post_reactions")
+    .select("post_id, value")
+    .eq("user_id", uid)
+    .in("post_id", ids);
+  const reactMap = new Map(
+    ((data ?? []) as Array<{ post_id: string; value: number }>).map((r) => [
+      r.post_id,
+      Number(r.value),
+    ]),
+  );
+  if (reactMap.size === 0) return items;
+
+  const rank = (i: FeedItem) =>
+    i.kind === "article" ? reactMap.get(i.id) ?? 0 : 0;
+  return [
+    ...items.filter((i) => rank(i) > 0),
+    ...items.filter((i) => rank(i) === 0),
+    ...items.filter((i) => rank(i) < 0),
+  ];
+}
+
 export async function fetchFeed(
   tab: FeedTab,
   categoryId: string | null,
@@ -370,7 +406,7 @@ export async function fetchFeed(
   if (tab === "articles") {
     const articles = await fetchArticles({ uid, categoryId, authorIds, before });
     await attachAuthors(articles);
-    return sortDesc(articles);
+    return orderFeedByReactions(sortDesc(articles), uid);
   }
 
   // "For You" blends embedding-based recommendations on top of the
@@ -393,7 +429,10 @@ export async function fetchFeed(
     ...articles.filter((a) => !recIds.has(a.id)),
   ];
   await attachAuthors(merged);
-  return recommended.length > 0 ? merged : sortDesc(merged);
+  return orderFeedByReactions(
+    recommended.length > 0 ? merged : sortDesc(merged),
+    uid,
+  );
 }
 
 export async function fetchTrendingCategories() {
