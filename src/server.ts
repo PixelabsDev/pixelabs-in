@@ -1,4 +1,5 @@
 import "./lib/error-capture";
+import { toMarkdownResponse, wantsMarkdown } from "./lib/html-to-markdown";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -56,8 +57,22 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return forceHtmlNoStore(request, await normalizeCatastrophicSsrResponse(response));
+      // Agent content negotiation (Accept: text/markdown): TanStack Start's
+      // handler 406s non-HTML Accept headers, so render as HTML first, then
+      // convert the response to markdown.
+      const markdown = wantsMarkdown(request);
+      let appRequest = request;
+      if (markdown) {
+        appRequest = new Request(request, { headers: new Headers(request.headers) });
+        appRequest.headers.set("accept", "text/html");
+      }
+      const response = await handler.fetch(appRequest, env, ctx);
+      const fixed = forceHtmlNoStore(request, await normalizeCatastrophicSsrResponse(response));
+      if (markdown) {
+        const mdResponse = await toMarkdownResponse(fixed);
+        if (mdResponse) return mdResponse;
+      }
+      return fixed;
     } catch (error) {
       console.error(error);
       return forceHtmlNoStore(
