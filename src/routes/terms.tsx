@@ -18,7 +18,7 @@ export const Route = createFileRoute("/terms")({
 
 function TermsPage() {
   return (
-    <LegalLayout title="Terms of Service" updated="September 11, 2026">
+    <LegalLayout title="Terms of Service" updated="September 29, 2026">
       <h2>1. Agreement</h2>
       <p>
         By creating an account or using Pixelabs.in ("the Service") you agree
@@ -70,21 +70,72 @@ function TermsPage() {
         users, or suspend accounts at our discretion.
       </p>
 
-      <h2>7. Termination</h2>
+      <h2>7. Copyright and DMCA policy</h2>
+      <p>
+        Pixelabs.in respects intellectual property rights. We do not allow
+        users to post content they do not have the rights to — including
+        copyrighted text, images, audio, or video — and we remove such
+        content when it is properly reported.
+      </p>
+      <h3>Filing a copyright complaint</h3>
+      <p>
+        If you believe content on Pixelabs.in infringes your copyright (or
+        the copyright of someone you are authorised to represent), send a
+        written notice to <strong>hello@pixelabs.in</strong> with the subject
+        line "Copyright Takedown Request". Your notice should
+        include:
+      </p>
+      <ol>
+        <li>Identification of the original copyrighted work you own.</li>
+        <li>The exact URL(s) of the allegedly infringing content on Pixelabs.in.</li>
+        <li>Your full name, postal address, email address, and phone number.</li>
+        <li>
+          A statement that you have a good-faith belief that the use of the
+          material is not authorised by the copyright owner, its agent, or
+          the law.
+        </li>
+        <li>
+          A statement, made under penalty of perjury, that the information
+          in your notice is accurate and that you are the copyright owner or
+          authorised to act on the owner's behalf.
+        </li>
+        <li>Your physical or electronic signature.</li>
+      </ol>
+      <h3>What happens next</h3>
+      <p>
+        We review complete notices and, where appropriate, remove or disable
+        access to the reported material and inform the user who posted it.
+        If you believe your content was removed by mistake or
+        misidentification, you may send a counter-notice to the same email
+        address explaining why. We may restore content after reviewing a
+        valid counter-notice.
+      </p>
+      <p>
+        Accounts that repeatedly infringe others' copyrights are terminated.
+        Please note: knowingly submitting a false or misleading copyright
+        complaint may expose you to liability for damages.
+      </p>
+      <p>
+        This policy operates alongside our obligations as an intermediary
+        under the Indian Information Technology Act, 2000 (including the
+        IT Rules, 2011 and 2021) and the Copyright Act, 1957.
+      </p>
+
+      <h2>8. Termination</h2>
       <p>
         You can delete your account at any time from your profile. We may
         suspend or terminate your access to Pixelabs.in if you breach these
         terms or our Community Guidelines.
       </p>
 
-      <h2>8. Disclaimers</h2>
+      <h2>9. Disclaimers</h2>
       <p>
         Pixelabs.in is provided "as is" and "as available", without warranty
         of any kind. We do not guarantee that the Service will be uninterrupted,
         error-free, or that any specific content will remain available.
       </p>
 
-      <h2>9. Limitation of liability</h2>
+      <h2>10. Limitation of liability</h2>
       <p>
         To the maximum extent permitted by law, Pixelabs.in and its operators
         are not liable for any indirect, incidental, special, consequential,
@@ -92,20 +143,20 @@ function TermsPage() {
         Service.
       </p>
 
-      <h2>10. Changes to these terms</h2>
+      <h2>11. Changes to these terms</h2>
       <p>
         We may update these terms from time to time. If we make material
         changes, we will let you know in-app or by email. Continued use of the
         Service after the changes take effect constitutes acceptance.
       </p>
 
-      <h2>11. Governing law</h2>
+      <h2>12. Governing law</h2>
       <p>
         These terms are governed by the laws of India. Any disputes will be
         subject to the exclusive jurisdiction of the competent courts in India.
       </p>
 
-      <h2>12. Contact</h2>
+      <h2>13. Contact</h2>
       <p>
         Questions about these terms? Reach out at <strong>hello@pixelabs.in</strong>.
       </p>
