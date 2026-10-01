@@ -31,18 +31,6 @@ const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.r
     FONT_CSS_HREF,
   )};l.media='print';l.onload=function(){l.media='all'};document.head.appendChild(l);})();`;
 
-/** Google AdSense publisher id (site verification + ad serving). */
-const ADSENSE_CLIENT = "ca-pub-6795538156080857";
-
-/** AdSense ships a large third-party script and no ad here is above the
- *  fold, so it is attached only once the page has finished loading and the
- *  browser is idle — or on the visitor's first interaction, whichever comes
- *  first. The snippet stays on every page (AdSense expects to find it), but
- *  it no longer competes with the page for the main thread while the page is
- *  still rendering. Queued `adsbygoogle.push()` calls are flushed when the
- *  script arrives, so ad slots still fill. */
-const ADSENSE_LOADER_SCRIPT = `(function(){var d=document;var done=false;function load(){if(done)return;done=true;var s=d.createElement('script');s.async=true;s.crossOrigin='anonymous';s.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}';d.head.appendChild(s);}function arm(){if('requestIdleCallback' in window){requestIdleCallback(load,{timeout:2500});}else{setTimeout(load,1800);}}if(d.readyState==='complete'){arm();}else{window.addEventListener('load',arm,{once:true});}['pointerdown','keydown','touchstart','scroll'].forEach(function(e){window.addEventListener(e,load,{once:true,passive:true});});})();`;
-
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,
  *  so SSR pages like articles, Terms and Privacy remain readable below it. */
 const NOSCRIPT_BANNER = `
@@ -160,14 +148,22 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: FONT_LOADER_SCRIPT }} />
-        {/* Google AdSense — attached after first paint by ADSENSE_LOADER_SCRIPT
-            so the third-party script stays off the critical path. */}
-        <script dangerouslySetInnerHTML={{ __html: ADSENSE_LOADER_SCRIPT }} />
       </head>
       <body>
         <noscript dangerouslySetInnerHTML={{ __html: NOSCRIPT_BANNER }} />
         {children}
         <Scripts />
+        {/* Google AdSense — kept as a real script tag in the served HTML so
+            site verification and any source-level crawler always find it, but
+            placed AFTER the app markup so the third-party script never
+            competes with the first paint for bandwidth or the main thread.
+            (Can move to an idle/interaction loader once the account is
+            approved, for a little more speed.) */}
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6795538156080857"
+          crossOrigin="anonymous"
+        />
       </body>
     </html>
   );
