@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
-import { citationClassFor } from "@/lib/citations";
+import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
 import {
   Bold,
   Italic,
@@ -344,7 +344,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                 }}
               >
 
-                {value}
+                {collapseReferencesSection(value)}
               </ReactMarkdown>
               <ReferencesList content={value} />
             </div>

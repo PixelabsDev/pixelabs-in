@@ -51,3 +51,43 @@ export function citationClassFor(children: unknown): string | undefined {
   const raw = Array.isArray(children) ? children.join("") : children;
   return typeof raw === "string" && /^\d{1,3}$/.test(raw.trim()) ? "citation-ref" : undefined;
 }
+
+// ---------------------------------------------------------------------------
+// Author-written References sections are collapsed automatically, so a reader
+// sees a "References" toggle instead of a wall of URLs — no manual <details>
+// needed in the post.
+// ---------------------------------------------------------------------------
+
+const HTML_REFERENCES_HEADING = /<h([1-6])\b[^>]*>\s*([^<]*?references[^<]*?)\s*<\/h\1\s*>/i;
+const NEXT_HTML_HEADING = /<h[1-6]\b[^>]*>/i;
+const MD_REFERENCES_HEADING = /^[ \t]*#{1,6}[ \t]*references[^\n]*$/im;
+const NEXT_MD_HEADING = /^[ \t]*#{1,6}[ \t]+\S.*$/m;
+
+export function collapseReferencesSection(source: string): string {
+  // Already a toggle (author wrote <details> or we wrapped it before): leave it.
+  if (/<summary\b[^>]*>\s*references\b/i.test(source)) return source;
+
+  const html = HTML_REFERENCES_HEADING.exec(source);
+  if (html) {
+    const label = html[2].trim() || "References";
+    const before = source.slice(0, html.index);
+    const after = source.slice(html.index + html[0].length);
+    const next = NEXT_HTML_HEADING.exec(after);
+    const body = (next ? after.slice(0, next.index) : after).trim();
+    const tail = next ? after.slice(next.index) : "";
+    return `${before}<details>\n  <summary>${label}</summary>\n  ${body}\n</details>\n${tail}`;
+  }
+
+  const md = MD_REFERENCES_HEADING.exec(source);
+  if (md) {
+    const label = md[0].replace(/^[ \t]*#{1,6}[ \t]*/, "").trim() || "References";
+    const before = source.slice(0, md.index);
+    const rest = source.slice(md.index + md[0].length).replace(/^\n+/, "");
+    const next = NEXT_MD_HEADING.exec(rest);
+    const body = (next ? rest.slice(0, next.index) : rest).trim();
+    const tail = next ? rest.slice(next.index) : "";
+    return `${before}<details>\n  <summary>${label}</summary>\n\n${body}\n\n</details>\n\n${tail}`;
+  }
+
+  return source;
+}
