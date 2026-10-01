@@ -30,6 +30,8 @@ import {
   Minus,
   Youtube,
   Info,
+  TextQuote,
+  BookMarked,
 } from "lucide-react";
 
 
@@ -85,6 +87,49 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       const pos = before.length + insertion.length;
       ta.setSelectionRange(pos, pos);
     });
+  }
+
+  // Insert text at the cursor with no surrounding newlines (inline markers).
+  function insertInline(text: string) {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const before = value.slice(0, start);
+    const after = value.slice(start);
+    onChange(before + text + after);
+    requestAnimationFrame(() => {
+      ta.focus();
+      const pos = before.length + text.length;
+      ta.setSelectionRange(pos, pos);
+    });
+  }
+
+  // Citation marker: [n](url) — n auto-increments from existing markers.
+  function insertCitation() {
+    const url = window.prompt("Source link (https://…)");
+    if (!url) return;
+    const trimmed = url.trim();
+    if (!/^https?:\/\//i.test(trimmed)) {
+      toast.error("Please paste a full link starting with http:// or https://");
+      return;
+    }
+    const used = Array.from(value.matchAll(/\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g)).map(
+      (m) => Number(m[1]),
+    );
+    const next = used.length ? Math.max(...used) + 1 : 1;
+    insertInline(`[${next}](${trimmed})`);
+    toast.success(`Citation [${next}] added — remember to list it under References.`);
+  }
+
+  // References section template (only added once).
+  function insertReferences() {
+    if (/^#{1,6}\s*references\b/im.test(value)) {
+      toast.error("A References section already exists in this post.");
+      return;
+    }
+    insertLine(
+      "## References\n\n1. Source title — https://example.com\n2. Source title — https://example.com",
+    );
   }
 
   function insertImage() {
@@ -218,6 +263,8 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
         <ToolBtn onClick={() => insertLine("1. Item")} title="Numbered list"><ListOrdered className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertTable} title="Table"><Table className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertLink} title="Link"><LinkIcon className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertCitation} title="Citation — adds a [1](link) marker"><TextQuote className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertReferences} title="References section at the end"><BookMarked className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertImage} title="Image by URL"><ImageIcon className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={triggerUpload} title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}>
           <Upload className={`h-4 w-4 ${uploading ? "animate-pulse" : ""}`} />

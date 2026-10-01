@@ -26,6 +26,50 @@ import { CaptionedImage } from "@/components/CaptionedImage";
 
 const SITE_URL = "https://web.pixelabs.in";
 
+type Citation = { n: number; url: string };
+
+// Pull [1](https://…) markers out of the article markdown.
+function extractCitations(markdown: string): Citation[] {
+  const byUrl = new Map<string, Citation>();
+  const re = /\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(markdown)) !== null) {
+    const url = m[2];
+    if (!byUrl.has(url)) byUrl.set(url, { n: Number(m[1]), url });
+  }
+  return Array.from(byUrl.values()).sort((a, b) => a.n - b.n);
+}
+
+function hasReferencesHeading(markdown: string): boolean {
+  return /^#{1,6}\s*references\b/im.test(markdown);
+}
+
+// Auto "References" block — skipped when the author already wrote one.
+function ReferencesSection({ content }: { content: string }) {
+  const citations = extractCitations(content);
+  if (!citations.length || hasReferencesHeading(content)) return null;
+  return (
+    <section className="mt-10 rounded-lg border border-border bg-card/50 p-4">
+      <h2 className="font-display text-base font-semibold">References</h2>
+      <ol className="mt-3 space-y-2 text-sm">
+        {citations.map((c) => (
+          <li key={c.url} className="flex gap-2">
+            <span className="shrink-0 font-medium text-muted-foreground">[{c.n}]</span>
+            <a
+              href={c.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all text-primary underline-offset-2 hover:underline"
+            >
+              {c.url}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export const Route = createFileRoute("/post/$slug")({
   component: PostPage,
   loader: async ({ params }) => {
@@ -52,6 +96,20 @@ export const Route = createFileRoute("/post/$slug")({
         { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
+        // Google Scholar / citation indexing
+        { name: "citation_title", content: loaderData?.title ?? "Post" },
+        ...(loaderData?.author_name
+          ? [{ name: "citation_author", content: loaderData.author_name }]
+          : []),
+        ...(loaderData?.published_at
+          ? [
+              {
+                name: "citation_publication_date",
+                content: String(loaderData.published_at).slice(0, 10).replace(/-/g, "/"),
+              },
+            ]
+          : []),
+        { name: "citation_url", content: url },
         ...(image
           ? [
               { property: "og:image", content: image },
@@ -245,9 +303,18 @@ function PostPage() {
     img: (props: { node?: unknown } & Record<string, unknown>) => (
       <CaptionedImage {...props} />
     ),
-    a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => (
-      <a {...props} target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
-    ),
+    a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => {
+      const raw = Array.isArray(props.children) ? props.children.join("") : props.children;
+      const isCitation = typeof raw === "string" && /^\d{1,3}$/.test(raw.trim());
+      return (
+        <a
+          {...props}
+          {...(isCitation ? { className: "citation-ref" } : {})}
+          target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined}
+          rel="noopener noreferrer"
+        />
+      );
+    },
     h2: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => (
       <h2 id={headingId(textOf(children))} {...props}>{children}</h2>
     ),
@@ -387,6 +454,7 @@ function PostPage() {
                 {ssrContent}
               </ReactMarkdown>
             </div>
+            <ReferencesSection content={ssrContent} />
           </article>
         </AppShell>
       );
@@ -485,6 +553,8 @@ function PostPage() {
           {post.content}
         </ReactMarkdown>
       </div>
+
+      <ReferencesSection content={post.content} />
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />

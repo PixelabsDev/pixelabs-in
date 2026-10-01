@@ -22,7 +22,7 @@ export const getPostMeta = createServerFn({ method: "GET" })
       });
       const { data: post, error } = await supabase
         .from("posts")
-        .select("title, excerpt, content, cover_image_url, published_at, is_private")
+        .select("title, excerpt, content, cover_image_url, published_at, is_private, author_id")
         .eq("slug", data.slug)
         .eq("published", true)
         .eq("is_private", false)
@@ -31,7 +31,19 @@ export const getPostMeta = createServerFn({ method: "GET" })
         console.warn("getPostMeta: query error", error.message);
         return null;
       }
-      return post ?? null;
+      if (!post) return null;
+
+      // Author name for citation_author (Google Scholar / SEO meta tags).
+      let author_name: string | null = null;
+      if (post.author_id) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("display_name")
+          .eq("id", post.author_id)
+          .maybeSingle();
+        author_name = profile?.display_name ?? null;
+      }
+      return { ...post, author_name };
     } catch (err) {
       console.warn("getPostMeta: caught error, returning null", err);
       return null;

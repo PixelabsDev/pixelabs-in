@@ -175,3 +175,24 @@
 .hljs-deletion { color: #ffa198; }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 600; }
+
+/* ---------- Citation markers: [1](link) inside article text ---------- */
+a.citation-ref {
+  display: inline-block;
+  vertical-align: super;
+  font-size: 0.68em;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 0 0.35em;
+  margin-left: 2px;
+  border-radius: 9999px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+}
+a.citation-ref:hover {
+  color: var(--color-foreground);
+  text-decoration: none;
+}
+a.citation-ref::before { content: "["; }
+a.citation-ref::after { content: "]"; }
