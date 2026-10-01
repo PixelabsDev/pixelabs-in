@@ -36,6 +36,8 @@ import {
   Subscript,
   Superscript,
   Highlighter,
+  TextQuote,
+  BookMarked,
 } from "lucide-react";
 
 
@@ -117,6 +119,53 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
       const pos = before.length + insertion.length;
       ta.setSelectionRange(pos, pos);
     });
+  }
+
+  // Insert markup at the cursor with no surrounding newlines.
+  function insertInline(text: string) {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const before = value.slice(0, start);
+    const after = value.slice(start);
+    onChange(before + text + after);
+    requestAnimationFrame(() => {
+      ta.focus();
+      const pos = before.length + text.length;
+      ta.setSelectionRange(pos, pos);
+    });
+  }
+
+  // Citation marker: <a href="url">n</a> — n auto-increments.
+  function insertCitation() {
+    const url = window.prompt("Source link (https://…)");
+    if (!url) return;
+    const trimmed = url.trim();
+    if (!/^https?:\/\//i.test(trimmed)) {
+      toast.error("Please paste a full link starting with http:// or https://");
+      return;
+    }
+    const used = [
+      ...Array.from(value.matchAll(/<a\b[^>]*>\s*(\d{1,3})\s*<\/a>/gi)).map((m) => Number(m[1])),
+      ...Array.from(value.matchAll(/\[(\d{1,3})\]\(https?:\/\/[^\s)]+\)/g)).map((m) => Number(m[1])),
+    ];
+    const next = used.length ? Math.max(...used) + 1 : 1;
+    insertInline(`<a href="${trimmed}" target="_blank" rel="noopener noreferrer">${next}</a>`);
+    toast.success(`Citation [${next}] added — remember to list it under References.`);
+  }
+
+  // References section template (only added once).
+  function insertReferences() {
+    if (
+      /<h[1-6]\b[^>]*>\s*references\s*<\/h[1-6]>/i.test(value) ||
+      /^#{1,6}\s*references\b/im.test(value)
+    ) {
+      toast.error("A References section already exists in this post.");
+      return;
+    }
+    insertLine(
+      '<h2>References</h2>\n<ol>\n  <li>Source title — <a href="https://example.com" target="_blank" rel="noopener noreferrer">https://example.com</a></li>\n</ol>',
+    );
   }
 
   function insertImage() {
@@ -228,6 +277,8 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
         <ToolBtn onClick={() => insertLine("<ul>\n  <li>Item</li>\n</ul>")} title="Bulleted list"><List className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={() => insertLine("<ol>\n  <li>Item</li>\n</ol>")} title="Numbered list"><ListOrdered className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertLink} title="Link"><LinkIcon className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertCitation} title="Citation — adds a numbered source link"><TextQuote className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertReferences} title="References section at the end"><BookMarked className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={insertImage} title="Image by URL"><ImageIcon className="h-4 w-4" /></ToolBtn>
         <ToolBtn onClick={triggerUpload} title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}>
           <Upload className={`h-4 w-4 ${uploading ? "animate-pulse" : ""}`} />
