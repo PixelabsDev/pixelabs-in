@@ -12,6 +12,8 @@ const MD_MARKER = /\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g;
 const HTML_MARKER = /<a\b[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>\s*(\d{1,3})\s*<\/a>/gi;
 const REFERENCES_HEADING = /^#{1,6}\s*references\b/im;
 const REFERENCES_HTML_HEADING = /<h[1-6]\b[^>]*>\s*references\s*<\/h[1-6]>/i;
+// <details><summary>References (7)</summary>…</details>
+const REFERENCES_SUMMARY = /<summary\b[^>]*>\s*references\b/i;
 
 // Pull citation markers out of the article source (markdown or HTML),
 // deduplicated by URL and ordered by their marker number.
@@ -37,7 +39,11 @@ export function extractCitations(source: string): Citation[] {
 // True when the author already wrote their own References section
 // (markdown heading or HTML heading).
 export function hasReferencesHeading(source: string): boolean {
-  return REFERENCES_HEADING.test(source) || REFERENCES_HTML_HEADING.test(source);
+  return (
+    REFERENCES_HEADING.test(source) ||
+    REFERENCES_HTML_HEADING.test(source) ||
+    REFERENCES_SUMMARY.test(source)
+  );
 }
 
 // A link whose visible text is just a number is a citation marker.
