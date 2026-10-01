@@ -23,52 +23,10 @@ import { fetchPostText } from "@/lib/content";
 import { SourceBadge } from "@/components/SourceBadge";
 import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
+import { ReferencesList } from "@/components/ReferencesList";
+import { citationClassFor } from "@/lib/citations";
 
 const SITE_URL = "https://web.pixelabs.in";
-
-type Citation = { n: number; url: string };
-
-// Pull [1](https://…) markers out of the article markdown.
-function extractCitations(markdown: string): Citation[] {
-  const byUrl = new Map<string, Citation>();
-  const re = /\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(markdown)) !== null) {
-    const url = m[2];
-    if (!byUrl.has(url)) byUrl.set(url, { n: Number(m[1]), url });
-  }
-  return Array.from(byUrl.values()).sort((a, b) => a.n - b.n);
-}
-
-function hasReferencesHeading(markdown: string): boolean {
-  return /^#{1,6}\s*references\b/im.test(markdown);
-}
-
-// Auto "References" block — skipped when the author already wrote one.
-function ReferencesSection({ content }: { content: string }) {
-  const citations = extractCitations(content);
-  if (!citations.length || hasReferencesHeading(content)) return null;
-  return (
-    <section className="mt-10 rounded-lg border border-border bg-card/50 p-4">
-      <h2 className="font-display text-base font-semibold">References</h2>
-      <ol className="mt-3 space-y-2 text-sm">
-        {citations.map((c) => (
-          <li key={c.url} className="flex gap-2">
-            <span className="shrink-0 font-medium text-muted-foreground">[{c.n}]</span>
-            <a
-              href={c.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="break-all text-primary underline-offset-2 hover:underline"
-            >
-              {c.url}
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
 
 export const Route = createFileRoute("/post/$slug")({
   component: PostPage,
@@ -304,12 +262,11 @@ function PostPage() {
       <CaptionedImage {...props} />
     ),
     a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => {
-      const raw = Array.isArray(props.children) ? props.children.join("") : props.children;
-      const isCitation = typeof raw === "string" && /^\d{1,3}$/.test(raw.trim());
+      const citationClass = citationClassFor(props.children);
       return (
         <a
           {...props}
-          {...(isCitation ? { className: "citation-ref" } : {})}
+          {...(citationClass ? { className: citationClass } : {})}
           target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined}
           rel="noopener noreferrer"
         />
@@ -454,7 +411,7 @@ function PostPage() {
                 {ssrContent}
               </ReactMarkdown>
             </div>
-            <ReferencesSection content={ssrContent} />
+            <ReferencesList content={ssrContent} />
           </article>
         </AppShell>
       );
@@ -554,7 +511,7 @@ function PostPage() {
         </ReactMarkdown>
       </div>
 
-      <ReferencesSection content={post.content} />
+      <ReferencesList content={post.content} />
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />

@@ -14,6 +14,8 @@ import { uploadPublicImage } from "@/lib/media-upload";
 import { toast } from "sonner";
 import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 import { CaptionedImage } from "@/components/CaptionedImage";
+import { ReferencesList } from "@/components/ReferencesList";
+import { citationClassFor } from "@/lib/citations";
 import {
   Bold,
   Italic,
@@ -326,11 +328,25 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
-                components={{ img: (props) => <CaptionedImage {...props} /> }}
+                components={{
+                  img: (props) => <CaptionedImage {...props} />,
+                  a: ({ node, ...props }) => {
+                    const citationClass = citationClassFor(props.children);
+                    return (
+                      <a
+                        {...props}
+                        {...(citationClass ? { className: citationClass } : {})}
+                        target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined}
+                        rel="noopener noreferrer"
+                      />
+                    );
+                  },
+                }}
               >
 
                 {value}
               </ReactMarkdown>
+              <ReferencesList content={value} />
             </div>
           </div>
         </TabsContent>
