@@ -21,7 +21,7 @@ export const Route = createFileRoute("/")({
       : ("for-you" as FeedTab),
     topic: typeof search.topic === "string" ? search.topic : undefined,
   }),
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: "Pixelabs.in — Share thoughts, publish stories" },
       { name: "description", content: "A friendly home for quick thoughts and long-form stories. Post, read, discuss, and publish articles in one place." },
@@ -30,7 +30,13 @@ export const Route = createFileRoute("/")({
       { property: "og:url", content: "https://www.pixelabs.in/" },
       { property: "og:type", content: "website" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/" }],
+    links: [
+      { rel: "canonical", href: "https://www.pixelabs.in/" },
+      // Start the LCP cover image with the document (see the loader note).
+      ...(loaderData?.lcpImage
+        ? [{ rel: "preload", as: "image", href: loaderData.lcpImage }]
+        : []),
+    ],
     scripts: [
       {
         type: "application/ld+json",
@@ -49,7 +55,7 @@ export const Route = createFileRoute("/")({
     // Prime the cache on the server so the first paint already contains the feed
     // (big LCP win vs. fetching only after hydration). "following" is per-user,
     // so it stays client-side.
-    if (deps.tab === "following") return;
+    if (deps.tab === "following") return { lcpImage: null as string | null };
     const categories = await context.queryClient.ensureQueryData({
       queryKey: ["categories"],
       queryFn: fetchCategories,
@@ -59,6 +65,23 @@ export const Route = createFileRoute("/")({
       queryKey: ["feed", deps.tab, categoryId, null],
       queryFn: () => fetchFeed(deps.tab, categoryId, null),
     });
+    // The first cover image is the Largest Contentful Paint element on mobile.
+    // Returning its URL lets head() emit <link rel="preload" as="image"> so the
+    // download starts with the document instead of waiting for the parser to
+    // reach the feed card (Lighthouse: "resource load delay").
+    const primed = context.queryClient.getQueryData<FeedItem[]>([
+      "feed",
+      deps.tab,
+      categoryId,
+      null,
+    ]);
+    const withCover = (primed ?? []).find(
+      (it) => typeof (it as { cover_image_url?: unknown }).cover_image_url === "string",
+    );
+    return {
+      lcpImage:
+        (withCover as { cover_image_url?: string } | undefined)?.cover_image_url ?? null,
+    };
   },
   component: Index,
 });
