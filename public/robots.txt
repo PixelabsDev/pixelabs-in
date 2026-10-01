@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Content-Signal: search=yes, ai-train=no, ai-input=yes
 
-Sitemap: https://www.pixelabs.in/sitemap.xml
+Sitemap: https://web.pixelabs.in/sitemap.xml

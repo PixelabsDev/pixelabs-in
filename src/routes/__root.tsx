@@ -33,6 +33,13 @@ const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.r
 
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,
  *  so SSR pages like articles, Terms and Privacy remain readable below it. */
+// Every deploy replaces the hashed JS chunks. A tab (or a crawler) still
+// holding the previous HTML then fails to load a chunk and the page renders
+// broken — which is what Google can read as a "soft 404". Vite fires
+// "vite:preloadError" for exactly this case; reload once to pick up the new
+// build, guarded so it can never loop.
+const CHUNK_RECOVERY_SCRIPT = `(function(){try{var K='pixelabs:chunk-reload';window.addEventListener('vite:preloadError',function(){if(sessionStorage.getItem(K)==='1')return;sessionStorage.setItem(K,'1');window.location.reload();});setTimeout(function(){sessionStorage.removeItem(K);},10000);}catch(e){}})();`;
+
 const NOSCRIPT_BANNER = `
 <div style="background:#fef3c7;border-bottom:1px solid #f59e0b;color:#78350f;font-family:system-ui,-apple-system,sans-serif;padding:12px 16px;text-align:center;font-size:14px;line-height:1.5;">
   <strong>⚠️ JavaScript is disabled — limited experience.</strong>
@@ -151,6 +158,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: FONT_LOADER_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
       </head>
       <body>
         <noscript dangerouslySetInnerHTML={{ __html: NOSCRIPT_BANNER }} />
