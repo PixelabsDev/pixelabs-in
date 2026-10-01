@@ -117,6 +117,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "google-site-verification", content: "S9S2vs1LL_OqJeRbvVDycnjWV4usmd-RRpN8EAtfyI" },
+      // AdSense account tag — the verification method Google now asks for
+      // (paired with the adsbygoogle script tag further down the page).
+      { name: "google-adsense-account", content: "ca-pub-6795538156080857" },
       { name: "theme-color", content: "#0a0a0a" },
       { name: "application-name", content: "Pixelabs" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
