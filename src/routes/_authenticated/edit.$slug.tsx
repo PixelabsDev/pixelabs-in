@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
+import { HtmlEditor } from "@/components/HtmlEditor";
 import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
 import { syncPost } from "@/lib/content";
 import { uploadPublicImage } from "@/lib/media-upload";
@@ -42,6 +43,7 @@ function EditPost() {
   const [title, setTitle] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState("");
+  const [editorMode, setEditorMode] = useState<"markdown" | "html">("markdown");
   const [cover, setCover] = useState("");
   const [coverAi, setCoverAi] = useState<"yes" | "no" | null>(null);
   const [categoryId, setCategoryId] = useState<string | undefined>();
@@ -50,6 +52,24 @@ function EditPost() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
+
+  // A post is treated as HTML when it uses block-level HTML tags.
+  function looksLikeHtml(source: string) {
+    return /<(p|h[1-6]|div|ul|ol|li|table|blockquote|figure|pre|img|video)\b/i.test(source);
+  }
+
+  function switchEditorMode(mode: "markdown" | "html") {
+    if (mode === editorMode) return;
+    if (
+      content.trim() &&
+      !window.confirm(
+        `Switching to ${mode === "html" ? "HTML" : "Markdown"} mode will keep your content as-is. The editor toolbar will change. Continue?`,
+      )
+    ) {
+      return;
+    }
+    setEditorMode(mode);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -71,6 +91,10 @@ function EditPost() {
       setPostId(post.id);
       setAuthorId(post.author_id);
       setTitle(post.title);
+      // Posts written in the HTML editor reopen in HTML mode.
+      if (typeof post.content === "string" && looksLikeHtml(post.content)) {
+        setEditorMode("html");
+      }
       setExcerpt(post.excerpt ?? "");
       setContent(post.content);
       setCover(post.cover_image_url ?? "");
@@ -275,7 +299,40 @@ function EditPost() {
           <Textarea id="excerpt" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={2} maxLength={280} />
         </div>
 
-        <MarkdownEditor value={content} onChange={setContent} cover={cover} />
+        {/* Editor mode toggle */}
+        <div className="flex items-center gap-2">
+          <Label className="text-sm">Editor:</Label>
+          <div className="inline-flex rounded-md border border-border bg-card p-0.5">
+            <button
+              type="button"
+              onClick={() => switchEditorMode("markdown")}
+              className={`rounded px-3 py-1 text-sm font-medium transition-colors ${
+                editorMode === "markdown"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Markdown
+            </button>
+            <button
+              type="button"
+              onClick={() => switchEditorMode("html")}
+              className={`rounded px-3 py-1 text-sm font-medium transition-colors ${
+                editorMode === "html"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              HTML
+            </button>
+          </div>
+        </div>
+
+        {editorMode === "markdown" ? (
+          <MarkdownEditor value={content} onChange={setContent} cover={cover} />
+        ) : (
+          <HtmlEditor value={content} onChange={setContent} cover={cover} />
+        )}
 
         <div className="flex items-center justify-between rounded-md border border-border bg-card p-4">
           <div>

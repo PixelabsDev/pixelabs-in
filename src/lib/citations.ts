@@ -6,25 +6,38 @@
 
 export type Citation = { n: number; url: string };
 
-const MARKER = /\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g;
+// Markdown marker: [1](https://source)
+const MD_MARKER = /\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g;
+// HTML marker: <a href="https://source">1</a> (used by the HTML editor)
+const HTML_MARKER = /<a\b[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>\s*(\d{1,3})\s*<\/a>/gi;
 const REFERENCES_HEADING = /^#{1,6}\s*references\b/im;
+const REFERENCES_HTML_HEADING = /<h[1-6]\b[^>]*>\s*references\s*<\/h[1-6]>/i;
 
-// Pull [n](url) markers out of the article markdown (deduplicated by URL,
-// ordered by their marker number).
-export function extractCitations(markdown: string): Citation[] {
+// Pull citation markers out of the article source (markdown or HTML),
+// deduplicated by URL and ordered by their marker number.
+export function extractCitations(source: string): Citation[] {
   const byUrl = new Map<string, Citation>();
-  MARKER.lastIndex = 0;
+
+  MD_MARKER.lastIndex = 0;
   let m: RegExpExecArray | null;
-  while ((m = MARKER.exec(markdown)) !== null) {
+  while ((m = MD_MARKER.exec(source)) !== null) {
     const url = m[2];
     if (!byUrl.has(url)) byUrl.set(url, { n: Number(m[1]), url });
   }
+
+  HTML_MARKER.lastIndex = 0;
+  while ((m = HTML_MARKER.exec(source)) !== null) {
+    const url = m[1];
+    if (!byUrl.has(url)) byUrl.set(url, { n: Number(m[2]), url });
+  }
+
   return Array.from(byUrl.values()).sort((a, b) => a.n - b.n);
 }
 
-// True when the author already wrote their own References section.
-export function hasReferencesHeading(markdown: string): boolean {
-  return REFERENCES_HEADING.test(markdown);
+// True when the author already wrote their own References section
+// (markdown heading or HTML heading).
+export function hasReferencesHeading(source: string): boolean {
+  return REFERENCES_HEADING.test(source) || REFERENCES_HTML_HEADING.test(source);
 }
 
 // A link whose visible text is just a number is a citation marker.
