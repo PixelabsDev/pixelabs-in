@@ -23,6 +23,8 @@ import { fetchPostText } from "@/lib/content";
 import { SourceBadge } from "@/components/SourceBadge";
 import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
+import { ReferencesList } from "@/components/ReferencesList";
+import { citationClassFor } from "@/lib/citations";
 
 const SITE_URL = "https://web.pixelabs.in";
 
@@ -52,6 +54,20 @@ export const Route = createFileRoute("/post/$slug")({
         { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
+        // Google Scholar / citation indexing
+        { name: "citation_title", content: loaderData?.title ?? "Post" },
+        ...(loaderData?.author_name
+          ? [{ name: "citation_author", content: loaderData.author_name }]
+          : []),
+        ...(loaderData?.published_at
+          ? [
+              {
+                name: "citation_publication_date",
+                content: String(loaderData.published_at).slice(0, 10).replace(/-/g, "/"),
+              },
+            ]
+          : []),
+        { name: "citation_url", content: url },
         ...(image
           ? [
               { property: "og:image", content: image },
@@ -245,9 +261,17 @@ function PostPage() {
     img: (props: { node?: unknown } & Record<string, unknown>) => (
       <CaptionedImage {...props} />
     ),
-    a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => (
-      <a {...props} target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" />
-    ),
+    a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => {
+      const citationClass = citationClassFor(props.children);
+      return (
+        <a
+          {...props}
+          {...(citationClass ? { className: citationClass } : {})}
+          target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined}
+          rel="noopener noreferrer"
+        />
+      );
+    },
     h2: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => (
       <h2 id={headingId(textOf(children))} {...props}>{children}</h2>
     ),
@@ -387,6 +411,7 @@ function PostPage() {
                 {ssrContent}
               </ReactMarkdown>
             </div>
+            <ReferencesList content={ssrContent} />
           </article>
         </AppShell>
       );
@@ -485,6 +510,8 @@ function PostPage() {
           {post.content}
         </ReactMarkdown>
       </div>
+
+      <ReferencesList content={post.content} />
 
       <div className="mt-12 flex items-center justify-between border-y border-border py-4">
         <ReactionButtons target="post" id={post.id} />
