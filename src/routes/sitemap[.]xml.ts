@@ -3,7 +3,10 @@ import type {} from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-const BASE_URL = "https://www.pixelabs.in";
+// Canonical host: post pages declare https://web.pixelabs.in as their
+// canonical, so sitemap URLs must match it — www URLs would all be
+// redirects, which Google reports as "Page with redirect" and won't index.
+const BASE_URL = "https://web.pixelabs.in";
 
 interface SitemapEntry {
   path: string;
