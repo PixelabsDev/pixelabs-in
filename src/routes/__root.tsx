@@ -148,6 +148,12 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: FONT_LOADER_SCRIPT }} />
+        {/* Google AdSense — site verification + ad serving (ca-pub-6795538156080857) */}
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6795538156080857"
+          crossOrigin="anonymous"
+        />
       </head>
       <body>
         <noscript dangerouslySetInnerHTML={{ __html: NOSCRIPT_BANNER }} />
