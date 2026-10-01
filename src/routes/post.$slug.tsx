@@ -24,7 +24,7 @@ import { SourceBadge } from "@/components/SourceBadge";
 import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
-import { citationClassFor } from "@/lib/citations";
+import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
 
 const SITE_URL = "https://web.pixelabs.in";
 
@@ -408,7 +408,7 @@ function PostPage() {
                 rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
                 components={proseComponents}
               >
-                {ssrContent}
+                {collapseReferencesSection(ssrContent)}
               </ReactMarkdown>
             </div>
             <ReferencesList content={ssrContent} />
@@ -507,7 +507,7 @@ function PostPage() {
           rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
           components={proseComponents}
         >
-          {post.content}
+          {collapseReferencesSection(post.content)}
         </ReactMarkdown>
       </div>
 

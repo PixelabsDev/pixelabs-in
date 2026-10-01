@@ -14,6 +14,7 @@ import { uploadPublicImage } from "@/lib/media-upload";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/image-compress";
 import { CaptionedImage } from "@/components/CaptionedImage";
+import { collapseReferencesSection } from "@/lib/citations";
 import {
   Bold,
   Italic,
@@ -359,7 +360,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
                 components={{ img: (props) => <CaptionedImage {...props} /> }}
               >
 
-                {value}
+                {collapseReferencesSection(value)}
               </ReactMarkdown>
             </div>
           </div>
