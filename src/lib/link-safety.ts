@@ -46,8 +46,11 @@ function bareDomain(host: string): string {
 }
 
 // Domains mentioned in the visible text, e.g. "rbi.org.in" inside a sentence.
+// The final label must start with a letter, so version-like tokens inside a URL
+// (for example the "2101.04843" in arxiv.org/abs/2101.04843) are not mistaken
+// for a domain.
 function domainsInText(text: string): string[] {
-  const matches = text.match(/\b[a-z0-9-]+(?:\.[a-z0-9-]{2,})+\b/gi) ?? [];
+  const matches = text.match(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*\b/gi) ?? [];
   return Array.from(new Set(matches.map((m) => m.toLowerCase())));
 }
 
