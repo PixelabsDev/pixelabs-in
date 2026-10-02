@@ -26,6 +26,7 @@ import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
 import { CitationRef } from "@/components/CitationRef";
+import { linkWarnings } from "@/lib/link-safety";
 
 const SITE_URL = "https://web.pixelabs.in";
 
@@ -264,10 +265,13 @@ function PostPage() {
     ),
     a: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => {
       const href = String(props.href ?? "");
-      // Citation marker: show a small source card first, never jump straight out.
-      if (citationClassFor(children) && href) {
-        const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
-        return <CitationRef n={label} url={href} />;
+      const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+      // Citation markers always show the source card first. Ordinary links keep
+      // normal behaviour — unless something looks off (masked text, shortener,
+      // look-alike host), in which case the reader gets the same "look first" card.
+      const isCitation = Boolean(citationClassFor(children));
+      if (href && (isCitation || linkWarnings(href, label).length > 0)) {
+        return <CitationRef n={label} url={href} citation={isCitation} />;
       }
       return (
         <a

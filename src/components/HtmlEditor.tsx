@@ -17,6 +17,7 @@ import { CaptionedImage } from "@/components/CaptionedImage";
 import { collapseReferencesSection } from "@/lib/citations";
 import { citationClassFor } from "@/lib/citations";
 import { CitationRef } from "@/components/CitationRef";
+import { linkWarnings } from "@/lib/link-safety";
 import {
   Bold,
   Italic,
@@ -363,9 +364,10 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
                   img: (props) => <CaptionedImage {...props} />,
                   a: ({ node, children, ...props }) => {
                     const href = String(props.href ?? "");
-                    if (citationClassFor(children) && href) {
-                      const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
-                      return <CitationRef n={label} url={href} />;
+                    const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+                    const isCitation = Boolean(citationClassFor(children));
+                    if (href && (isCitation || linkWarnings(href, label).length > 0)) {
+                      return <CitationRef n={label} url={href} citation={isCitation} />;
                     }
                     return (
                       <a

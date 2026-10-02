@@ -241,3 +241,18 @@ a.citation-popover-open {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Suspicious-link card: the same popover, plus warnings */
+.citation-popover-warning {
+  color: #f0b232;
+  font-weight: 500;
+}
+a.link-check {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-warn-mark {
+  color: #f0b232;
+  font-size: 0.85em;
+}

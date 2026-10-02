@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { linkWarnings } from "@/lib/link-safety";
 
 // A citation marker in the article text. Tapping it does NOT jump straight to
 // another website — it opens a small card showing which source it points to,
@@ -13,9 +14,18 @@ function domainOf(url: string): string {
   }
 }
 
-export function CitationRef({ n, url }: { n: string; url: string }) {
+export function CitationRef({
+  n,
+  url,
+  citation = true,
+}: {
+  n: string;
+  url: string;
+  citation?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
+  const warnings = linkWarnings(url, citation ? "" : n);
 
   useEffect(() => {
     if (!open) return;
@@ -37,19 +47,32 @@ export function CitationRef({ n, url }: { n: string; url: string }) {
     <span ref={wrapRef} className="citation-wrap">
       <a
         href={url}
-        className="citation-ref"
+        className={citation ? "citation-ref" : "link-check"}
         aria-expanded={open}
-        aria-label={`Source ${n}`}
+        aria-label={citation ? `Source ${n}` : `Link to ${n} — check destination`}
         onClick={(event) => {
           event.preventDefault();
           setOpen((value) => !value);
         }}
       >
         {n}
+        {!citation && warnings.length > 0 && (
+          <span className="link-warn-mark" aria-hidden="true">
+            {" "}
+            &#9888;
+          </span>
+        )}
       </a>
       {open && (
         <span className="citation-popover" role="dialog" aria-label={`Source ${n}`}>
-          <span className="citation-popover-label">Source {n}</span>
+          <span className="citation-popover-label">
+            {citation ? `Source ${n}` : "Before you open this link"}
+          </span>
+          {warnings.map((w) => (
+            <span key={w.text} className="citation-popover-warning">
+              {w.text}
+            </span>
+          ))}
           <span className="citation-popover-url">{url}</span>
           <a
             href={url}
