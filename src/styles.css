@@ -2,6 +2,15 @@
 @source "..";
 @import "tw-animate-css";
 
+/* Never let anything — a long unbroken URL, a third-party consent banner,
+   an embedded frame — make the document wider than the screen. On mobile the
+   browser then zooms out to fit and the whole layout looks shifted left. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 @custom-variant dark (&:is(.dark **));
 @theme inline {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -277,7 +286,26 @@ a.link-check {
 .citation-popover-url {
   overflow-wrap: anywhere;
 }
-.citation-popover.is-right {
-  left: auto;
-  right: 0;
+/* Fixed coordinates are set inline (clamped to the viewport by the component);
+   this class only switches the positioning mode. */
+.citation-popover.is-fixed {
+  position: fixed;
+  z-index: 60;
+  bottom: auto;
+  top: auto;
+}
+
+/* On phones the source card becomes a bottom sheet, so it is always inside the
+   viewport no matter where its marker sits on the line. */
+@media (max-width: 640px) {
+  .citation-popover {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    top: auto;
+    width: auto;
+    max-width: none;
+    z-index: 60;
+  }
 }

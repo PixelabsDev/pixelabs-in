@@ -5,8 +5,11 @@ import { checkLinkSafety } from "@/lib/link-safety.functions";
 
 // A citation marker in the article text. Tapping it does NOT jump straight to
 // another website — it opens a small card showing which source it points to,
-// with an explicit "Open source" link. (Jumping away on the first tap is the
-// kind of surprise the article itself is about.)
+// with an explicit "Open source" link.
+//
+// The card is positioned with `position: fixed` and clamped to the viewport, so
+// it can never be cut off at a screen edge (and can never widen the page). On
+// phones it is a bottom sheet instead — always fully visible.
 
 function domainOf(url: string): string {
   try {
@@ -15,6 +18,8 @@ function domainOf(url: string): string {
     return url;
   }
 }
+
+type Coords = { left: number; bottom?: number; top?: number };
 
 export function CitationRef({
   n,
@@ -26,7 +31,7 @@ export function CitationRef({
   citation?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [alignRight, setAlignRight] = useState(false);
+  const [coords, setCoords] = useState<Coords | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const warnings = linkWarnings(url, citation ? "" : n);
 
@@ -39,17 +44,29 @@ export function CitationRef({
     retry: false,
   });
 
-  // A card anchored at a marker near the right edge would push the page wider
-  // than the screen (mobile Chrome then zooms out and everything looks shifted
-  // left). Measure first, then flip the card to the other side when needed.
   useEffect(() => {
     if (!open) return;
+
     const el = wrapRef.current;
-    if (el) {
+    const isPhone = window.matchMedia("(max-width: 640px)").matches;
+    if (el && !isPhone) {
+      // Fixed coordinates, clamped so the card stays fully on screen whatever
+      // the marker's position. Above the marker when there is room, else below.
       const rect = el.getBoundingClientRect();
       const cardWidth = Math.min(window.innerWidth * 0.8, 320);
-      setAlignRight(rect.left + cardWidth > window.innerWidth - 12);
+      const left = Math.min(
+        Math.max(rect.left, 8),
+        Math.max(8, window.innerWidth - cardWidth - 8),
+      );
+      if (rect.top > 170) {
+        setCoords({ left, bottom: window.innerHeight - rect.top + 8 });
+      } else {
+        setCoords({ left, top: rect.bottom + 8 });
+      }
+    } else {
+      setCoords(null); // phone: the CSS bottom sheet handles it
     }
+
     const onPointerDown = (event: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
     };
@@ -86,9 +103,10 @@ export function CitationRef({
       </a>
       {open && (
         <span
-          className={`citation-popover${alignRight ? " is-right" : ""}`}
+          className={`citation-popover${coords ? " is-fixed" : ""}`}
+          style={coords ? { left: coords.left, bottom: coords.bottom, top: coords.top } : undefined}
           role="dialog"
-          aria-label={`Source ${n}`}
+          aria-label={citation ? `Source ${n}` : "Link details"}
         >
           <span className="citation-popover-label">
             {citation ? `Source ${n}` : "Before you open this link"}
