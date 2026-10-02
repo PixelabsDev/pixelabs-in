@@ -26,6 +26,7 @@ export function CitationRef({
   citation?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const warnings = linkWarnings(url, citation ? "" : n);
 
@@ -38,8 +39,17 @@ export function CitationRef({
     retry: false,
   });
 
+  // A card anchored at a marker near the right edge would push the page wider
+  // than the screen (mobile Chrome then zooms out and everything looks shifted
+  // left). Measure first, then flip the card to the other side when needed.
   useEffect(() => {
     if (!open) return;
+    const el = wrapRef.current;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      const cardWidth = Math.min(window.innerWidth * 0.8, 320);
+      setAlignRight(rect.left + cardWidth > window.innerWidth - 12);
+    }
     const onPointerDown = (event: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
     };
@@ -75,7 +85,11 @@ export function CitationRef({
         )}
       </a>
       {open && (
-        <span className="citation-popover" role="dialog" aria-label={`Source ${n}`}>
+        <span
+          className={`citation-popover${alignRight ? " is-right" : ""}`}
+          role="dialog"
+          aria-label={`Source ${n}`}
+        >
           <span className="citation-popover-label">
             {citation ? `Source ${n}` : "Before you open this link"}
           </span>
