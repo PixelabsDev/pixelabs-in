@@ -17,6 +17,8 @@ import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
 import { CitationRef } from "@/components/CitationRef";
+import { VideoEmbed } from "@/components/VideoEmbed";
+import { parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
 import { linkWarnings } from "@/lib/link-safety";
 import {
   Bold,
@@ -335,6 +337,11 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                   a: ({ node, children, ...props }) => {
                     const href = String(props.href ?? "");
                     const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+                    const className = String(props.className ?? "");
+                    if (className.includes("video-embed") && href) {
+                      const ref = parseVideoUrl(href);
+                      if (ref) return <VideoEmbed ref={ref} />;
+                    }
                     const isCitation = Boolean(citationClassFor(children));
                     if (href && (isCitation || linkWarnings(href, label).length > 0)) {
                       return <CitationRef n={label} url={href} citation={isCitation} />;
@@ -350,7 +357,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                 }}
               >
 
-                {collapseReferencesSection(value)}
+                {collapseReferencesSection(transformVideoEmbeds(value))}
               </ReactMarkdown>
               <ReferencesList content={value} />
             </div>
