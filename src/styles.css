@@ -286,9 +286,13 @@ a.link-check {
 .citation-popover-url {
   overflow-wrap: anywhere;
 }
-.citation-popover.is-right {
-  left: auto;
-  right: 0;
+/* Fixed coordinates are set inline (clamped to the viewport by the component);
+   this class only switches the positioning mode. */
+.citation-popover.is-fixed {
+  position: fixed;
+  z-index: 60;
+  bottom: auto;
+  top: auto;
 }
 
 /* On phones the source card becomes a bottom sheet, so it is always inside the
@@ -303,9 +307,5 @@ a.link-check {
     width: auto;
     max-width: none;
     z-index: 60;
-  }
-  .citation-popover.is-right {
-    left: 10px;
-    right: 10px;
   }
 }
