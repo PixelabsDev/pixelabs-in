@@ -15,6 +15,8 @@ import { toast } from "sonner";
 import { compressImage } from "@/lib/image-compress";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { collapseReferencesSection } from "@/lib/citations";
+import { citationClassFor } from "@/lib/citations";
+import { CitationRef } from "@/components/CitationRef";
 import {
   Bold,
   Italic,
@@ -357,7 +359,23 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
-                components={{ img: (props) => <CaptionedImage {...props} /> }}
+                components={{
+                  img: (props) => <CaptionedImage {...props} />,
+                  a: ({ node, children, ...props }) => {
+                    const href = String(props.href ?? "");
+                    if (citationClassFor(children) && href) {
+                      const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+                      return <CitationRef n={label} url={href} />;
+                    }
+                    return (
+                      <a
+                        {...props}
+                        target={href.startsWith("http") ? "_blank" : undefined}
+                        rel="noopener noreferrer"
+                      />
+                    );
+                  },
+                }}
               >
 
                 {collapseReferencesSection(value)}
