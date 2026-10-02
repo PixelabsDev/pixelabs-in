@@ -9,6 +9,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import { markdownSchema } from "@/lib/markdown-sanitize";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { PostImages } from "@/components/ImageLightbox";
@@ -25,6 +26,9 @@ import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
+import { parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
+import { VideoEmbed } from "@/components/VideoEmbed";
+import { checkLinkSafety } from "@/lib/link-safety.functions";
 import { CitationRef } from "@/components/CitationRef";
 import { linkWarnings } from "@/lib/link-safety";
 
@@ -244,6 +248,35 @@ function PostPage() {
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  // Set when Google Safe Browsing flags a link the reader tried to open.
+  const [unsafeUrl, setUnsafeUrl] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  // Every external link in the article is checked before we let the reader
+  // leave: a flagged link stops here with a warning instead of navigating.
+  async function handleProseClick(event: React.MouseEvent<HTMLDivElement>) {
+    const anchor = (event.target as HTMLElement).closest?.("a");
+    if (!anchor) return;
+    const href = anchor.getAttribute("href") ?? "";
+    if (!href.startsWith("http")) return;
+    // Links that manage their own card (citations, suspicious, video) skip this.
+    if (anchor.closest(".citation-wrap") || anchor.classList.contains("video-embed")) return;
+    event.preventDefault();
+    try {
+      const result = await queryClient.fetchQuery({
+        queryKey: ["link-safety", href],
+        queryFn: () => checkLinkSafety({ data: { url: href } }),
+        staleTime: 6 * 60 * 60 * 1000,
+      });
+      if (result?.flagged) {
+        setUnsafeUrl(href);
+        return;
+      }
+    } catch {
+      // never block navigation because a check failed
+    }
+    window.open(href, "_blank", "noopener,noreferrer");
+  }
   // Which layer served this article: "d1" (Cloudflare edge cache) or
   // "supabase" (direct database read). Author-only debug aid.
   const [dataSource, setDataSource] = useState<"d1" | "supabase" | null>(null);
@@ -269,6 +302,11 @@ function PostPage() {
       // Citation markers always show the source card first. Ordinary links keep
       // normal behaviour — unless something looks off (masked text, shortener,
       // look-alike host), in which case the reader gets the same "look first" card.
+      const className = String(props.className ?? "");
+      if (className.includes("video-embed") && href) {
+        const ref = parseVideoUrl(href);
+        if (ref) return <VideoEmbed ref={ref} />;
+      }
       const isCitation = Boolean(citationClassFor(children));
       if (href && (isCitation || linkWarnings(href, label).length > 0)) {
         return <CitationRef n={label} url={href} citation={isCitation} />;
@@ -411,13 +449,13 @@ function PostPage() {
                 <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{loaderData.excerpt}</p>
               )}
             </header>
-            <div ref={ssrProseRef} className="prose-post mt-10">
+            <div ref={ssrProseRef} className="prose-post mt-10" onClick={handleProseClick}>
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
                 components={proseComponents}
               >
-                {collapseReferencesSection(ssrContent)}
+                {collapseReferencesSection(transformVideoEmbeds(ssrContent))}
               </ReactMarkdown>
             </div>
             <ReferencesList content={ssrContent} />
@@ -510,13 +548,13 @@ function PostPage() {
 
       {toc.length >= 3 && <TocNav entries={toc} />}
 
-      <div ref={proseRef} className="prose-post mt-10">
+      <div ref={proseRef} className="prose-post mt-10" onClick={handleProseClick}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
           components={proseComponents}
         >
-          {collapseReferencesSection(post.content)}
+          {collapseReferencesSection(transformVideoEmbeds(post.content))}
         </ReactMarkdown>
       </div>
 
@@ -549,6 +587,27 @@ function PostPage() {
 
       <Comments postId={post.id} />
       </article>
+
+      {unsafeUrl && (
+        <div className="unsafe-sheet" role="alertdialog" aria-label="Unsafe link warning">
+          <div className="unsafe-sheet-title">Google Safe Browsing flagged this link</div>
+          <div className="unsafe-sheet-url">{unsafeUrl}</div>
+          <div className="unsafe-sheet-actions">
+            <button type="button" className="unsafe-sheet-cancel" onClick={() => setUnsafeUrl(null)}>
+              Don&apos;t open
+            </button>
+            <a
+              className="unsafe-sheet-open"
+              href={unsafeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setUnsafeUrl(null)}
+            >
+              Open anyway
+            </a>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
