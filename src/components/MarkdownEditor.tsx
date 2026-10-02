@@ -16,6 +16,7 @@ import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
+import { CitationRef } from "@/components/CitationRef";
 import {
   Bold,
   Italic,
@@ -330,13 +331,16 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
                 components={{
                   img: (props) => <CaptionedImage {...props} />,
-                  a: ({ node, ...props }) => {
-                    const citationClass = citationClassFor(props.children);
+                  a: ({ node, children, ...props }) => {
+                    const href = String(props.href ?? "");
+                    if (citationClassFor(children) && href) {
+                      const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+                      return <CitationRef n={label} url={href} />;
+                    }
                     return (
                       <a
                         {...props}
-                        {...(citationClass ? { className: citationClass } : {})}
-                        target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined}
+                        target={href.startsWith("http") ? "_blank" : undefined}
                         rel="noopener noreferrer"
                       />
                     );

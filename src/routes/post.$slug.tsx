@@ -25,6 +25,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
+import { CitationRef } from "@/components/CitationRef";
 
 const SITE_URL = "https://web.pixelabs.in";
 
@@ -261,13 +262,17 @@ function PostPage() {
     img: (props: { node?: unknown } & Record<string, unknown>) => (
       <CaptionedImage {...props} />
     ),
-    a: ({ node, ...props }: { node?: unknown } & Record<string, unknown>) => {
-      const citationClass = citationClassFor(props.children);
+    a: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => {
+      const href = String(props.href ?? "");
+      // Citation marker: show a small source card first, never jump straight out.
+      if (citationClassFor(children) && href) {
+        const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+        return <CitationRef n={label} url={href} />;
+      }
       return (
         <a
           {...props}
-          {...(citationClass ? { className: citationClass } : {})}
-          target={String(props.href ?? "").startsWith("http") ? "_blank" : undefined}
+          target={href.startsWith("http") ? "_blank" : undefined}
           rel="noopener noreferrer"
         />
       );
