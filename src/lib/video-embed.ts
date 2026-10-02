@@ -9,6 +9,13 @@
 
 export type VideoRef = { provider: "youtube" | "vimeo"; id: string };
 
+// Marks a link that should render as a video card instead of a plain link.
+export const EMBED_MARKER = "#pixelabs-embed";
+
+export function isEmbedMarker(href: string): boolean {
+  return href.includes(EMBED_MARKER);
+}
+
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{6,}$/;
 
 export function parseVideoUrl(input: string): VideoRef | null {
@@ -67,7 +74,9 @@ export function transformVideoEmbeds(content: string): string {
     (whole, src: string) => {
       const ref = parseVideoUrl(src);
       if (!ref) return whole;
-      return `<a class="video-embed" href="${videoWatchUrl(ref)}">Video</a>`;
+      // The marker rides in the URL fragment: className values are stripped from
+      // anchors by the sanitiser, but the href (fragment included) survives.
+      return `<a href="${videoWatchUrl(ref)}${EMBED_MARKER}">Video</a>`;
     },
   );
 }
