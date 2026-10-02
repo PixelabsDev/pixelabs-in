@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { linkWarnings } from "@/lib/link-safety";
+import { checkLinkSafety } from "@/lib/link-safety.functions";
 
 // A citation marker in the article text. Tapping it does NOT jump straight to
 // another website — it opens a small card showing which source it points to,
@@ -26,6 +28,15 @@ export function CitationRef({
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const warnings = linkWarnings(url, citation ? "" : n);
+
+  // Asked only when the card is opened, and cached for hours client-side too.
+  const { data: safety } = useQuery({
+    queryKey: ["link-safety", url],
+    queryFn: () => checkLinkSafety({ data: { url } }),
+    enabled: open,
+    staleTime: 6 * 60 * 60 * 1000,
+    retry: false,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -73,6 +84,16 @@ export function CitationRef({
               {w.text}
             </span>
           ))}
+          {safety?.flagged && (
+            <span className="citation-popover-danger">
+              Google Safe Browsing has flagged this address as unsafe.
+            </span>
+          )}
+          {safety?.checked && !safety.flagged && (
+            <span className="citation-popover-ok">
+              Checked with Google Safe Browsing — no known threats.
+            </span>
+          )}
           <span className="citation-popover-url">{url}</span>
           <a
             href={url}

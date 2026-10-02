@@ -256,3 +256,12 @@ a.link-check {
   color: #f0b232;
   font-size: 0.85em;
 }
+
+.citation-popover-danger {
+  color: #ff6b6b;
+  font-weight: 600;
+}
+.citation-popover-ok {
+  color: var(--color-muted-foreground);
+  font-size: 0.68rem;
+}

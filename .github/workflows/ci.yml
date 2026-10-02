@@ -31,6 +31,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_CONTENT_URL: ${{ secrets.VITE_CONTENT_URL }}
+          SAFE_BROWSING_API_KEY: ${{ secrets.SAFE_BROWSING_API_KEY }}
         run: node .github/scripts/write-env.mjs
       - name: Inject TURN secrets for server bundle
         env:
