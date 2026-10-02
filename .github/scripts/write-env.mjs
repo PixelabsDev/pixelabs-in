@@ -1,6 +1,6 @@
 import fs from 'fs';
 import crypto from 'crypto';
-const vars = ['SUPABASE_JWKS_URL','SUPABASE_PROJECT_ID','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_URL','TURNSTILE_SECRET','VITE_SUPABASE_PROJECT_ID','VITE_SUPABASE_PUBLISHABLE_KEY','VITE_SUPABASE_URL','VITE_CONTENT_URL'];
+const vars = ['SUPABASE_JWKS_URL','SUPABASE_PROJECT_ID','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_URL','TURNSTILE_SECRET','VITE_SUPABASE_PROJECT_ID','VITE_SUPABASE_PUBLISHABLE_KEY','VITE_SUPABASE_URL','VITE_CONTENT_URL','SAFE_BROWSING_API_KEY'];
 // The edge worker (D1 cache) is fetched DIRECTLY by the browser from the
 // custom domain content.pixelabs.in, which the page CSP already allows in
 // connect-src. Kept as an explicit override so the value is visible in the
