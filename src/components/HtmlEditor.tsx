@@ -18,7 +18,7 @@ import { collapseReferencesSection } from "@/lib/citations";
 import { citationClassFor } from "@/lib/citations";
 import { CitationRef } from "@/components/CitationRef";
 import { VideoEmbed } from "@/components/VideoEmbed";
-import { parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
+import { isEmbedMarker, parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
 import { linkWarnings } from "@/lib/link-safety";
 import {
   Bold,
@@ -368,7 +368,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
                     const href = String(props.href ?? "");
                     const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
                     const className = String(props.className ?? "");
-                    if (className.includes("video-embed") && href) {
+                    if ((isEmbedMarker(href) || className.includes("video-embed")) && href) {
                       const ref = parseVideoUrl(href);
                       if (ref) return <VideoEmbed ref={ref} />;
                     }

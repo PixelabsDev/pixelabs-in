@@ -26,7 +26,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
-import { parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
+import { isEmbedMarker, parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { checkLinkSafety } from "@/lib/link-safety.functions";
 import { CitationRef } from "@/components/CitationRef";
@@ -303,7 +303,7 @@ function PostPage() {
       // normal behaviour — unless something looks off (masked text, shortener,
       // look-alike host), in which case the reader gets the same "look first" card.
       const className = String(props.className ?? "");
-      if (className.includes("video-embed") && href) {
+      if ((isEmbedMarker(href) || className.includes("video-embed")) && href) {
         const ref = parseVideoUrl(href);
         if (ref) return <VideoEmbed ref={ref} />;
       }
