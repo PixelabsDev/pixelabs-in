@@ -52,15 +52,22 @@ export const markdownSchema = {
   attributes: {
     ...defaultSchema.attributes,
     "*": [...(defaultSchema.attributes?.["*"] ?? []), "className", "id"],
-    img: [...(defaultSchema.attributes?.img ?? []), "loading", "width", "height"],
-    a: [...(defaultSchema.attributes?.a ?? []), "target", "rel"],
+    img: [...(defaultSchema.attributes?.img ?? []), "loading", "width", "height", "className"],
+    // className matters here: article content marks up video embeds, callouts
+    // and citations with classes, and a tag with its own attribute list does
+    // not inherit the "*" list.
+    a: [...(defaultSchema.attributes?.a ?? []), "target", "rel", "className"],
     video: ["src", "controls", "poster", "width", "height", "className"],
-    source: ["src", "type"],
+    source: ["src", "type", "className"],
     td: ["colSpan", "rowSpan", "className"],
     th: ["colSpan", "rowSpan", "className"],
-    time: ["datetime"],
-    abbr: ["title"],
-    details: ["open"],
+    time: ["datetime", "className"],
+    abbr: ["title", "className"],
+    details: ["open", "className"],
+    summary: ["className"],
+    div: ["className"],
+    p: ["className"],
+    span: ["className"],
   },
   protocols: {
     ...defaultSchema.protocols,

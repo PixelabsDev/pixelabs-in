@@ -381,7 +381,9 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
                         {...props}
                         target={href.startsWith("http") ? "_blank" : undefined}
                         rel="noopener noreferrer"
-                      />
+                      >
+                        {children}
+                      </a>
                     );
                   },
                 }}

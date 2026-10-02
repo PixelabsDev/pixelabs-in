@@ -316,7 +316,9 @@ function PostPage() {
           {...props}
           target={href.startsWith("http") ? "_blank" : undefined}
           rel="noopener noreferrer"
-        />
+        >
+          {children}
+        </a>
       );
     },
     h2: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => (
