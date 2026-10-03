@@ -6,8 +6,11 @@
  * before uploading. Animated GIFs and SVGs are passed through untouched.
  */
 
-const MAX_EDGE = 1600;
-const QUALITY = 0.82;
+// Mobile-first sizing: covers render at most ~640 CSS px wide in the feed, so
+// 1280 px is already 2x for retina. Smaller files are the single biggest
+// image-delivery win (PageSpeed flagged ~479 KiB of savings on the feed).
+const MAX_EDGE = 1280;
+const QUALITY = 0.78;
 const PASSTHROUGH = ["image/gif", "image/svg+xml", "image/avif"];
 
 export const UPLOAD_CACHE_CONTROL = "31536000";

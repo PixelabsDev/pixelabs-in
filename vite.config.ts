@@ -28,6 +28,13 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    build: {
+      // Ship modern JavaScript only. The default target adds downlevel
+      // transpilation plus runtime helpers that every visitor downloads and
+      // PageSpeed reports as "legacy JavaScript".
+      target: "es2020",
+      cssTarget: "chrome100",
+    },
     plugins: [
       mcpPlugin(),
       // Offline support. The generated worker also loads the push handlers so a
