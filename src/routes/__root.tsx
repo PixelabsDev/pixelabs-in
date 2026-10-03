@@ -124,9 +124,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/17ec3082-5588-4102-903f-beafe492c78d" },
       { name: "google-site-verification", content: "S9S2vs1LL_OqJeRbvVDycnjWV4usmd-RRpN8EAtfyI" },
-      // AdSense account tag — the verification method Google now asks for
-      // (paired with the adsbygoogle script tag further down the page).
-      { name: "google-adsense-account", content: "ca-pub-6795538156080857" },
       { name: "theme-color", content: "#0a0a0a" },
       { name: "application-name", content: "Pixelabs" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -168,17 +165,6 @@ function RootShell({ children }: { children: ReactNode }) {
         <noscript dangerouslySetInnerHTML={{ __html: NOSCRIPT_BANNER }} />
         {children}
         <Scripts />
-        {/* Google AdSense — kept as a real script tag in the served HTML so
-            site verification and any source-level crawler always find it, but
-            placed AFTER the app markup so the third-party script never
-            competes with the first paint for bandwidth or the main thread.
-            (Can move to an idle/interaction loader once the account is
-            approved, for a little more speed.) */}
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6795538156080857"
-          crossOrigin="anonymous"
-        />
       </body>
     </html>
   );
