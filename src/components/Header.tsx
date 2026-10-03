@@ -43,25 +43,25 @@ export function Header() {
             <>
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/profile">
-                  <UserRound className="mr-1.5 h-4 w-4" />
+                  <UserRound className="mr-1.5 h-4 w-4" aria-hidden="true" />
                   Profile
                 </Link>
               </Button>
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/new">
-                  <PenLine className="mr-1.5 h-4 w-4" />
+                  <PenLine className="mr-1.5 h-4 w-4" aria-hidden="true" />
                   Write
                 </Link>
               </Button>
               <Button variant="ghost" size="sm" onClick={signOut}>
-                <LogOut className="mr-1.5 h-4 w-4" />
+                <LogOut className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 Sign out
               </Button>
             </>
           ) : (
             <Button variant="ghost" size="sm" asChild>
               <Link to="/auth">
-                <LogIn className="mr-1.5 h-4 w-4" />
+                <LogIn className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 Sign in
               </Link>
             </Button>
@@ -73,18 +73,24 @@ export function Header() {
           {user ? (
             <>
               <Button variant="ghost" size="icon" className="h-9 w-9" asChild>
-                <Link to="/new">
-                  <PenLine className="h-4 w-4" />
+                <Link to="/new" aria-label="Write a new post">
+                  <PenLine className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
-              <Button variant="ghost" size="icon" className="h-9 w-9" onClick={signOut}>
-                <LogOut className="h-4 w-4" />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9"
+                onClick={signOut}
+                aria-label="Sign out"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
               </Button>
             </>
           ) : (
             <Button variant="ghost" size="sm" asChild>
-              <Link to="/auth">
-                <LogIn className="h-4 w-4" />
+              <Link to="/auth" aria-label="Sign in">
+                <LogIn className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
           )}
