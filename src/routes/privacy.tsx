@@ -18,7 +18,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="October 1, 2026">
+    <LegalLayout title="Privacy Policy" updated="October 3, 2026">
       <h2>1. What this policy covers</h2>
       <p>
         This Privacy Policy explains how Pixelabs.in collects, uses, stores, and
@@ -90,7 +90,7 @@ function PrivacyPage() {
         </li>
         <li>
           To enable direct messaging between users who follow each other
-          (mutual followers only — see section 11 for details).
+          (mutual followers only — see section 10 for details).
         </li>
         <li>
           To personalize your "For You" feed: posts you like, bookmark, or
@@ -163,14 +163,6 @@ function PrivacyPage() {
         <li>
           Cloudflare Turnstile may set a cookie to verify you are human (see
           section 5).
-        </li>
-      </ul>
-      <ul>
-        <li>
-          <strong>Advertising:</strong> Google AdSense and its partners may set
-          cookies (including the DoubleClick cookie) to serve ads based on your
-          visits to this and other websites. See section 9 for details and how
-          to opt out.
         </li>
       </ul>
       <p>
@@ -248,55 +240,19 @@ function PrivacyPage() {
           additional personal data from visitors beyond what Google already
           processes.
         </li>
-        <li>
-          <strong>Google AdSense (google.com/adsense):</strong> Serves the
-          advertising shown on article pages. Google and its partners may use
-          cookies to serve ads based on your prior visits to this or other
-          websites. See section 9 for opt-out options. Google's Privacy Policy
-          is available at https://policies.google.com/privacy.
-        </li>
       </ul>
 
-      <h2>9. Advertising and your choices</h2>
-      <p>
-        Pixelabs.in shows advertising served by Google AdSense. Third-party
-        vendors, including Google, use cookies to serve ads based on your prior
-        visits to this website or other websites.
-      </p>
-      <ul>
-        <li>
-          <strong>Personalised advertising:</strong> You can opt out of
-          personalised advertising by visiting Google Ads Settings at
-          https://www.google.com/settings/ads. You can also opt out of
-          third-party vendor cookies for personalised advertising at
-          https://www.aboutads.info/choices/ (or
-          https://www.youronlinechoices.com in the EU/UK).
-        </li>
-        <li>
-          <strong>Consent:</strong> Where required by law (for example in the
-          EEA, the UK, or Switzerland), a consent message is shown before
-          advertising cookies are used, and you can change your choice at any
-          time.
-        </li>
-        <li>
-          <strong>Your Pixelabs data:</strong> We never share your account data,
-          posts, direct messages, or email address with advertisers. Ads are
-          served independently of your Pixelabs account.
-        </li>
-      </ul>
-
-      <h2>10. Data sharing</h2>
+      <h2>9. Data sharing</h2>
       <p>
         We share data only with the third-party service providers listed in
         section 8, and only to the extent necessary to operate Pixelabs.in.
         These providers are contractually bound to use your data solely to
         provide their services to us. We never sell your personal information to
-        anyone. We do not share your data with advertisers or advertising
-        networks. We may disclose data if legally required by law enforcement or
+        anyone. We may disclose data if legally required by law enforcement or
         a court order.
       </p>
 
-      <h2>11. Public vs. private data</h2>
+      <h2>10. Public vs. private data</h2>
       <ul>
         <li>
           <strong>Public:</strong> Your display name, username, avatar, bio,
@@ -348,7 +304,7 @@ function PrivacyPage() {
         not want to be visible to others.
       </p>
 
-      <h2>12. Data retention</h2>
+      <h2>11. Data retention</h2>
       <ul>
         <li>
           <strong>Account data:</strong> Retained for as long as your account is
@@ -371,7 +327,7 @@ function PrivacyPage() {
         </li>
       </ul>
 
-      <h2>13. Security measures</h2>
+      <h2>12. Security measures</h2>
       <ul>
         <li>
           <strong>Password protection:</strong> Passwords are hashed using
@@ -394,7 +350,7 @@ function PrivacyPage() {
         </li>
       </ul>
 
-      <h2>14. Your rights</h2>
+      <h2>13. Your rights</h2>
       <p>
         Depending on your jurisdiction, you may have the right to:
       </p>
@@ -410,7 +366,7 @@ function PrivacyPage() {
         respond within 30 days.
       </p>
 
-      <h2>15. Children's privacy</h2>
+      <h2>14. Children's privacy</h2>
       <p>
         Pixelabs.in is not intended for children under 13. We do not knowingly
         collect personal information from children under 13. If we learn that a
@@ -418,7 +374,7 @@ function PrivacyPage() {
         associated data.
       </p>
 
-      <h2>16. Changes to this policy</h2>
+      <h2>15. Changes to this policy</h2>
       <p>
         We may update this Privacy Policy from time to time to reflect changes
         in our practices or legal requirements. Material changes will be
@@ -426,7 +382,7 @@ function PrivacyPage() {
         this page indicates when the policy was last revised.
       </p>
 
-      <h2>17. Contact</h2>
+      <h2>16. Contact</h2>
       <p>
         Questions about your privacy or this policy? Email
         hello@pixelabs.in — we're happy to help.

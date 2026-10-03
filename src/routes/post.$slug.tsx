@@ -14,7 +14,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { PostImages } from "@/components/ImageLightbox";
 import { ShareButton } from "@/components/ShareButton";
-import { AdBanner } from "@/components/AdBanner";
 import { Comments } from "@/components/Comments";
 import { ReportDialog } from "@/components/ReportDialog";
 import { PostOwnerActions } from "@/components/PostOwnerActions";
@@ -569,9 +568,6 @@ function PostPage() {
           <ShareButton title={post.title} />
         </div>
       </div>
-
-      {/* Single banner ad — only at the very bottom of the article */}
-      <AdBanner />
 
       {isOwner && (
         <div className="mt-6 rounded-lg border border-border bg-card p-4">
