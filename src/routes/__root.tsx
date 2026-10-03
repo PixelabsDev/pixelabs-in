@@ -140,6 +140,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
       { rel: "preconnect", href: "https://jydvotfwvhealwwceiel.supabase.co" },
+      // Covers and post images are served from here; the LCP element is usually
+      // one of them, so open the connection early.
+      { rel: "preconnect", href: "https://cdn.pixelabs.in" },
+      { rel: "preconnect", href: "https://content.pixelabs.in" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "anonymous" },
       { rel: "preload", as: "style", href: FONT_CSS_HREF },
