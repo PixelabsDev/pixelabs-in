@@ -22,15 +22,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
 import { registerServiceWorker } from "@/lib/pwa";
 
-const FONT_CSS_HREF =
-  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
-
-/** Attaches the webfont stylesheet after first paint so it never blocks
- * render. */
-const FONT_LOADER_SCRIPT = `(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=${JSON.stringify(
-    FONT_CSS_HREF,
-  )};l.media='print';l.onload=function(){l.media='all'};document.head.appendChild(l);})();`;
-
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,
  *  so SSR pages like articles, Terms and Privacy remain readable below it. */
 // Every deploy replaces the hashed JS chunks. A tab (or a crawler) still
@@ -141,9 +132,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // one of them, so open the connection early.
       { rel: "preconnect", href: "https://cdn.pixelabs.in" },
       { rel: "preconnect", href: "https://content.pixelabs.in" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "anonymous" },
-      { rel: "preload", as: "style", href: FONT_CSS_HREF },
+      // Inter is self-hosted under /fonts, so the browser never needs a
+      // connection to Google. Preload the latin subset (the one almost every
+      // page needs) so the first text paint is already in Inter.
+      { rel: "preload", as: "font", type: "font/woff2", href: "/fonts/inter-latin-var.woff2", crossorigin: "anonymous" },
     ],
   }),
   shellComponent: RootShell,
@@ -158,7 +150,6 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: FONT_LOADER_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
       </head>
       <body>

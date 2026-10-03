@@ -229,12 +229,6 @@ function PrivacyPage() {
           https://privacy.microsoft.com/.
         </li>
         <li>
-          <strong>Google Fonts:</strong> Used to load the Inter font for
-          typography. Google may collect your IP address when fonts are loaded.
-          Google Fonts Privacy Policy is covered by Google's general Privacy
-          Policy at https://policies.google.com/privacy.
-        </li>
-        <li>
           <strong>Google Search Console:</strong> Used by the site owner to
           monitor search performance and indexing. This does not collect
           additional personal data from visitors beyond what Google already
