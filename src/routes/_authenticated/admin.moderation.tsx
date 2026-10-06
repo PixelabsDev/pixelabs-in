@@ -1,12 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import {
-  adminDeletePost,
-  adminResolveReport,
-  adminSetPostVisibility,
-  listAllPostsForMod,
-} from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +93,45 @@ async function loadReported(): Promise<ReportedComment[]> {
   });
 }
 
+/**
+ * Admins may read every post (RLS: "Admins can view all posts"), so the
+ * dashboard reads them with the signed-in browser client — the same way the
+ * comments and reports sections below already work. Writes go through the
+ * admin UPDATE policy on posts; the decision is recorded in moderation_log.
+ */
+async function loadPostsForMod() {
+  const { data, error } = await supabase
+    .from("posts")
+    .select("id, title, slug, author_id, published, is_private, created_at")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Record a moderation decision so there is an audit trail. */
+async function logModeration(
+  action: string,
+  targetId: string,
+  reason: string | null,
+  targetType = "post",
+) {
+  const uid = await currentUserId();
+  if (!uid) return;
+  await supabase.from("moderation_log").insert({
+    admin_id: uid,
+    action,
+    target_type: targetType,
+    target_id: targetId,
+    reason,
+  });
+}
+
+async function currentUserId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.id ?? null;
+}
+
 function StateBadge({ state, score }: { state: string | null; score: number | null }) {
   if (state === "toxic") return <Badge variant="destructive">toxic {score !== null ? score.toFixed(2) : ""}</Badge>;
   if (state === "clean") return <Badge variant="secondary">clean {score !== null ? score.toFixed(2) : ""}</Badge>;
@@ -107,13 +139,9 @@ function StateBadge({ state, score }: { state: string | null; score: number | nu
 }
 
 function ModerationPage() {
-  const resolveFn = useServerFn(adminResolveReport);
-  const setVisibilityFn = useServerFn(adminSetPostVisibility);
-  const deletePostFn = useServerFn(adminDeletePost);
-  const listPostsFn = useServerFn(listAllPostsForMod);
   const hiddenQ = useQuery({ queryKey: ["admin", "moderation", "hidden"], queryFn: loadHidden });
   const reportedQ = useQuery({ queryKey: ["admin", "moderation", "reported"], queryFn: loadReported });
-  const postsQ = useQuery({ queryKey: ["admin", "moderation", "posts"], queryFn: () => listPostsFn() });
+  const postsQ = useQuery({ queryKey: ["admin", "moderation", "posts"], queryFn: loadPostsForMod });
 
   async function setHidden(commentId: string, hide: boolean) {
     const { error } = await supabase.from("comments").update({ is_hidden: hide }).eq("id", commentId);
@@ -138,34 +166,35 @@ function ModerationPage() {
       isPrivate ? "Promotional/SEO content — Terms section 6" : "",
     );
     if (reason === null) return;
-    try {
-      await setVisibilityFn({ data: { postId, isPrivate, reason } });
-      toast.success(isPrivate ? "Post is now private" : "Post is public again");
-      await postsQ.refetch();
-    } catch (err: any) {
-      toast.error(err?.message ?? "Failed");
-    }
+    const { error } = await supabase
+      .from("posts")
+      .update({ is_private: isPrivate })
+      .eq("id", postId);
+    if (error) return toast.error(error.message);
+    await logModeration(
+      isPrivate ? "post_made_private" : "post_made_public",
+      postId,
+      reason || null,
+    );
+    toast.success(isPrivate ? "Post is now private" : "Post is public again");
+    await postsQ.refetch();
   }
 
   async function removePost(postId: string) {
     if (!window.confirm("Delete this post permanently? The author loses it — prefer Make private.")) return;
-    try {
-      await deletePostFn({ data: { postId } });
-      toast.success("Post deleted");
-      await postsQ.refetch();
-    } catch (err: any) {
-      toast.error(err?.message ?? "Failed");
-    }
+    const { error } = await supabase.from("posts").delete().eq("id", postId);
+    if (error) return toast.error(error.message);
+    await logModeration("post_deleted", postId, null);
+    toast.success("Post deleted");
+    await postsQ.refetch();
   }
 
   async function resolve(reportId: string, status: string) {
-    try {
-      await resolveFn({ data: { reportId, status } });
-      toast.success(`Marked ${status}`);
-      await reportedQ.refetch();
-    } catch (err: any) {
-      toast.error(err?.message ?? "Failed");
-    }
+    const { error } = await supabase.from("reports").update({ status }).eq("id", reportId);
+    if (error) return toast.error(error.message);
+    await logModeration(`report_${status}`, reportId, null, "report");
+    toast.success(`Marked ${status}`);
+    await reportedQ.refetch();
   }
 
   return (
