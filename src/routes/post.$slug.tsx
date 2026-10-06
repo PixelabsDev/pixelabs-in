@@ -136,6 +136,8 @@ interface PostFull {
   created_at: string;
   author_id: string;
   is_private: boolean;
+  moderation_locked: boolean | null;
+  moderation_reason: string | null;
   category: { name: string; slug: string } | null;
   author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
 }
@@ -389,6 +391,7 @@ function PostPage() {
         const res = await supabase
           .from("posts")
           .select(`id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private,
+            moderation_locked, moderation_reason,
             category:categories(name, slug)`)
           .eq("slug", slug)
           .maybeSingle();
@@ -403,7 +406,7 @@ function PostPage() {
       if (edge) {
         const vis = await supabase
           .from("posts")
-          .select("id, is_private")
+          .select("id, is_private, moderation_locked, moderation_reason")
           .eq("slug", slug)
           .maybeSingle();
         if (cancelled) return;
@@ -412,7 +415,14 @@ function PostPage() {
           setLoading(false);
           return;
         }
-        data.is_private = !!(vis.data as { is_private: boolean | null }).is_private;
+        const visRow = vis.data as {
+          is_private: boolean | null;
+          moderation_locked: boolean | null;
+          moderation_reason: string | null;
+        };
+        data.is_private = !!visRow.is_private;
+        data.moderation_locked = !!visRow.moderation_locked;
+        data.moderation_reason = visRow.moderation_reason;
       }
       if (!data) { setMissing(true); setLoading(false); return; }
       // Private posts are for their author alone on the public page.
@@ -584,6 +594,8 @@ function PostPage() {
             postId={post.id}
             slug={slug}
             isPrivate={post.is_private}
+            locked={!!post.moderation_locked}
+            moderationReason={post.moderation_reason}
             onPrivacyChange={handlePrivacyChange}
           />
         </div>
