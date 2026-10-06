@@ -408,6 +408,40 @@ export const adminDeletePost = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Take a post out of public view without destroying the author's work.
+ *
+ * is_private hides it from the feed, search, the sitemap and every other
+ * public surface, and the public article page stops rendering it for anyone
+ * but its author — so search engines can no longer read or index it. The
+ * content stays in the database, so the author keeps their work and an admin
+ * can restore it with one click.
+ */
+export const adminSetPostVisibility = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    postId: z.string().uuid(),
+    isPrivate: z.boolean(),
+    reason: z.string().max(2000).optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("posts")
+      .update({ is_private: data.isPrivate })
+      .eq("id", data.postId);
+    if (error) throw error;
+    await logAction(
+      context.userId,
+      data.isPrivate ? "post_made_private" : "post_made_public",
+      "post",
+      data.postId,
+      data.reason ?? null,
+    );
+    return { ok: true };
+  });
+
 export const listAllNotesForMod = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
