@@ -51,6 +51,12 @@ export const Route = createFileRoute("/post/$slug")({
     return {
       meta: [
         { title },
+        // A private or unpublished post has no public page: keep the empty
+        // shell out of the index entirely (it is the page a takedown leaves
+        // behind, and Google otherwise reports it as a soft 404).
+        ...(loaderData?.unavailable
+          ? [{ name: "robots", content: "noindex, nofollow" }]
+          : []),
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },

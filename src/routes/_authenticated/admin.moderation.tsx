@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminResolveReport } from "@/lib/admin.functions";
+import {
+  adminDeletePost,
+  adminResolveReport,
+  adminSetPostVisibility,
+  listAllPostsForMod,
+} from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -103,8 +108,12 @@ function StateBadge({ state, score }: { state: string | null; score: number | nu
 
 function ModerationPage() {
   const resolveFn = useServerFn(adminResolveReport);
+  const setVisibilityFn = useServerFn(adminSetPostVisibility);
+  const deletePostFn = useServerFn(adminDeletePost);
+  const listPostsFn = useServerFn(listAllPostsForMod);
   const hiddenQ = useQuery({ queryKey: ["admin", "moderation", "hidden"], queryFn: loadHidden });
   const reportedQ = useQuery({ queryKey: ["admin", "moderation", "reported"], queryFn: loadReported });
+  const postsQ = useQuery({ queryKey: ["admin", "moderation", "posts"], queryFn: () => listPostsFn() });
 
   async function setHidden(commentId: string, hide: boolean) {
     const { error } = await supabase.from("comments").update({ is_hidden: hide }).eq("id", commentId);
@@ -120,6 +129,35 @@ function ModerationPage() {
     await Promise.all([hiddenQ.refetch(), reportedQ.refetch()]);
   }
 
+  // Preferred takedown for spam and promotional posts: hide it, keep the work.
+  async function setPostVisibility(postId: string, isPrivate: boolean) {
+    const reason = window.prompt(
+      isPrivate
+        ? "Reason (saved in the moderation log). The post leaves the feed, search and Google; the author keeps it."
+        : "Reason for making this post public again?",
+      isPrivate ? "Promotional/SEO content — Terms section 6" : "",
+    );
+    if (reason === null) return;
+    try {
+      await setVisibilityFn({ data: { postId, isPrivate, reason } });
+      toast.success(isPrivate ? "Post is now private" : "Post is public again");
+      await postsQ.refetch();
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed");
+    }
+  }
+
+  async function removePost(postId: string) {
+    if (!window.confirm("Delete this post permanently? The author loses it — prefer Make private.")) return;
+    try {
+      await deletePostFn({ data: { postId } });
+      toast.success("Post deleted");
+      await postsQ.refetch();
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed");
+    }
+  }
+
   async function resolve(reportId: string, status: string) {
     try {
       await resolveFn({ data: { reportId, status } });
@@ -132,6 +170,54 @@ function ModerationPage() {
 
   return (
     <div className="space-y-8">
+      <div className="space-y-3">
+        <h2 className="font-display text-lg font-semibold">
+          Posts ({postsQ.data?.length ?? 0})
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Take spam, promotional or SEO posts out of public view without destroying the author's
+          work. A private post leaves the feed, search and the sitemap, and its page stops rendering
+          for anyone but its author — search engines can no longer read or index it. Prefer this over
+          Delete.
+        </p>
+        {postsQ.isLoading && <div className="text-sm text-muted-foreground">Loading...</div>}
+        {postsQ.error && <div className="text-sm text-destructive">{(postsQ.error as Error).message}</div>}
+        <ul className="space-y-2">
+          {(postsQ.data ?? []).map((p) => (
+            <li key={p.id} className="rounded-md border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-medium">{p.title}</div>
+                <Badge variant={p.is_private ? "secondary" : "outline"}>
+                  {p.is_private ? "private" : "public"}
+                </Badge>
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                /post/{p.slug} · created {new Date(p.created_at).toLocaleString()}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {p.is_private ? (
+                  <Button size="sm" variant="outline" onClick={() => setPostVisibility(p.id, false)}>
+                    Make public
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => setPostVisibility(p.id, true)}>
+                    Make private
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => removePost(p.id)}
+                >
+                  Delete
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className="space-y-3">
         <h2 className="font-display text-lg font-semibold">
           Hidden comments ({hiddenQ.data?.length ?? 0})
