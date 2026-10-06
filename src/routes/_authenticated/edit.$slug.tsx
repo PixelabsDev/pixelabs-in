@@ -49,6 +49,9 @@ function EditPost() {
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [isPrivate, setIsPrivate] = useState(false);
   const [wasPrivate, setWasPrivate] = useState(false);
+  // Set by a moderator: the post stays private until an admin lifts it.
+  const [locked, setLocked] = useState(false);
+  const [moderationReason, setModerationReason] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -76,7 +79,7 @@ function EditPost() {
     (async () => {
       const [{ data: post }, { data: cats }, { data: u }] = await Promise.all([
         supabase.from("posts")
-          .select("id, author_id, title, excerpt, content, cover_image_url, cover_image_ai, category_id, is_private")
+          .select("id, author_id, title, excerpt, content, cover_image_url, cover_image_ai, category_id, is_private, moderation_locked, moderation_reason")
           .eq("slug", slug).maybeSingle(),
         supabase.from("categories").select("id, name").order("name"),
         supabase.auth.getUser(),
@@ -102,6 +105,8 @@ function EditPost() {
       setCategoryId(post.category_id ?? undefined);
       setIsPrivate(post.is_private ?? false);
       setWasPrivate(post.is_private ?? false);
+      setLocked(!!(post as { moderation_locked?: boolean | null }).moderation_locked);
+      setModerationReason((post as { moderation_reason?: string | null }).moderation_reason ?? null);
       setCategories(cats ?? []);
       setLoading(false);
     })();
@@ -202,7 +207,9 @@ function EditPost() {
       cover_image_url: cover.trim() || null,
       cover_image_ai: cover.trim() ? coverAi === "yes" : false,
       category_id: categoryId || null,
-      is_private: isPrivate,
+      // A moderation takedown cannot be undone from here — a restrictive RLS
+      // policy refuses it server-side too, so this is not the only guard.
+      is_private: locked ? true : isPrivate,
     }).eq("id", postId);
     if (error) {
       setBusy(false);
@@ -211,7 +218,7 @@ function EditPost() {
     try { localStorage.removeItem(`pixelabs:edit-autosave:${slug}`); } catch { /* ignore */ }
     // Fire-and-forget: refresh the Cloudflare D1 edge cache for this article.
     syncPost(slug);
-    if (wasPrivate && !isPrivate) {
+    if (wasPrivate && !isPrivate && !locked) {
       try {
         await notifyPublishedContent({ data: { kind: "post", id: postId } });
       } catch (notificationError) {
@@ -334,12 +341,29 @@ function EditPost() {
           <HtmlEditor value={content} onChange={setContent} cover={cover} />
         )}
 
+        {locked && (
+          <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
+            <div className="font-medium">A moderator set this post to private.</div>
+            {moderationReason && (
+              <div className="mt-1 text-muted-foreground">Reason: {moderationReason}</div>
+            )}
+            <div className="mt-1 text-muted-foreground">
+              You can still edit it, but it stays private until a moderator restores it. To appeal,
+              email <strong>hello@pixelabs.in</strong> with this post's link.
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center justify-between rounded-md border border-border bg-card p-4">
           <div>
             <div className="text-sm font-medium">Private post</div>
-            <div className="text-xs text-muted-foreground">Only you will see this post.</div>
+            <div className="text-xs text-muted-foreground">
+              {locked
+                ? "Locked by moderation — cannot be made public from here."
+                : "Only you will see this post."}
+            </div>
           </div>
-          <Switch checked={isPrivate} onCheckedChange={setIsPrivate} />
+          <Switch checked={isPrivate} onCheckedChange={setIsPrivate} disabled={locked} />
         </div>
 
         <div className="flex justify-end gap-2">

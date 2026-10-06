@@ -102,7 +102,7 @@ async function loadReported(): Promise<ReportedComment[]> {
 async function loadPostsForMod() {
   const { data, error } = await supabase
     .from("posts")
-    .select("id, title, slug, author_id, published, is_private, created_at")
+    .select("id, title, slug, author_id, published, is_private, moderation_locked, created_at")
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw new Error(error.message);
@@ -168,7 +168,13 @@ function ModerationPage() {
     if (reason === null) return;
     const { error } = await supabase
       .from("posts")
-      .update({ is_private: isPrivate })
+      .update({
+        is_private: isPrivate,
+        // A takedown is a lock, not a suggestion: the author cannot flip it
+        // back (a restrictive RLS policy refuses it server-side too).
+        moderation_locked: isPrivate,
+        moderation_reason: isPrivate ? reason || null : null,
+      })
       .eq("id", postId);
     if (error) return toast.error(error.message);
     await logModeration(
@@ -216,9 +222,14 @@ function ModerationPage() {
             <li key={p.id} className="rounded-md border border-border bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-medium">{p.title}</div>
-                <Badge variant={p.is_private ? "secondary" : "outline"}>
-                  {p.is_private ? "private" : "public"}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {p.moderation_locked && (
+                    <Badge variant="destructive">locked by moderation</Badge>
+                  )}
+                  <Badge variant={p.is_private ? "secondary" : "outline"}>
+                    {p.is_private ? "private" : "public"}
+                  </Badge>
+                </div>
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
                 /post/{p.slug} · created {new Date(p.created_at).toLocaleString()}
