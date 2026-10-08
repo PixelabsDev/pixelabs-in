@@ -15,33 +15,18 @@ interface CommentRow {
   content: string;
   created_at: string;
   author_id: string;
+  /** Hidden rows are only returned to their author or an admin. */
+  is_hidden: boolean | null;
+  moderation_state: string | null;
+  moderation_score: number | null;
   author: { display_name: string | null; username: string | null; avatar_url: string | null } | null;
 }
 
-// Content-Moderation-Model (DistilBERT v3) on its own always-on host.
-// The previous host (Render free tier) slept when idle, so the first comment
-// after a quiet spell waited on a cold start. This one runs 24/7, so the call
-// is a plain round trip. Same API: POST {text} -> {score}.
-const MODERATION_URL = "https://moderation.pixelabs.in/moderate";
-
-async function looksToxic(text: string): Promise<boolean> {
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    const res = await fetch(MODERATION_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-      signal: ctrl.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return false; // fail-open: the database layer still checks
-    const data = await res.json();
-    return typeof data.score === "number" && data.score >= 0.9;
-  } catch {
-    return false; // fail-open: the database layer still checks
-  }
-}
+// Scoring is done by the database, synchronously, inside the INSERT trigger —
+// the verdict is already on the row we get back. That means a toxic comment is
+// never visible for even a moment, a clean one appears with no delay, and the
+// browser no longer has to reach the model itself (which used to fail open and
+// let a comment through before the sweep caught it).
 
 export function Comments({ postId }: { postId: string }) {
   const { user } = useAuth();
@@ -55,7 +40,7 @@ export function Comments({ postId }: { postId: string }) {
     setLoading(true);
     const { data, error } = await supabase
       .from("comments")
-      .select("id, content, created_at, author_id")
+      .select("id, content, created_at, author_id, is_hidden, moderation_state, moderation_score")
       .eq("post_id", postId)
       .order("created_at", { ascending: false });
     if (error) {
@@ -90,18 +75,22 @@ export function Comments({ postId }: { postId: string }) {
     if (!text) return;
     if (text.length > 2000) return toast.error("Comment too long");
     setSubmitting(true);
-    if (await looksToxic(text)) {
-      setSubmitting(false);
-      return toast.error(
-        "Comment blocked: auto-moderation flagged this as toxic. Please rephrase.",
-      );
-    }
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("comments")
-      .insert({ post_id: postId, author_id: user.id, content: text });
+      .insert({ post_id: postId, author_id: user.id, content: text })
+      .select("id, is_hidden, moderation_state, moderation_score")
+      .single();
     setSubmitting(false);
     if (error) return toast.error(error.message);
     setContent("");
+    const row = data as { is_hidden: boolean | null } | null;
+    if (row?.is_hidden) {
+      toast.error(
+        "Your comment was hidden by auto-moderation — it was flagged as toxic or abusive. Only you can see it.",
+      );
+    } else {
+      toast.success("Comment posted");
+    }
     load();
   }
 
@@ -162,7 +151,31 @@ export function Comments({ postId }: { postId: string }) {
         </p>
       )}
       {comments.map((c) => (
-        <div key={c.id} className="mb-4 rounded-xl border border-border bg-card p-4">
+        <div
+          key={c.id}
+          className={`mb-4 rounded-xl border bg-card p-4 ${
+            c.is_hidden ? "border-destructive/40" : "border-border"
+          }`}
+        >
+          {c.is_hidden && (
+            <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
+              <div className="font-medium text-destructive">
+                Hidden from other readers — auto-moderation flagged this comment.
+              </div>
+              <div className="mt-1 text-muted-foreground">
+                Reason: toxic or abusive language
+                {typeof c.moderation_score === "number"
+                  ? ` (score ${c.moderation_score.toFixed(2)}, threshold 0.90)`
+                  : ""}
+                . It is visible only to you. If you think this is a mistake, email{" "}
+                <strong>hello@pixelabs.in</strong> — see our{" "}
+                <Link to="/guidelines" className="underline hover:text-foreground">
+                  Community Guidelines
+                </Link>
+                .
+              </div>
+            </div>
+          )}
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5 text-sm">
               {c.author?.username ? (
