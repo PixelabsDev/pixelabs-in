@@ -18,8 +18,11 @@ interface CommentRow {
   author: { display_name: string | null; username: string | null; avatar_url: string | null } | null;
 }
 
-// Content-Moderation-Model (own FastAPI service on Render). Direct call, no relay.
-const MODERATION_URL = "https://content-moderation-model.onrender.com/moderate";
+// Content-Moderation-Model (DistilBERT v3) on its own always-on host.
+// The previous host (Render free tier) slept when idle, so the first comment
+// after a quiet spell waited on a cold start. This one runs 24/7, so the call
+// is a plain round trip. Same API: POST {text} -> {score}.
+const MODERATION_URL = "https://moderation.pixelabs.in/moderate";
 
 async function looksToxic(text: string): Promise<boolean> {
   try {
