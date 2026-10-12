@@ -1,14 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { useEffect } from "react";
-import { Heart, MessageCircle, UserPlus, Repeat2, MessageSquare } from "lucide-react";
+import { Heart, MessageCircle, UserPlus, Repeat2, MessageSquare, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/useAuth";
 import { Button } from "@/components/ui/button";
 import type { FeedAuthor } from "@/lib/feed";
 import { PushToggle } from "@/components/PushPrompt";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/notifications")({
   head: () => ({
@@ -108,6 +109,19 @@ function NotificationsPage() {
     enabled: !!user,
   });
 
+  const dismiss = useMutation({
+    mutationFn: async (notificationId: string) => {
+      const { error } = await supabase
+        .from("notifications")
+        .delete()
+        .eq("id", notificationId)
+        .eq("user_id", user!.id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["activity", user?.id] }),
+    onError: () => toast.error("Could not remove this notification. Please try again."),
+  });
+
   useEffect(() => {
     if (!user) return;
 
@@ -159,9 +173,9 @@ function NotificationsPage() {
         )}
         {activity.data?.map((a) => {
           const Icon = ICONS[a.kind];
-          const row = (
-            <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3.5 transition-colors hover:bg-muted/50">
-              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          const content = (
+            <>
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <Avatar profile={a.actor} className="h-8 w-8 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm">
@@ -175,29 +189,44 @@ function NotificationsPage() {
                   {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}
                 </p>
               </div>
+            </>
+          );
+          const linkClass = "flex min-w-0 flex-1 items-start gap-3 rounded-xl p-1";
+          return (
+            <div
+              key={a.id}
+              className="flex items-center gap-2 rounded-2xl border border-border bg-card p-2.5 transition-colors hover:bg-muted/50"
+            >
+              {a.noteId ? (
+                <Link to="/note/$id" params={{ id: a.noteId }} className={linkClass}>
+                  {content}
+                </Link>
+              ) : a.actor?.username ? (
+                <Link
+                  to="/u/$username"
+                  params={{ username: a.actor.username }}
+                  search={{ tab: undefined }}
+                  className={linkClass}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <div className={linkClass}>{content}</div>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
+                aria-label={`Remove notification from ${a.actor?.display_name ?? "Someone"}`}
+                title="Remove notification"
+                disabled={dismiss.isPending}
+                onClick={() => dismiss.mutate(a.id)}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </Button>
             </div>
           );
-          if (a.noteId) {
-            return (
-              <Link key={a.id} to="/note/$id" params={{ id: a.noteId }} className="block">
-                {row}
-              </Link>
-            );
-          }
-          if (a.actor?.username) {
-            return (
-              <Link
-                key={a.id}
-                to="/u/$username"
-                params={{ username: a.actor.username }}
-                search={{ tab: undefined }}
-                className="block"
-              >
-                {row}
-              </Link>
-            );
-          }
-          return <div key={a.id}>{row}</div>;
         })}
       </div>
     </div>
