@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AtSign, Check, Copy, UserRoundSearch } from "lucide-react";
 import { toast } from "sonner";
-import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FollowButton } from "@/components/FollowButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -112,7 +111,7 @@ function PeoplePage() {
   });
 
   return (
-    <AppShell>
+    <>
       <h1 className="font-display text-2xl font-semibold tracking-tight">Find people</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Enter someone&apos;s user ID (@handle) or name to follow or unfollow them — no need to wait
@@ -182,6 +181,6 @@ function PeoplePage() {
             ))}
           </div>
         ))}
-    </AppShell>
+    </>
   );
 }

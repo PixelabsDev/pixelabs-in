@@ -23,7 +23,6 @@ import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
 import { fetchPostText } from "@/lib/content";
 import { SourceBadge } from "@/components/SourceBadge";
-import { AppShell } from "@/components/shell/AppShell";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
@@ -478,7 +477,7 @@ function PostPage() {
   if (loading) {
     if (ssrContent) {
       return (
-        <AppShell>
+        <>
           <article className="px-5 pb-24 pt-6 sm:px-6">
             <header className="mt-6">
               <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
@@ -504,13 +503,13 @@ function PostPage() {
             </div>
             <ReferencesList content={ssrContent} />
           </article>
-        </AppShell>
+        </>
       );
     }
     return (
-      <AppShell>
+      <>
         <div className="py-24 text-center text-sm text-muted-foreground">Loading...</div>
-      </AppShell>
+      </>
     );
   }
   if (missing) throw notFound();
@@ -537,7 +536,7 @@ function PostPage() {
   };
 
   return (
-    <AppShell>
+    <>
       <article className="px-5 pb-24 pt-6 sm:px-6">
         <ReadingProgress />
         <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">
@@ -663,6 +662,6 @@ function PostPage() {
           </div>
         </div>
       )}
-    </AppShell>
+    </>
   );
 }

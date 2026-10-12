@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AppShell } from "@/components/shell/AppShell";
 import { FeedCard } from "@/components/FeedCard";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -127,19 +126,19 @@ function BookmarksPage() {
 
   if (!loading && !user) {
     return (
-      <AppShell>
+      <>
         <div className="rounded-2xl border border-border bg-card p-8 text-center">
           <p className="text-sm text-muted-foreground">Sign in to see your bookmarks.</p>
           <Button asChild className="mt-3 rounded-xl">
             <Link to="/auth">Sign in</Link>
           </Button>
         </div>
-      </AppShell>
+      </>
     );
   }
 
   return (
-    <AppShell>
+    <>
       <h1 className="mb-4 font-display text-2xl font-semibold tracking-tight">Bookmarks</h1>
       <div className="space-y-3">
         {bookmarks.isPending &&
@@ -155,6 +154,6 @@ function BookmarksPage() {
           <FeedCard key={`${item.kind}-${item.id}`} item={item} />
         ))}
       </div>
-    </AppShell>
+    </>
   );
 }

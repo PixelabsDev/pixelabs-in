@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { AppShell } from "@/components/shell/AppShell";
 import { Composer } from "@/components/Composer";
 import { OwnerMenu } from "@/components/OwnerMenu";
 import { FeedActions } from "@/components/FeedActions";
@@ -130,7 +129,7 @@ function NotePage() {
   }
 
   return (
-    <AppShell>
+    <>
       <Link
         to="/"
         className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -193,6 +192,6 @@ function NotePage() {
           </div>
         </>
       )}
-    </AppShell>
+    </>
   );
 }

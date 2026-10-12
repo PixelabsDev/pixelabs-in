@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { AppShell } from "@/components/shell/AppShell";
 import { FeedCard } from "@/components/FeedCard";
 import { Input } from "@/components/ui/input";
 import { fetchCategories, fetchFeed, fetchTrendingCategories } from "@/lib/feed";
@@ -50,7 +49,7 @@ function ExplorePage() {
   });
 
   return (
-    <AppShell>
+    <>
       <header className="mb-4">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Explore</h1>
         <div className="relative mt-3">
@@ -112,6 +111,6 @@ function ExplorePage() {
           <FeedCard key={`${item.kind}-${item.id}`} item={item} />
         ))}
       </div>
-    </AppShell>
+    </>
   );
 }

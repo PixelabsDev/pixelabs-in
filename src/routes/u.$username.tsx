@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { CalendarDays, Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
 import { FollowButton } from "@/components/FollowButton";
@@ -129,29 +128,29 @@ function PublicProfilePage() {
 
   if (profile.isPending) {
     return (
-      <AppShell>
+      <>
         <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />
-      </AppShell>
+      </>
     );
   }
 
   if (!profile.data) {
     return (
-      <AppShell>
+      <>
         <div className="rounded-2xl border border-border bg-card p-10 text-center">
           <h1 className="font-display text-xl font-semibold">Profile not found</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             No one on Pixelabs.in uses @{username}.
           </p>
         </div>
-      </AppShell>
+      </>
     );
   }
 
   const p = profile.data;
 
   return (
-    <AppShell>
+    <>
       <header className="rounded-2xl border border-border bg-card p-5">
         <div className="flex items-start gap-4">
           <Avatar profile={p} className="h-16 w-16" />
@@ -272,6 +271,6 @@ function PublicProfilePage() {
           </>
         )}
       </div>
-    </AppShell>
+    </>
   );
 }

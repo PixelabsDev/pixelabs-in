@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AppShell } from "@/components/shell/AppShell";
 import { FeedCard } from "@/components/FeedCard";
 import { fetchCategories, fetchFeed } from "@/lib/feed";
 
@@ -33,7 +32,7 @@ function ArticlesPage() {
   });
 
   return (
-    <AppShell>
+    <>
       <header className="mb-4">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Articles</h1>
         <p className="mt-1 text-sm text-muted-foreground">Long-form reads from the community.</p>
@@ -52,6 +51,6 @@ function ArticlesPage() {
           <FeedCard key={item.id} item={item} />
         ))}
       </div>
-    </AppShell>
+    </>
   );
 }

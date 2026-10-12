@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Lock, MessagesSquare } from "lucide-react";
-import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { listConversations, listMessageablePeople } from "@/lib/messages-api";
@@ -57,7 +56,7 @@ function MessagesPage() {
   const people = useQuery({ queryKey: ["dm", "people"], queryFn: () => listMessageablePeople() });
 
   return (
-    <AppShell>
+    <>
       <header className="mb-4">
         <h1 className="font-display text-xl font-semibold tracking-tight">Messages</h1>
         <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -133,6 +132,6 @@ function MessagesPage() {
           ))}
         </div>
       </section>
-    </AppShell>
+    </>
   );
 }

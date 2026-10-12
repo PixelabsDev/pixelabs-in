@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
-import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
 import { FollowButton } from "@/components/FollowButton";
@@ -74,7 +73,7 @@ function SearchPage() {
   ];
 
   return (
-    <AppShell>
+    <>
       <h1 className="font-display text-2xl font-semibold tracking-tight">Search</h1>
       <div className="relative mt-3">
         <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -163,6 +162,6 @@ function SearchPage() {
           </section>
         </div>
       )}
-    </AppShell>
+    </>
   );
 }
