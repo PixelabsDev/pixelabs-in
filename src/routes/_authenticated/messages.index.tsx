@@ -14,7 +14,10 @@ export const Route = createFileRoute("/_authenticated/messages/")({
   head: () => ({
     meta: [
       { title: "Messages — Pixelabs.in" },
-      { name: "description", content: "Private encrypted messages with people you follow each other on Pixelabs.in." },
+      {
+        name: "description",
+        content: "Private encrypted messages with people you follow each other on Pixelabs.in.",
+      },
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Messages — Pixelabs.in" },
       { property: "og:description", content: "Private encrypted conversations on Pixelabs.in." },
@@ -27,7 +30,10 @@ export const Route = createFileRoute("/_authenticated/messages/")({
 
 function MessagesPage() {
   useDmIdentity();
-  const conversations = useQuery({ queryKey: ["dm", "conversations"], queryFn: () => listConversations() });
+  const conversations = useQuery({
+    queryKey: ["dm", "conversations"],
+    queryFn: () => listConversations(),
+  });
   const [previews, setPreviews] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
@@ -55,12 +61,15 @@ function MessagesPage() {
       <header className="mb-4">
         <h1 className="font-display text-xl font-semibold tracking-tight">Messages</h1>
         <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Lock className="h-3.5 w-3.5" /> End-to-end encrypted on your devices · only with people you follow each other
+          <Lock className="h-3.5 w-3.5" /> End-to-end encrypted on your devices · only with people
+          you follow each other
         </p>
       </header>
 
       <section className="space-y-2">
-        {conversations.isPending && <div className="h-20 animate-pulse rounded-2xl border border-border bg-card" />}
+        {conversations.isPending && (
+          <div className="h-20 animate-pulse rounded-2xl border border-border bg-card" />
+        )}
         {conversations.data?.length === 0 && (
           <p className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
             No conversations yet.

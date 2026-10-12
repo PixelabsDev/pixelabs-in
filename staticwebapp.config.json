@@ -1,22 +1,16 @@
 {
   "routes": [
-    { "route": "/_serverFn/*", "rewrite": "/api/server" },
-    { "route": "/api/media/*", "rewrite": "/api/server" },
-    { "route": "/api/public/*", "rewrite": "/api/server" },
-    { "route": "/lovable/*", "rewrite": "/api/server" },
-    { "route": "/mcp", "rewrite": "/api/server" },
-    { "route": "/.mcp/*", "rewrite": "/api/server" },
-    { "route": "/index.html", "redirect": "/" },
-    { "route": "/", "rewrite": "/api/server" }
+    {
+      "route": "/index.html",
+      "redirect": "/"
+    },
+    {
+      "route": "/",
+      "rewrite": "/api/server"
+    }
   ],
-  "globalHeaders": {
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self)"
-  },
   "platform": {
-    "apiRuntime": "node:22"
+    "apiRuntime": "node:20"
   },
   "navigationFallback": {
     "rewrite": "/api/server"

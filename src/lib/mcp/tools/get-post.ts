@@ -15,11 +15,17 @@ export default defineTool({
     const supabase = supabaseForUser(ctx);
     const { data, error } = await supabase
       .from("posts")
-      .select("id, slug, title, excerpt, content, published, published_at, created_at, updated_at, author_id")
+      .select(
+        "id, slug, title, excerpt, content, published, published_at, created_at, updated_at, author_id",
+      )
       .eq("slug", slug)
       .maybeSingle();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    if (!data) return { content: [{ type: "text", text: `No post found for slug "${slug}"` }], isError: true };
+    if (!data)
+      return {
+        content: [{ type: "text", text: `No post found for slug "${slug}"` }],
+        isError: true,
+      };
     return {
       content: [{ type: "text", text: JSON.stringify(data) }],
       structuredContent: { post: data },

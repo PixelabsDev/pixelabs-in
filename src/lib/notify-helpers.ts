@@ -1,6 +1,9 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
 /** Shared helpers for notification server functions. */
 export async function actorName(
-  supabase: { from: (t: string) => any },
+  supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<{ name: string; avatar?: string; username?: string }> {
   const { data } = await supabase
@@ -14,4 +17,3 @@ export async function actorName(
     username: data?.username ?? undefined,
   };
 }
-

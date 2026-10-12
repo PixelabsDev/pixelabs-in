@@ -4,7 +4,6 @@ import { fetchLinkPreview } from "@/lib/link-preview.functions";
 
 export { firstUrl } from "@/lib/text";
 
-
 export function LinkPreview({ url }: { url: string }) {
   const { data } = useQuery({
     queryKey: ["link-preview", url],

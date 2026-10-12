@@ -28,7 +28,11 @@ async function timed(fn, ms = 5000) {
     return { ok: true, detail, ms: Date.now() - started };
   } catch (err) {
     const msg = err && err.message ? err.message : String(err);
-    return { ok: false, detail: msg === "The operation was aborted" ? "Timed out" : msg, ms: Date.now() - started };
+    return {
+      ok: false,
+      detail: msg === "The operation was aborted" ? "Timed out" : msg,
+      ms: Date.now() - started,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -154,8 +158,7 @@ export async function healthResponse(request, env, url) {
 
 function renderHtml(payload) {
   const ok = payload.status === "operational";
-  const color = (s) =>
-    s === "operational" ? "#22c55e" : s === "degraded" ? "#f59e0b" : "#ef4444";
+  const color = (s) => (s === "operational" ? "#22c55e" : s === "degraded" ? "#f59e0b" : "#ef4444");
 
   const rows = payload.checks
     .map(

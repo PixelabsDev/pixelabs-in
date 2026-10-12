@@ -26,7 +26,9 @@ function AuthCallbackPage() {
           }
         }
 
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (!session) {
           navigate({ to: "/auth", replace: true });
           return;
@@ -48,9 +50,9 @@ function AuthCallbackPage() {
           }
         }
         navigate({ to: "/", replace: true });
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("[AUTH CALLBACK] Unexpected error:", err);
-        setError(err?.message ?? "Authentication failed");
+        setError(err instanceof Error ? err.message : "Authentication failed");
         setTimeout(() => navigate({ to: "/auth" }), 3000);
       }
     };

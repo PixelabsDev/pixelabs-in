@@ -9,9 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/utils";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 
 const searchSchema = z.object({
@@ -27,19 +32,20 @@ export const Route = createFileRoute("/support/new")({
     ],
   }),
   component: NewTicket,
-  errorComponent: ({ error }) => <div className="p-6 text-sm text-destructive">{error.message}</div>,
+  errorComponent: ({ error }) => (
+    <div className="p-6 text-sm text-destructive">{error.message}</div>
+  ),
   notFoundComponent: () => <div className="p-6">Not found</div>,
 });
-
 
 function NewTicket() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { user, loading } = useAuth();
 
-  const [category, setCategory] = useState<"question"|"bug"|"pulse"|"data_deletion"|"other">(
-    search.category ?? "question",
-  );
+  const [category, setCategory] = useState<
+    "question" | "bug" | "pulse" | "data_deletion" | "other"
+  >(search.category ?? "question");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [isPublic, setIsPublic] = useState(false);
@@ -74,8 +80,8 @@ function NewTicket() {
       if (error) throw error;
       toast.success("Ticket created");
       navigate({ to: "/support/$id", params: { id: row.id } });
-    } catch (err: any) {
-      toast.error(err?.message ?? "Failed to create ticket");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Failed to create ticket"));
     } finally {
       tsRef.current?.reset();
       setBusy(false);
@@ -83,15 +89,22 @@ function NewTicket() {
   }
 
   if (loading) {
-    return <main className="mx-auto max-w-2xl px-5 py-10 text-sm text-muted-foreground">Loading…</main>;
+    return (
+      <main className="mx-auto max-w-2xl px-5 py-10 text-sm text-muted-foreground">Loading…</main>
+    );
   }
   if (!user) {
     return (
       <main className="mx-auto max-w-2xl px-5 py-10">
-        <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">← Back to support</Link>
+        <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">
+          ← Back to support
+        </Link>
         <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
         <p className="mt-4 text-sm text-muted-foreground">
-          <Link to="/auth" className="text-primary hover:underline">Sign in</Link> to create a support ticket.
+          <Link to="/auth" className="text-primary hover:underline">
+            Sign in
+          </Link>{" "}
+          to create a support ticket.
         </p>
       </main>
     );
@@ -99,14 +112,23 @@ function NewTicket() {
 
   return (
     <main className="mx-auto max-w-2xl px-5 py-10">
-      <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">← Back to support</Link>
+      <Link to="/support" className="text-xs text-muted-foreground hover:text-foreground">
+        ← Back to support
+      </Link>
       <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
 
       <form onSubmit={submit} className="mt-6 space-y-5">
         <div className="space-y-1.5">
           <Label>Category</Label>
-          <Select value={category} onValueChange={(v) => setCategory(v as any)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+          <Select
+            value={category}
+            onValueChange={(v) =>
+              setCategory(v as Exclude<z.infer<typeof searchSchema>["category"], undefined>)
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="question">Question</SelectItem>
               <SelectItem value="bug">Bug report</SelectItem>
@@ -119,19 +141,36 @@ function NewTicket() {
 
         <div className="space-y-1.5">
           <Label htmlFor="title">Subject</Label>
-          <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required minLength={3} maxLength={200} />
+          <Input
+            id="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            minLength={3}
+            maxLength={200}
+          />
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="body">Details</Label>
-          <Textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} required minLength={1} maxLength={5000} rows={8} />
+          <Textarea
+            id="body"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            required
+            minLength={1}
+            maxLength={5000}
+            rows={8}
+          />
         </div>
 
         {canBePublic ? (
           <div className="flex items-center justify-between rounded-md border border-border bg-card p-4">
             <div>
               <div className="text-sm font-medium">Make this ticket public</div>
-              <div className="text-xs text-muted-foreground">Anyone can read it. Helps the community find answers.</div>
+              <div className="text-xs text-muted-foreground">
+                Anyone can read it. Helps the community find answers.
+              </div>
             </div>
             <Switch checked={isPublic} onCheckedChange={setIsPublic} />
           </div>
@@ -143,7 +182,9 @@ function NewTicket() {
 
         <TurnstileWidget onToken={setTsToken} handleRef={tsRef} className="min-h-[65px]" />
 
-        <Button type="submit" disabled={busy || !tsToken}>{busy ? "Submitting…" : "Submit ticket"}</Button>
+        <Button type="submit" disabled={busy || !tsToken}>
+          {busy ? "Submitting…" : "Submit ticket"}
+        </Button>
       </form>
     </main>
   );

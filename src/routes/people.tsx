@@ -20,9 +20,16 @@ export const Route = createFileRoute("/people")({
   head: () => ({
     meta: [
       { title: "Find people by user ID — Pixelabs.in" },
-      { name: "description", content: "Search any Pixelabs.in member by their @user ID and follow or unfollow them instantly." },
+      {
+        name: "description",
+        content:
+          "Search any Pixelabs.in member by their @user ID and follow or unfollow them instantly.",
+      },
       { property: "og:title", content: "Find people by user ID — Pixelabs.in" },
-      { property: "og:description", content: "Know someone's user ID? Search them on Pixelabs.in and follow with one tap." },
+      {
+        property: "og:description",
+        content: "Know someone's user ID? Search them on Pixelabs.in and follow with one tap.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -64,10 +71,18 @@ function MyHandleCard() {
     <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-muted/40 p-3.5">
       <AtSign className="h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
-        <p className="text-xs text-muted-foreground">Your user ID — share it so others can find you</p>
+        <p className="text-xs text-muted-foreground">
+          Your user ID — share it so others can find you
+        </p>
         <p className="truncate text-sm font-semibold">@{me.data}</p>
       </div>
-      <Button type="button" size="sm" variant="outline" className="shrink-0 gap-1.5 rounded-full" onClick={copy}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="shrink-0 gap-1.5 rounded-full"
+        onClick={copy}
+      >
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
         {copied ? "Copied" : "Copy"}
       </Button>
@@ -100,7 +115,8 @@ function PeoplePage() {
     <AppShell>
       <h1 className="font-display text-2xl font-semibold tracking-tight">Find people</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Enter someone&apos;s user ID (@handle) or name to follow or unfollow them — no need to wait for a post.
+        Enter someone&apos;s user ID (@handle) or name to follow or unfollow them — no need to wait
+        for a post.
       </p>
 
       <div className="relative mt-4">
@@ -131,15 +147,19 @@ function PeoplePage() {
         </div>
       )}
 
-      {q && results.data && (
-        results.data.length === 0 ? (
+      {q &&
+        results.data &&
+        (results.data.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
             No one found for “{q}”.
           </p>
         ) : (
           <div className="mt-4 space-y-2">
             {results.data.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5">
+              <div
+                key={p.id}
+                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5"
+              >
                 <Avatar profile={p} className="h-10 w-10" />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1 truncate text-sm font-semibold">
@@ -161,8 +181,7 @@ function PeoplePage() {
               </div>
             ))}
           </div>
-        )
-      )}
+        ))}
     </AppShell>
   );
 }

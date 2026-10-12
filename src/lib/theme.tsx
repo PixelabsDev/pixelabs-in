@@ -32,7 +32,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return (localStorage.getItem(STORAGE_KEY) as Theme | null) ?? "system";
   });
   const [resolved, setResolved] = useState<"light" | "dark">(() =>
-    typeof window === "undefined" ? "light" : applyTheme((localStorage.getItem(STORAGE_KEY) as Theme) ?? "system"),
+    typeof window === "undefined"
+      ? "light"
+      : applyTheme((localStorage.getItem(STORAGE_KEY) as Theme) ?? "system"),
   );
 
   useEffect(() => {

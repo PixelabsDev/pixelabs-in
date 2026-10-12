@@ -13,13 +13,17 @@ export interface PollOption {
 
 async function fetchPoll(noteId: string, uid: string | null) {
   const [options, votes] = await Promise.all([
-    supabase.from("poll_options").select("id, label, position").eq("note_id", noteId).order("position"),
+    supabase
+      .from("poll_options")
+      .select("id, label, position")
+      .eq("note_id", noteId)
+      .order("position"),
     supabase.from("poll_votes").select("option_id, user_id").eq("note_id", noteId),
   ]);
   const rows = (options.data ?? []) as PollOption[];
   const tally = new Map<string, number>();
   (votes.data ?? []).forEach((v) => tally.set(v.option_id, (tally.get(v.option_id) ?? 0) + 1));
-  const mine = uid ? (votes.data ?? []).find((v) => v.user_id === uid)?.option_id ?? null : null;
+  const mine = uid ? ((votes.data ?? []).find((v) => v.user_id === uid)?.option_id ?? null) : null;
   return {
     options: rows,
     counts: tally,
@@ -90,7 +94,11 @@ export function Poll({ noteId }: { noteId: string }) {
               ) : mine ? (
                 <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
               ) : null}
-              <span className={mine ? "min-w-0 flex-1 truncate font-semibold" : "min-w-0 flex-1 truncate"}>
+              <span
+                className={
+                  mine ? "min-w-0 flex-1 truncate font-semibold" : "min-w-0 flex-1 truncate"
+                }
+              >
                 {o.label}
               </span>
               {revealed && <span className="shrink-0 text-xs text-muted-foreground">{pct}%</span>}

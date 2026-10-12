@@ -10,7 +10,11 @@ export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
       { title: "Reset password — Pixelabs.in" },
-      { name: "description", content: "Set a new password for your Pixelabs.in account. Open this page from the reset link sent to your email." },
+      {
+        name: "description",
+        content:
+          "Set a new password for your Pixelabs.in account. Open this page from the reset link sent to your email.",
+      },
       { property: "og:title", content: "Reset password — Pixelabs.in" },
       { property: "og:description", content: "Set a new password for your Pixelabs.in account." },
       { property: "og:url", content: "https://www.pixelabs.in/reset-password" },
@@ -63,15 +67,17 @@ function ResetPasswordPage() {
       }
       if (!data.session) {
         setReady(false);
-        toast.error("Your reset link session expired. Open the reset email link again, or request a new reset email.");
+        toast.error(
+          "Your reset link session expired. Open the reset email link again, or request a new reset email.",
+        );
         return;
       }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       toast.success("Password updated. You're signed in.");
       navigate({ to: "/", replace: true });
-    } catch (err: any) {
-      toast.error(err?.message ?? "Could not update password");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Could not update password");
     } finally {
       setBusy(false);
     }
@@ -79,7 +85,9 @@ function ResetPasswordPage() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col px-5 py-16">
-      <Link to="/auth" className="text-xs text-muted-foreground hover:text-foreground">← Back to sign in</Link>
+      <Link to="/auth" className="text-xs text-muted-foreground hover:text-foreground">
+        ← Back to sign in
+      </Link>
       <div className="mt-6">
         <h1 className="font-display text-3xl font-semibold tracking-tight">Set a new password</h1>
         <p className="mt-2 text-sm text-muted-foreground">

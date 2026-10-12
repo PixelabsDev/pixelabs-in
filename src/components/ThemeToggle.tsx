@@ -26,9 +26,11 @@ export function ThemeToggle() {
 
   const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
   const label =
-    theme === "light" ? "Light theme (click for dark)"
-    : theme === "dark" ? "Dark theme (click for system)"
-    : "System theme (click for light)";
+    theme === "light"
+      ? "Light theme (click for dark)"
+      : theme === "dark"
+        ? "Dark theme (click for system)"
+        : "System theme (click for light)";
 
   return (
     <Button

@@ -57,11 +57,14 @@ export function ReportDialog({ targetType, targetId, targetLabel }: Props) {
       target_type: targetType,
       target_id: targetId ?? null,
       reason,
-      details: [
-        details.trim(),
-        targetLabel ? `Ref: ${targetLabel}` : null,
-        typeof window !== "undefined" ? `URL: ${window.location.href}` : null,
-      ].filter(Boolean).join("\n\n") || null,
+      details:
+        [
+          details.trim(),
+          targetLabel ? `Ref: ${targetLabel}` : null,
+          typeof window !== "undefined" ? `URL: ${window.location.href}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n\n") || null,
     });
     setBusy(false);
     if (error) return toast.error(error.message);
@@ -80,18 +83,20 @@ export function ReportDialog({ targetType, targetId, targetLabel }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Report this {targetType}</DialogTitle>
-          <DialogDescription>
-            Tell us what's wrong. We review every report.
-          </DialogDescription>
+          <DialogDescription>Tell us what's wrong. We review every report.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Reason</Label>
             <Select value={reason} onValueChange={setReason}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {REASONS.map((r) => (
-                  <SelectItem key={r} value={r}>{r}</SelectItem>
+                  <SelectItem key={r} value={r}>
+                    {r}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -109,7 +114,9 @@ export function ReportDialog({ targetType, targetId, targetLabel }: Props) {
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
           <Button onClick={submit} disabled={busy}>
             {busy ? "Sending…" : "Submit report"}
           </Button>

@@ -8,11 +8,9 @@ import type { Database } from "@/integrations/supabase/types";
 const CATEGORIES = ["question", "bug", "pulse", "data_deletion", "other"] as const;
 
 function publicClient() {
-  return createClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
-  );
+  return createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
 }
 
 // Public list of public tickets (anon-readable)
@@ -120,10 +118,14 @@ export const createTicket = createServerFn({ method: "POST" })
 
 export const replyToTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    ticketId: z.string().uuid(),
-    body: z.string().trim().min(1).max(5000),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        ticketId: z.string().uuid(),
+        body: z.string().trim().min(1).max(5000),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("support_ticket_replies").insert({
       ticket_id: data.ticketId,
@@ -143,10 +145,14 @@ export const replyToTicket = createServerFn({ method: "POST" })
 
 export const setTicketPublic = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    ticketId: z.string().uuid(),
-    isPublic: z.boolean(),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        ticketId: z.string().uuid(),
+        isPublic: z.boolean(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("support_tickets")

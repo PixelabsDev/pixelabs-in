@@ -112,14 +112,21 @@ function NewPost() {
       const raw = localStorage.getItem("pixelabs:new-post-autosave");
       if (!raw) return;
       const saved = JSON.parse(raw) as Partial<{
-        title: string; content: string; excerpt: string; cover: string;
-        categoryId: string; coverAi: "yes" | "no";
+        title: string;
+        content: string;
+        excerpt: string;
+        cover: string;
+        categoryId: string;
+        coverAi: "yes" | "no";
       }>;
       const meaningful =
-        ((saved.content ?? "") !== MD_STARTER && (saved.content ?? "") !== HTML_STARTER && !!(saved.content ?? "").trim()) ||
+        ((saved.content ?? "") !== MD_STARTER &&
+          (saved.content ?? "") !== HTML_STARTER &&
+          !!(saved.content ?? "").trim()) ||
         (saved.title ?? "").trim().length > 0;
       if (!meaningful) return;
-      if (!window.confirm("An auto-saved draft of your last article was found. Restore it?")) return;
+      if (!window.confirm("An auto-saved draft of your last article was found. Restore it?"))
+        return;
       setTitle(saved.title ?? "");
       setContent(saved.content ?? MD_STARTER);
       setExcerpt(saved.excerpt ?? "");
@@ -127,7 +134,9 @@ function NewPost() {
       setCategoryId(saved.categoryId ?? undefined);
       setCoverAi(saved.coverAi ?? null);
       toast.success("Draft restored");
-    } catch { /* storage blocked */ }
+    } catch {
+      /* storage blocked */
+    }
   }, []);
 
   // Auto-save every 10s and when the app goes to the background.
@@ -142,9 +151,13 @@ function NewPost() {
           "pixelabs:new-post-autosave",
           JSON.stringify({ title, content, excerpt, cover, categoryId, coverAi }),
         );
-      } catch { /* storage blocked */ }
+      } catch {
+        /* storage blocked */
+      }
     };
-    const onHide = () => { if (document.visibilityState === "hidden") save(); };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") save();
+    };
     const timer = window.setInterval(save, 10_000);
     document.addEventListener("visibilitychange", onHide);
     return () => {
@@ -161,16 +174,13 @@ function NewPost() {
       .then(({ data }) => setCategories(data ?? []));
   }, []);
 
-  const wordCount = useMemo(
-    () => content.trim().split(/\s+/).filter(Boolean).length,
-    [content],
-  );
+  const wordCount = useMemo(() => content.trim().split(/\s+/).filter(Boolean).length, [content]);
 
   function switchEditorMode(mode: "markdown" | "html") {
     if (mode === editorMode) return;
     if (content.trim() && content !== MD_STARTER && content !== HTML_STARTER) {
       const confirmed = window.confirm(
-        `Switching to ${mode === "html" ? "HTML" : "Markdown"} mode will keep your current content as-is. The editor toolbar will change. Continue?`
+        `Switching to ${mode === "html" ? "HTML" : "Markdown"} mode will keep your current content as-is. The editor toolbar will change. Continue?`,
       );
       if (!confirmed) return;
     } else {
@@ -180,7 +190,14 @@ function NewPost() {
   }
 
   async function uploadCover(file: File) {
-    const okTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
+    const okTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/avif",
+      "image/svg+xml",
+    ];
     if (!okTypes.includes(file.type)) {
       toast.error("Unsupported file. Use JPG, PNG, WEBP, GIF, AVIF, or SVG.");
       return;
@@ -208,10 +225,8 @@ function NewPost() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !content.trim())
-      return toast.error("Title and content are required");
-    if (wordCount < 50)
-      return toast.error("Your post is too short — aim for a real read.");
+    if (!title.trim() || !content.trim()) return toast.error("Title and content are required");
+    if (wordCount < 50) return toast.error("Your post is too short — aim for a real read.");
     if (cover.trim() && coverAi === null)
       return toast.error("Please mark whether the cover image is AI-generated.");
     setBusy(true);
@@ -241,7 +256,11 @@ function NewPost() {
       setBusy(false);
       return toast.error(error?.message ?? "Couldn't publish");
     }
-    try { localStorage.removeItem("pixelabs:new-post-autosave"); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem("pixelabs:new-post-autosave");
+    } catch {
+      /* ignore */
+    }
     try {
       await notifyPublishedContent({ data: { kind: "post", id: data.id } });
     } catch (notificationError) {
@@ -276,11 +295,10 @@ function NewPost() {
       <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">
         ← Back
       </Link>
-      <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">
-        Write a post
-      </h1>
+      <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">Write a post</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Aim for a 2,000+ word deep read. Use headings, images, lists, quotes, and embeds to make it interactive.
+        Aim for a 2,000+ word deep read. Use headings, images, lists, quotes, and embeds to make it
+        interactive.
       </p>
 
       <form onSubmit={submit} className="mt-8 space-y-6">

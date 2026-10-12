@@ -10,7 +10,6 @@ const ImageLightboxView = lazy(() =>
 
 export { ImageLightboxView as ImageLightbox };
 
-
 /** Post image grid that keeps the natural aspect ratio and opens a full viewer on click. */
 export function PostImages({
   images,

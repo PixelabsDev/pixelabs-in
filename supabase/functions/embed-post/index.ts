@@ -27,7 +27,7 @@ function json(body: unknown, status = 200) {
     headers: {
       ...CORS,
       "Content-Type": "application/json; charset=utf-8",
-      "Connection": "keep-alive",
+      Connection: "keep-alive",
     },
   });
 }

@@ -52,7 +52,7 @@ export async function semanticSearchArticles(query: string, limit = 8): Promise<
 
   const vector = await embedQuery(q);
   const { data, error } = await supabase.rpc("search_posts_semantic", {
-    p_query_embedding: vector,
+    p_query_embedding: `[${vector.join(",")}]`,
     p_limit: limit,
   });
   if (error) throw new Error(error.message);
@@ -66,21 +66,21 @@ export async function semanticSearchArticles(query: string, limit = 8): Promise<
     .in("id", authorIds);
   const authorMap = new Map(((authors ?? []) as FeedAuthor[]).map((a) => [a.id, a]));
 
-  return rows.map((r): ArticleItem => ({
-    kind: "article",
-    id: r.id,
-    created_at: r.published_at ?? r.created_at,
-    author_id: r.author_id,
-    author: authorMap.get(r.author_id) ?? null,
-    slug: r.slug,
-    title: r.title,
-    excerpt: r.excerpt,
-    cover_image_url: r.cover_image_url,
-    is_private: r.is_private,
-    category: r.category_name
-      ? { name: r.category_name, slug: r.category_slug ?? "" }
-      : null,
-    comment_count: 0,
-    reading_minutes: readingMinutes(r.content ?? ""),
-  }));
+  return rows
+    .filter((r) => r.published_at || r.created_at)
+    .map((r): ArticleItem => ({
+      kind: "article",
+      id: r.id,
+      created_at: r.published_at ?? r.created_at!,
+      author_id: r.author_id,
+      author: authorMap.get(r.author_id) ?? null,
+      slug: r.slug,
+      title: r.title,
+      excerpt: r.excerpt,
+      cover_image_url: r.cover_image_url,
+      is_private: r.is_private,
+      category: r.category_name ? { name: r.category_name, slug: r.category_slug ?? "" } : null,
+      comment_count: 0,
+      reading_minutes: readingMinutes(r.content ?? ""),
+    }));
 }

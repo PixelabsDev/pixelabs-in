@@ -66,20 +66,26 @@ const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 async function getCurrentUserId(): Promise<string> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
   return user.id;
 }
 
 export async function publishDmPublicKey(publicKey: PublicJwk): Promise<{ ok: boolean }> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
-  const { error } = await supabase
-    .from("dm_public_keys")
-    .upsert(
-      { user_id: user.id, public_key: publicKey as any, updated_at: new Date().toISOString() },
-      { onConflict: "user_id" },
-    );
+  const { error } = await supabase.from("dm_public_keys").upsert(
+    {
+      user_id: user.id,
+      public_key: JSON.parse(JSON.stringify(publicKey)),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" },
+  );
   if (error) throw new Error(error.message);
   return { ok: true };
 }
@@ -123,16 +129,24 @@ export async function listConversations(): Promise<DMConversation[]> {
     supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
   ]);
   const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p as DMPartner]));
-  const keyMap = new Map((keys ?? []).map((k: any) => [k.user_id, k.public_key as unknown as PublicJwk]));
+  const keyMap = new Map(
+    (keys ?? []).map((k: any) => [k.user_id, k.public_key as unknown as PublicJwk]),
+  );
 
   const conversations: DMConversation[] = rows.map((row) => ({
     partner:
       profileMap.get(row.partner_id) ??
-      ({ id: row.partner_id, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
+      ({
+        id: row.partner_id,
+        username: null,
+        display_name: null,
+        avatar_url: null,
+        verified: false,
+      } as DMPartner),
     partner_public_key: keyMap.get(row.partner_id) ?? null,
     last_message: row.last_deleted_at ? "This message was deleted" : null,
-    last_ciphertext: row.last_deleted_at ? "" : row.last_ciphertext ?? "",
-    last_iv: row.last_deleted_at ? "" : row.last_iv ?? "",
+    last_ciphertext: row.last_deleted_at ? "" : (row.last_ciphertext ?? ""),
+    last_iv: row.last_deleted_at ? "" : (row.last_iv ?? ""),
     last_e2ee: row.last_deleted_at ? false : !!row.last_e2ee,
     last_at: row.last_at,
     unread: Number(row.unread ?? 0),
@@ -154,10 +168,9 @@ export async function getConversation(username: string): Promise<{
     .eq("username", username)
     .maybeSingle();
 
-  if (!partner)
-    return { partner: null, canMessage: false, partnerPublicKey: null, messages: [] };
+  if (!partner) return { partner: null, canMessage: false, partnerPublicKey: null, messages: [] };
 
-  const partnerId = (partner as any).id;
+  const partnerId = partner.id;
 
   const [{ data: mutual }, { data: keyRow }] = await Promise.all([
     supabase.rpc("is_mutual_follow", { user_a: userId, user_b: partnerId }),
@@ -169,7 +182,9 @@ export async function getConversation(username: string): Promise<{
     .select(
       `id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at, attachment_path, attachment_iv, attachment_name, attachment_kind, attachment_mime, attachment_size`,
     )
-    .or(`and(sender_id.eq.${userId},recipient_id.eq.${partnerId}),and(sender_id.eq.${partnerId},recipient_id.eq.${userId})`)
+    .or(
+      `and(sender_id.eq.${userId},recipient_id.eq.${partnerId}),and(sender_id.eq.${partnerId},recipient_id.eq.${userId})`,
+    )
     .order("created_at", { ascending: true })
     .limit(500);
 
@@ -228,7 +243,9 @@ export async function sendDirectMessage(data: {
   iv: string;
   attachment?: DMAttachment | null;
 }): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
   const insertData: any = {
@@ -255,7 +272,9 @@ export async function deleteDirectMessage(data: {
   messageId: string;
   scope: "me" | "everyone";
 }): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
   if (data.scope === "everyone") {
@@ -271,7 +290,9 @@ export async function deleteDirectMessage(data: {
       .select("deleted_for")
       .eq("id", data.messageId)
       .maybeSingle();
-    const existing = ((msg as any)?.deleted_for ?? []) as string[];
+    const existing = Array.isArray(msg?.deleted_for)
+      ? msg.deleted_for.filter((id): id is string => typeof id === "string")
+      : [];
     if (!existing.includes(user.id)) {
       const { error } = await supabase
         .from("direct_messages")
@@ -282,7 +303,10 @@ export async function deleteDirectMessage(data: {
   }
 }
 
-export async function deleteMessageAttachment(messageId: string, attachmentPath: string): Promise<void> {
+export async function deleteMessageAttachment(
+  messageId: string,
+  attachmentPath: string,
+): Promise<void> {
   // Delete file from storage (R2 + legacy Supabase Storage)
   await deleteAttachmentStorage(attachmentPath);
 

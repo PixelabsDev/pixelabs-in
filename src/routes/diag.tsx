@@ -42,7 +42,10 @@ function readStoredSessionValue(): string | null {
     }
   }
   const encoded = chunks.length
-    ? chunks.sort((a, b) => a[0] - b[0]).map((c) => c[1]).join("")
+    ? chunks
+        .sort((a, b) => a[0] - b[0])
+        .map((c) => c[1])
+        .join("")
     : single;
   if (encoded === null) return null;
   try {
@@ -86,12 +89,20 @@ function Diag() {
 
       // Which bundle is actually running? (old cached code has no build id)
       const buildId = (import.meta.env.VITE_BUILD_ID as string | undefined) ?? "";
-      rows.push({ label: "App build", value: buildId ? buildId.slice(0, 10) : "OLD BUNDLE (no build id!)", bad: !buildId });
+      rows.push({
+        label: "App build",
+        value: buildId ? buildId.slice(0, 10) : "OLD BUNDLE (no build id!)",
+        bad: !buildId,
+      });
       rows.push({ label: "Host", value: location.host });
       rows.push({ label: "Protocol", value: location.protocol.replace(":", "") });
 
       // Can this browser store cookies for this site at all?
-      rows.push({ label: "Cookies enabled", value: String(navigator.cookieEnabled), bad: !navigator.cookieEnabled });
+      rows.push({
+        label: "Cookies enabled",
+        value: String(navigator.cookieEnabled),
+        bad: !navigator.cookieEnabled,
+      });
       let cookieWriteOk = false;
       try {
         const t = `__diag_${Date.now()}`;
@@ -102,24 +113,45 @@ function Diag() {
       } catch {
         /* ignore */
       }
-      rows.push({ label: "Cookie write test", value: cookieWriteOk ? "PASS" : "FAIL — cookies are blocked for this site!", bad: !cookieWriteOk });
+      rows.push({
+        label: "Cookie write test",
+        value: cookieWriteOk ? "PASS" : "FAIL — cookies are blocked for this site!",
+        bad: !cookieWriteOk,
+      });
 
-      const names = document.cookie.split(";").map((s) => s.trim().split("=")[0]).filter(Boolean);
+      const names = document.cookie
+        .split(";")
+        .map((s) => s.trim().split("=")[0])
+        .filter(Boolean);
       const authChunks = names.filter((n) => n.includes("sb-"));
-      rows.push({ label: "Auth cookies", value: authChunks.length ? `${authChunks.length} chunks` : "none" });
+      rows.push({
+        label: "Auth cookies",
+        value: authChunks.length ? `${authChunks.length} chunks` : "none",
+      });
       rows.push({ label: "Auth cookie names", value: authChunks.join(", ") || "none" });
       rows.push({ label: "Total cookies", value: String(names.length) });
 
       // Do the chunks reassemble into a parseable session?
       const stored = readStoredSessionValue();
       if (stored === null) {
-        rows.push({ label: "Stored session", value: authChunks.length ? "CORRUPT — chunks present but unreadable" : "none", bad: authChunks.length > 0 });
+        rows.push({
+          label: "Stored session",
+          value: authChunks.length ? "CORRUPT — chunks present but unreadable" : "none",
+          bad: authChunks.length > 0,
+        });
       } else {
         try {
           const parsed = JSON.parse(stored) as { user?: { email?: string } };
-          rows.push({ label: "Stored session", value: parsed.user?.email ?? "parses, no user field" });
+          rows.push({
+            label: "Stored session",
+            value: parsed.user?.email ?? "parses, no user field",
+          });
         } catch {
-          rows.push({ label: "Stored session", value: "CORRUPT — does not parse as JSON", bad: true });
+          rows.push({
+            label: "Stored session",
+            value: "CORRUPT — does not parse as JSON",
+            bad: true,
+          });
         }
       }
 
@@ -134,9 +166,18 @@ function Diag() {
       if ("serviceWorker" in navigator) {
         try {
           const regs = await navigator.serviceWorker.getRegistrations();
-          const scripts = regs.map((r) => new URL(r.active?.scriptURL ?? r.waiting?.scriptURL ?? r.installing?.scriptURL ?? "/", location.origin).pathname);
+          const scripts = regs.map(
+            (r) =>
+              new URL(
+                r.active?.scriptURL ?? r.waiting?.scriptURL ?? r.installing?.scriptURL ?? "/",
+                location.origin,
+              ).pathname,
+          );
           rows.push({ label: "Service worker", value: regs.length ? scripts.join(", ") : "none" });
-          rows.push({ label: "SW controlling page", value: navigator.serviceWorker.controller ? "yes" : "no" });
+          rows.push({
+            label: "SW controlling page",
+            value: navigator.serviceWorker.controller ? "yes" : "no",
+          });
         } catch {
           rows.push({ label: "Service worker", value: "error reading" });
         }
@@ -146,7 +187,10 @@ function Diag() {
 
       const { data } = await supabase.auth.getSession();
       rows.push({ label: "Signed in as", value: data.session?.user?.email ?? "not signed in" });
-      rows.push({ label: "Session expiry", value: data.session ? new Date((data.session.expires_at ?? 0) * 1000).toISOString() : "-" });
+      rows.push({
+        label: "Session expiry",
+        value: data.session ? new Date((data.session.expires_at ?? 0) * 1000).toISOString() : "-",
+      });
 
       if (!cancelled) {
         setRows(rows);
@@ -167,7 +211,11 @@ function Diag() {
         {rows.map((r) => (
           <div key={r.label} className="flex flex-col gap-1 px-4 py-3">
             <span className="text-xs uppercase tracking-wide text-muted-foreground">{r.label}</span>
-            <span className={`break-all text-sm font-medium ${r.bad ? "text-red-600" : "text-foreground"}`}>{r.value}</span>
+            <span
+              className={`break-all text-sm font-medium ${r.bad ? "text-red-600" : "text-foreground"}`}
+            >
+              {r.value}
+            </span>
           </div>
         ))}
       </div>
@@ -178,7 +226,8 @@ function Diag() {
         Clear session cookies & reload
       </button>
       <p className="mt-2 text-xs text-muted-foreground">
-        Wipes leftover sign-in cookies and reloads. If you are stuck signed out, tap this, then sign in again.
+        Wipes leftover sign-in cookies and reloads. If you are stuck signed out, tap this, then sign
+        in again.
       </p>
     </div>
   );

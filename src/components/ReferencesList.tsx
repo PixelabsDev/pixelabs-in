@@ -9,8 +9,7 @@ export function ReferencesList({ content }: { content: string }) {
   return (
     <details className="mt-10 rounded-lg border border-border bg-card/50">
       <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold">
-        References{" "}
-        <span className="font-normal text-muted-foreground">({citations.length})</span>
+        References <span className="font-normal text-muted-foreground">({citations.length})</span>
       </summary>
       <ol className="space-y-2 px-4 pb-4 text-sm">
         {citations.map((c) => (

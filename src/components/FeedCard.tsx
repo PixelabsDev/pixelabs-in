@@ -20,7 +20,6 @@ const OwnerMenu = lazy(() =>
   import("@/components/OwnerMenu").then((m) => ({ default: m.OwnerMenu })),
 );
 
-
 function Meta({ item }: { item: FeedItem }) {
   const name = item.author?.display_name ?? "Writer";
   const username = item.author?.username ?? null;
@@ -136,9 +135,13 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
                 🤖 AI-generated image
               </span>
             )}
-            <h2 className="font-display text-lg font-semibold leading-snug tracking-tight">{item.title}</h2>
+            <h2 className="font-display text-lg font-semibold leading-snug tracking-tight">
+              {item.title}
+            </h2>
             {item.excerpt && (
-              <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{item.excerpt}</p>
+              <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                {item.excerpt}
+              </p>
             )}
           </Link>
 

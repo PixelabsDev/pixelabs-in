@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function assertAdmin(ctx: { supabase: any; userId: string }) {
+async function assertAdmin(ctx: { supabase: SupabaseClient<Database>; userId: string }) {
   const { data, error } = await ctx.supabase
     .from("user_roles")
     .select("role")
@@ -28,7 +30,6 @@ export const driveStorageStatus = createServerFn({ method: "GET" })
     ]);
     return { ...quota, recentBytes, limitBytes: 750 * 1024 * 1024 * 1024, remaining };
   });
-
 
 /** Moves the next batch of existing files to Google Drive. */
 export const runDriveMigration = createServerFn({ method: "POST" })

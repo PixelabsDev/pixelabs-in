@@ -8,14 +8,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
     meta: [
       { title: "Your profile — Pixelabs.in" },
-      { name: "description", content: "Manage your Pixelabs.in profile: display name, username, avatar, bio, and password." },
+      {
+        name: "description",
+        content:
+          "Manage your Pixelabs.in profile: display name, username, avatar, bio, and password.",
+      },
       { property: "og:title", content: "Your profile — Pixelabs.in" },
-      { property: "og:description", content: "Manage your Pixelabs.in profile and account settings." },
+      {
+        property: "og:description",
+        content: "Manage your Pixelabs.in profile and account settings.",
+      },
       { property: "og:url", content: "https://www.pixelabs.in/profile" },
       { name: "robots", content: "noindex,follow" },
     ],
@@ -39,7 +45,10 @@ const emptyProfile: ProfileForm = {
 };
 
 function cleanUsername(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 32);
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, 32);
 }
 
 function fallbackUsername(email: string | undefined, userId: string) {
@@ -144,7 +153,11 @@ function ProfilePage() {
   }
 
   if (loading) {
-    return <main className="mx-auto max-w-3xl px-5 py-16 text-sm text-muted-foreground">Loading profile…</main>;
+    return (
+      <main className="mx-auto max-w-3xl px-5 py-16 text-sm text-muted-foreground">
+        Loading profile…
+      </main>
+    );
   }
 
   const initial = (profile.display_name || profile.username || "U").slice(0, 1).toUpperCase();
@@ -166,12 +179,18 @@ function ProfilePage() {
         <section className="space-y-4">
           <div className="aspect-square w-32 overflow-hidden rounded-full border border-border bg-muted md:w-full">
             {profile.avatar_url ? (
-              <img src={profile.avatar_url} alt="Profile avatar" className="h-full w-full object-cover" />
+              <img
+                src={profile.avatar_url}
+                alt="Profile avatar"
+                className="h-full w-full object-cover"
+              />
             ) : (
               <div className="grid h-full w-full place-items-center">
                 <div className="flex flex-col items-center gap-2 text-muted-foreground">
                   <UserRound className="h-8 w-8" />
-                  <span className="font-display text-3xl font-semibold text-foreground">{initial}</span>
+                  <span className="font-display text-3xl font-semibold text-foreground">
+                    {initial}
+                  </span>
                 </div>
               </div>
             )}
@@ -188,7 +207,9 @@ function ProfilePage() {
             <Input
               id="display_name"
               value={profile.display_name}
-              onChange={(event) => setProfile((current) => ({ ...current, display_name: event.target.value }))}
+              onChange={(event) =>
+                setProfile((current) => ({ ...current, display_name: event.target.value }))
+              }
               maxLength={80}
               placeholder="Your public name"
               required
@@ -200,7 +221,12 @@ function ProfilePage() {
             <Input
               id="username"
               value={profile.username}
-              onChange={(event) => setProfile((current) => ({ ...current, username: cleanUsername(event.target.value) }))}
+              onChange={(event) =>
+                setProfile((current) => ({
+                  ...current,
+                  username: cleanUsername(event.target.value),
+                }))
+              }
               maxLength={32}
               placeholder="username"
               required
@@ -214,7 +240,9 @@ function ProfilePage() {
               <Input
                 id="avatar_url"
                 value={profile.avatar_url}
-                onChange={(event) => setProfile((current) => ({ ...current, avatar_url: event.target.value }))}
+                onChange={(event) =>
+                  setProfile((current) => ({ ...current, avatar_url: event.target.value }))
+                }
                 placeholder="https://…"
                 className="pl-9"
               />
@@ -226,7 +254,9 @@ function ProfilePage() {
             <Textarea
               id="bio"
               value={profile.bio}
-              onChange={(event) => setProfile((current) => ({ ...current, bio: event.target.value }))}
+              onChange={(event) =>
+                setProfile((current) => ({ ...current, bio: event.target.value }))
+              }
               maxLength={280}
               rows={4}
               placeholder="A short intro for readers"

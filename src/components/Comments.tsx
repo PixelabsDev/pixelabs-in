@@ -19,7 +19,11 @@ interface CommentRow {
   is_hidden: boolean | null;
   moderation_state: string | null;
   moderation_score: number | null;
-  author: { display_name: string | null; username: string | null; avatar_url: string | null } | null;
+  author: {
+    display_name: string | null;
+    username: string | null;
+    avatar_url: string | null;
+  } | null;
 }
 
 // Scoring is done by the database, synchronously, inside the INSERT trigger —
@@ -59,14 +63,18 @@ export function Comments({ postId }: { postId: string }) {
       const map = new Map((profs ?? []).map((p) => [p.id, p]));
       rows.forEach((r) => {
         const p = map.get(r.author_id);
-        r.author = p ? { display_name: p.display_name, username: p.username, avatar_url: p.avatar_url } : null;
+        r.author = p
+          ? { display_name: p.display_name, username: p.username, avatar_url: p.avatar_url }
+          : null;
       });
     }
     setComments(rows);
     setLoading(false);
   }
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [postId]);
+  useEffect(() => {
+    load(); /* eslint-disable-next-line */
+  }, [postId]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -140,7 +148,10 @@ export function Comments({ postId }: { postId: string }) {
         </form>
       ) : (
         <p className="mb-6 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-          <Link to="/auth" className="underline">Sign in</Link> to join the conversation.
+          <Link to="/auth" className="underline">
+            Sign in
+          </Link>{" "}
+          to join the conversation.
         </p>
       )}
 
@@ -182,6 +193,7 @@ export function Comments({ postId }: { postId: string }) {
                 <Link
                   to="/u/$username"
                   params={{ username: c.author.username }}
+                  search={{ tab: undefined }}
                   className="truncate font-medium hover:underline"
                 >
                   {c.author?.display_name ?? c.author?.username ?? "Anonymous"}

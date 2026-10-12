@@ -18,7 +18,11 @@ export async function sendTransactionalEmail(args: SendArgs): Promise<void> {
   });
   if (!res.ok) {
     let msg = `Email send failed (${res.status})`;
-    try { msg = (await res.json()).error ?? msg; } catch { /* noop */ }
+    try {
+      msg = (await res.json()).error ?? msg;
+    } catch {
+      /* noop */
+    }
     throw new Error(msg);
   }
 }

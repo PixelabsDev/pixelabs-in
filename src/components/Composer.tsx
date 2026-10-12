@@ -48,7 +48,9 @@ export function Composer({
   if (!user) {
     return (
       <div className="rounded-2xl border border-border bg-card p-5 text-center">
-        <p className="text-sm text-muted-foreground">Sign in to share a thought or publish an article.</p>
+        <p className="text-sm text-muted-foreground">
+          Sign in to share a thought or publish an article.
+        </p>
         <Button asChild className="mt-3 rounded-xl">
           <Link to="/auth">Sign in</Link>
         </Button>
@@ -101,7 +103,11 @@ export function Composer({
       const choices = (pollOptions ?? []).map((l) => l.trim()).filter(Boolean);
       if (created && choices.length >= 2) {
         const { error: pollError } = await supabase.from("poll_options").insert(
-          choices.map((label, position) => ({ note_id: created.id, label: label.slice(0, 80), position })),
+          choices.map((label, position) => ({
+            note_id: created.id,
+            label: label.slice(0, 80),
+            position,
+          })),
         );
         if (pollError) throw pollError;
       }
@@ -141,7 +147,10 @@ export function Composer({
   return (
     <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4">
       <div className="flex gap-3">
-        <Avatar profile={{ display_name: user.email ?? null }} className="hidden h-10 w-10 shrink-0 sm:block" />
+        <Avatar
+          profile={{ display_name: user.email ?? null }}
+          className="hidden h-10 w-10 shrink-0 sm:block"
+        />
         <div className="min-w-0 flex-1">
           <textarea
             value={body}
@@ -187,7 +196,9 @@ export function Composer({
                     <button
                       type="button"
                       aria-label="Remove choice"
-                      onClick={() => setPollOptions((prev) => (prev ?? []).filter((_, idx) => idx !== i))}
+                      onClick={() =>
+                        setPollOptions((prev) => (prev ?? []).filter((_, idx) => idx !== i))
+                      }
                       className="rounded-full p-1 text-muted-foreground hover:text-foreground"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -226,7 +237,12 @@ export function Composer({
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
             >
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} Photo
+              {uploading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ImagePlus className="h-4 w-4" />
+              )}{" "}
+              Photo
             </Button>
 
             {!parentId && (
@@ -261,7 +277,9 @@ export function Composer({
               >
                 <option value="">Topic</option>
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
                 ))}
               </select>
             )}
@@ -280,11 +298,20 @@ export function Composer({
 
             <span className="ml-auto flex items-center gap-3">
               {body.length > 0 && (
-                <span className={remaining < 60 ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                <span
+                  className={
+                    remaining < 60 ? "text-xs text-destructive" : "text-xs text-muted-foreground"
+                  }
+                >
                   {remaining}
                 </span>
               )}
-              <Button type="submit" size="sm" disabled={busy || !body.trim()} className="rounded-xl px-5">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={busy || !body.trim()}
+                className="rounded-xl px-5"
+              >
                 {busy ? "Posting…" : parentId ? "Reply" : "Post"}
               </Button>
             </span>

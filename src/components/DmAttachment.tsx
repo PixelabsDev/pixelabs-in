@@ -48,7 +48,9 @@ export function DmAttachment({
       const plain = await decryptFromPeer(partnerKey as JsonWebKey | null, ct, iv);
       if (!cancelled && plain) setName(plain);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [attachment.name, partnerKey]);
 
   useEffect(
@@ -118,7 +120,9 @@ export function DmAttachment({
     <div
       className={cn(
         "flex items-center gap-2 rounded-xl border p-2",
-        mine ? "border-primary-foreground/30 bg-primary-foreground/10" : "border-border bg-muted/40",
+        mine
+          ? "border-primary-foreground/30 bg-primary-foreground/10"
+          : "border-border bg-muted/40",
       )}
     >
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-background/70 text-foreground">

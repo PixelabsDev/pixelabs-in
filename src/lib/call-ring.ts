@@ -54,7 +54,11 @@ function playTone(onMs: number, offMs: number, freqs: [number, number], vibrateP
   audio();
   burst(freqs, onMs / 1000);
   timer = window.setInterval(() => burst(freqs, onMs / 1000), onMs + offMs);
-  if (vibratePattern && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+  if (
+    vibratePattern &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.vibrate === "function"
+  ) {
     try {
       navigator.vibrate(vibratePattern);
     } catch {

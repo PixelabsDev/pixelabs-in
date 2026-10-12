@@ -5,7 +5,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // (Edge Functions -> Secrets -> SARVAM_API_KEY).
 const SARVAM_API_KEY = Deno.env.get("SARVAM_API_KEY");
 
-
 // --- Security hardening: user auth, per-user rate limit, CORS allowlist ---
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -16,10 +15,9 @@ const ALLOWED_ORIGINS = new Set(["https://web.pixelabs.in", "https://pixelabs.in
 // object: one isolate serves concurrent requests, so a shared mutable value
 // lets one request's origin leak into another request's response headers.
 const CORS_BASE: Record<string, string> = {
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
+  Vary: "Origin",
 };
 
 function corsHeaders(req: Request): Record<string, string> {
@@ -27,9 +25,7 @@ function corsHeaders(req: Request): Record<string, string> {
   return {
     ...CORS_BASE,
     // Only the app's own origins are ever echoed back.
-    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin)
-      ? origin
-      : "https://web.pixelabs.in",
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://web.pixelabs.in",
   };
 }
 
@@ -81,14 +77,13 @@ async function underRateLimit(user: string, fn: string): Promise<boolean> {
   }
 }
 
-
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       ...corsHeaders(req),
       "Content-Type": "application/json; charset=utf-8",
-      "Connection": "keep-alive",
+      Connection: "keep-alive",
     },
   });
 }
@@ -149,8 +144,7 @@ Deno.serve(async (req) => {
       console.error(`sarvam-stt ${res.status}: ${detail}`);
       return json(
         {
-          error:
-            `Speech-to-text failed (${res.status}). Please try again in a moment, or type your question.`,
+          error: `Speech-to-text failed (${res.status}). Please try again in a moment, or type your question.`,
         },
         502,
       );
@@ -164,9 +158,7 @@ Deno.serve(async (req) => {
     console.error("sarvam-stt error:", err);
     return json(
       {
-        error: `Speech-to-text error: ${
-          err instanceof Error ? err.message : "network error"
-        }`,
+        error: `Speech-to-text error: ${err instanceof Error ? err.message : "network error"}`,
       },
       500,
     );

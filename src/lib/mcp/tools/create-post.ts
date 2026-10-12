@@ -12,7 +12,10 @@ export default defineTool({
     title: z.string().trim().min(1).describe("Post title."),
     content: z.string().trim().min(1).describe("Post body in markdown."),
     excerpt: z.string().trim().optional().describe("Optional short summary shown in listings."),
-    publish: z.boolean().optional().describe("Publish immediately and make public (default false)."),
+    publish: z
+      .boolean()
+      .optional()
+      .describe("Publish immediately and make public (default false)."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async ({ title, content, excerpt, publish }, ctx) => {

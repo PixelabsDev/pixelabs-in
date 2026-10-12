@@ -12,11 +12,40 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { loadEnv } from "vite";
+import type { Plugin } from "vite";
 
 // Load all env vars (no prefix) into process.env for server-side code only.
 // Do NOT add these to envDefine — that would leak secrets to the client.
 const serverEnv = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
 Object.assign(process.env, serverEnv);
+
+// Nitro builds multiple Vite environments with a shared config. vite-plugin-pwa
+// otherwise regenerates sw.js from both client and SSR closeBundle hooks, which
+// can overwrite the deployable worker with an incomplete asset list.
+function generatePwaWorkerForClientOnly(): Plugin {
+  return {
+    name: "pixelabs:client-only-pwa-worker",
+    apply: "build",
+    configResolved(config) {
+      const pwaBuildPlugin = config.plugins.find(
+        (plugin) => plugin.name === "vite-plugin-pwa:build",
+      );
+      const closeBundle = pwaBuildPlugin?.closeBundle;
+      if (!pwaBuildPlugin || !closeBundle || typeof closeBundle === "function") return;
+
+      const handler = closeBundle.handler;
+      if (typeof handler !== "function") return;
+
+      pwaBuildPlugin.closeBundle = {
+        ...closeBundle,
+        handler(error) {
+          if (this.environment?.name !== "client") return;
+          return handler.call(this, error);
+        },
+      };
+    },
+  };
+}
 
 // react-email's bundled htmlparser2 imports the legacy `entities/lib/*.js` paths
 // from entities v4. parse5 (also in the graph) imports the new `entities/decode`
@@ -40,13 +69,12 @@ export default defineConfig({
       // Offline support. The generated worker also loads the push handlers so a
       // single registration covers both offline caching and notifications.
       VitePWA({
+        outDir: ".output/public",
         registerType: "autoUpdate",
         injectRegister: null,
         manifest: false,
         devOptions: { enabled: false },
         workbox: {
-          globDirectory: "dist/client",
-          swDest: "dist/client/sw.js",
           importScripts: ["/push-sw.js"],
           globPatterns: ["**/*.{js,css,woff2,png,svg,ico}"],
           cleanupOutdatedCaches: true,
@@ -83,6 +111,7 @@ export default defineConfig({
           ],
         },
       }),
+      generatePwaWorkerForClientOnly(),
     ],
     resolve: {
       alias: [

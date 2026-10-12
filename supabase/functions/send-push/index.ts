@@ -9,11 +9,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // by this hard tombstone so the public URL rejects every caller.
 Deno.serve(
   () =>
-    new Response(
-      JSON.stringify({ error: "This endpoint is no longer available." }),
-      {
-        status: 410,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      },
-    ),
+    new Response(JSON.stringify({ error: "This endpoint is no longer available." }), {
+      status: 410,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    }),
 );

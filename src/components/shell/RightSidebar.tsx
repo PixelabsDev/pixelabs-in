@@ -8,10 +8,18 @@ export function RightSidebar() {
       <div className="rounded-lg border border-border bg-card p-4">
         <h3 className="mb-3 text-sm font-semibold">Trending</h3>
         <div className="flex flex-wrap gap-2">
-          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">#technology</span>
-          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">#startups</span>
-          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">#design</span>
-          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">#writing</span>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+            #technology
+          </span>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+            #startups
+          </span>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+            #design
+          </span>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+            #writing
+          </span>
         </div>
       </div>
 
@@ -22,10 +30,18 @@ export function RightSidebar() {
           A minimal, end-to-end encrypted publishing and messaging platform.
         </p>
         <div className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground">
-          <Link to="/support" className="hover:text-foreground">Support</Link>
-          <Link to="/terms" className="hover:text-foreground">Terms</Link>
-          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
-          <Link to="/guidelines" className="hover:text-foreground">Community Guidelines</Link>
+          <Link to="/support" className="hover:text-foreground">
+            Support
+          </Link>
+          <Link to="/terms" className="hover:text-foreground">
+            Terms
+          </Link>
+          <Link to="/privacy" className="hover:text-foreground">
+            Privacy
+          </Link>
+          <Link to="/guidelines" className="hover:text-foreground">
+            Community Guidelines
+          </Link>
         </div>
       </div>
     </div>

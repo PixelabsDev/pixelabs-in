@@ -1,0 +1,24 @@
+-- Index foreign-key columns so parent deletes/updates and child joins avoid scans.
+CREATE INDEX IF NOT EXISTS idx_bookmarks_note_id ON public.bookmarks (note_id);
+CREATE INDEX IF NOT EXISTS idx_bookmarks_post_id ON public.bookmarks (post_id);
+CREATE INDEX IF NOT EXISTS idx_call_signals_sender ON public.call_signals (sender);
+CREATE INDEX IF NOT EXISTS idx_comment_reactions_user_id ON public.comment_reactions (user_id);
+CREATE INDEX IF NOT EXISTS idx_comments_author_id ON public.comments (author_id);
+CREATE INDEX IF NOT EXISTS idx_comments_parent_id ON public.comments (parent_id);
+CREATE INDEX IF NOT EXISTS idx_messages_sender_id ON public.messages (sender_id);
+CREATE INDEX IF NOT EXISTS idx_moderation_log_admin_id ON public.moderation_log (admin_id);
+CREATE INDEX IF NOT EXISTS idx_notes_promoted_post_id ON public.notes (promoted_post_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_actor_id ON public.notifications (actor_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_note_id ON public.notifications (note_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_post_id ON public.notifications (post_id);
+CREATE INDEX IF NOT EXISTS idx_poll_votes_option_id ON public.poll_votes (option_id);
+CREATE INDEX IF NOT EXISTS idx_post_reactions_user_id ON public.post_reactions (user_id);
+CREATE INDEX IF NOT EXISTS idx_post_tags_tag_id ON public.post_tags (tag_id);
+CREATE INDEX IF NOT EXISTS idx_reports_reporter_id ON public.reports (reporter_id);
+CREATE INDEX IF NOT EXISTS idx_reposts_note_id ON public.reposts (note_id);
+CREATE INDEX IF NOT EXISTS idx_reposts_post_id ON public.reposts (post_id);
+CREATE INDEX IF NOT EXISTS idx_support_ticket_replies_author_id ON public.support_ticket_replies (author_id);
+CREATE INDEX IF NOT EXISTS idx_support_ticket_replies_ticket_id ON public.support_ticket_replies (ticket_id);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_author_id ON public.support_tickets (author_id);
+CREATE INDEX IF NOT EXISTS idx_user_sanctions_created_by ON public.user_sanctions (created_by);
+CREATE INDEX IF NOT EXISTS idx_user_sanctions_user_id ON public.user_sanctions (user_id);

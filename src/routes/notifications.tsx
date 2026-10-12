@@ -14,7 +14,10 @@ export const Route = createFileRoute("/notifications")({
   head: () => ({
     meta: [
       { title: "Notifications — Pixelabs.in" },
-      { name: "description", content: "Recent likes, replies, reposts, and new followers on your Pixelabs.in activity." },
+      {
+        name: "description",
+        content: "Recent likes, replies, reposts, and new followers on your Pixelabs.in activity.",
+      },
       { property: "og:title", content: "Notifications — Pixelabs.in" },
       { property: "og:description", content: "Your latest activity on Pixelabs.in." },
       { property: "og:type", content: "website" },
@@ -82,11 +85,16 @@ const ICONS: Record<Kind, React.ElementType> = {
 function labelFor(a: Activity): string {
   if (a.kind === "like" && a.postId) return "liked your article";
   switch (a.kind) {
-    case "like": return "liked your post";
-    case "reply": return "replied to your post";
-    case "repost": return "reposted your post";
-    case "follow": return "started following you";
-    case "comment": return "commented on your article";
+    case "like":
+      return "liked your post";
+    case "reply":
+      return "replied to your post";
+    case "repost":
+      return "reposted your post";
+    case "follow":
+      return "started following you";
+    case "comment":
+      return "commented on your article";
   }
 }
 
@@ -115,20 +123,22 @@ function NotificationsPage() {
         },
         () => {
           queryClient.invalidateQueries({ queryKey: ["activity", user.id] });
-        }
+        },
       )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user?.id, queryClient]);
+  }, [user, queryClient]);
 
   if (!loading && !user) {
     return (
       <div className="rounded-2xl border border-border bg-card p-8 text-center">
         <p className="text-sm text-muted-foreground">Sign in to see your notifications.</p>
-        <Button asChild className="mt-3 rounded-xl"><Link to="/auth">Sign in</Link></Button>
+        <Button asChild className="mt-3 rounded-xl">
+          <Link to="/auth">Sign in</Link>
+        </Button>
       </div>
     );
   }
@@ -138,9 +148,10 @@ function NotificationsPage() {
       <h1 className="mb-4 font-display text-2xl font-semibold tracking-tight">Notifications</h1>
       <PushToggle />
       <div className="space-y-2">
-        {activity.isPending && [0, 1, 2].map((i) => (
-          <div key={i} className="h-16 animate-pulse rounded-2xl border border-border bg-card" />
-        ))}
+        {activity.isPending &&
+          [0, 1, 2].map((i) => (
+            <div key={i} className="h-16 animate-pulse rounded-2xl border border-border bg-card" />
+          ))}
         {activity.data?.length === 0 && (
           <p className="rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
             No activity yet.
@@ -157,7 +168,9 @@ function NotificationsPage() {
                   <span className="font-semibold">{a.actor?.display_name ?? "Someone"}</span>{" "}
                   <span className="text-muted-foreground">{labelFor(a)}</span>
                 </p>
-                {a.preview && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{a.preview}</p>}
+                {a.preview && (
+                  <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{a.preview}</p>
+                )}
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}
                 </p>
@@ -165,11 +178,21 @@ function NotificationsPage() {
             </div>
           );
           if (a.noteId) {
-            return <Link key={a.id} to="/note/$id" params={{ id: a.noteId }} className="block">{row}</Link>;
+            return (
+              <Link key={a.id} to="/note/$id" params={{ id: a.noteId }} className="block">
+                {row}
+              </Link>
+            );
           }
           if (a.actor?.username) {
             return (
-              <Link key={a.id} to="/u/$username" params={{ username: a.actor.username }} search={{ tab: undefined }} className="block">
+              <Link
+                key={a.id}
+                to="/u/$username"
+                params={{ username: a.actor.username }}
+                search={{ tab: undefined }}
+                className="block"
+              >
                 {row}
               </Link>
             );

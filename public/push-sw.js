@@ -17,9 +17,7 @@ self.addEventListener("activate", (event) => {
       try {
         const names = await caches.keys();
         await Promise.all(
-          names
-            .filter((n) => n.startsWith("pixelabs-pages"))
-            .map((n) => caches.delete(n)),
+          names.filter((n) => n.startsWith("pixelabs-pages")).map((n) => caches.delete(n)),
         );
       } catch {
         /* CacheStorage unavailable — nothing to clean */
@@ -42,7 +40,7 @@ self.addEventListener("push", (event) => {
     event.waitUntil(
       self.registration.getNotifications({ tag: payload.tag }).then((list) => {
         list.forEach((n) => n.close());
-      })
+      }),
     );
     return;
   }
@@ -86,6 +84,6 @@ self.addEventListener("notificationclick", (event) => {
       }
       if (action === "decline") return undefined;
       return self.clients.openWindow(url);
-    })
+    }),
   );
 });

@@ -18,7 +18,8 @@ const BLOCKED_SUFFIXES = [".local", ".localhost", ".internal", ".home.arpa"];
 
 function isPrivateIPv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255))
+    return false;
   const [a, b] = parts as [number, number, number, number];
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true; // link-local + 169.254.169.254 metadata
@@ -76,9 +77,11 @@ async function resolvesToPublicAddress(hostname: string): Promise<boolean> {
 
 export async function assertPublicUrl(url: string): Promise<URL> {
   const parsed = new URL(url);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Unsupported URL");
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+    throw new Error("Unsupported URL");
   if (parsed.username || parsed.password) throw new Error("Unsupported URL");
-  if (parsed.port && !["", "80", "443", "8080"].includes(parsed.port)) throw new Error("Unsupported URL");
+  if (parsed.port && !["", "80", "443", "8080"].includes(parsed.port))
+    throw new Error("Unsupported URL");
   if (hostIsBlocked(parsed.hostname)) throw new Error("Unsupported URL");
   if (!(await resolvesToPublicAddress(parsed.hostname))) throw new Error("Unsupported URL");
   return parsed;

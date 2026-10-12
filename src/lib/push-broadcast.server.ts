@@ -71,7 +71,8 @@ export async function broadcastPublishedContent(
   const authorName = profile?.display_name ?? profile?.username ?? "Someone";
   const cleanPreview = content.preview.replace(/\s+/g, " ").trim();
   const message = {
-    title: content.kind === "post" ? `New article from ${authorName}` : `New post from ${authorName}`,
+    title:
+      content.kind === "post" ? `New article from ${authorName}` : `New post from ${authorName}`,
     body: cleanPreview.length > 140 ? `${cleanPreview.slice(0, 137)}…` : cleanPreview,
     url: content.url,
     tag: `${content.kind}-${content.id}`,

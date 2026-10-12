@@ -69,11 +69,20 @@ async function fetchThread(id: string) {
   return {
     note: { ...(note as NoteRow), author: map.get(note.author_id) ?? null },
     likeCount: (likes ?? []).length,
-    replies: ((replies ?? []) as NoteRow[]).map((r) => ({ ...r, author: map.get(r.author_id) ?? null })),
+    replies: ((replies ?? []) as NoteRow[]).map((r) => ({
+      ...r,
+      author: map.get(r.author_id) ?? null,
+    })),
   };
 }
 
-function NoteBody({ row, showPoll }: { row: NoteRow & { author: FeedAuthor | null }; showPoll?: boolean }) {
+function NoteBody({
+  row,
+  showPoll,
+}: {
+  row: NoteRow & { author: FeedAuthor | null };
+  showPoll?: boolean;
+}) {
   const url = firstUrl(row.body);
   return (
     <div className="flex gap-3">
@@ -106,23 +115,35 @@ function NotePage() {
 
   async function expandToArticle() {
     if (!thread.data) return;
-    const parts = [thread.data.note.body, ...thread.data.replies.filter((r) => r.author_id === user?.id).map((r) => r.body)];
+    const parts = [
+      thread.data.note.body,
+      ...thread.data.replies.filter((r) => r.author_id === user?.id).map((r) => r.body),
+    ];
     const draft = parts.join("\n\n");
     try {
       sessionStorage.setItem("pixelabs:article-draft", draft);
-    } catch { /* storage blocked */ }
+    } catch {
+      /* storage blocked */
+    }
     toast.success("Draft copied into the article editor.");
     navigate({ to: "/new" });
   }
 
   return (
     <AppShell>
-      <Link to="/" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link
+        to="/"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
         <ArrowLeft className="h-4 w-4" /> Back to feed
       </Link>
 
-      {thread.isPending && <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />}
-      {thread.data === null && <p className="py-12 text-center text-sm text-muted-foreground">This post is unavailable.</p>}
+      {thread.isPending && (
+        <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />
+      )}
+      {thread.data === null && (
+        <p className="py-12 text-center text-sm text-muted-foreground">This post is unavailable.</p>
+      )}
 
       {thread.data && (
         <>
@@ -145,7 +166,12 @@ function NotePage() {
               shareUrl={`/note/${thread.data.note.id}`}
             />
             {user?.id === thread.data.note.author_id && (
-              <Button variant="outline" size="sm" className="mt-3 rounded-xl" onClick={expandToArticle}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3 rounded-xl"
+                onClick={expandToArticle}
+              >
                 Expand to article
               </Button>
             )}

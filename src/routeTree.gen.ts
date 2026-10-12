@@ -14,13 +14,14 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as ProRouteImport } from './routes/pro'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as ExploreRouteImport } from './routes/explore'
+import { Route as EnvcheckRouteImport } from './routes/envcheck'
+import { Route as DiagRouteImport } from './routes/diag'
 import { Route as BookmarksRouteImport } from './routes/bookmarks'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ArticlesRouteImport } from './routes/articles'
@@ -36,33 +37,23 @@ import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedNewRouteImport } from './routes/_authenticated/new'
+import { Route as AuthenticatedAskAiRouteImport } from './routes/_authenticated/ask-ai'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authenticated/messages.index'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
-import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
 import { Route as AuthenticatedMessagesUsernameRouteImport } from './routes/_authenticated/messages.$username'
 import { Route as AuthenticatedEditSlugRouteImport } from './routes/_authenticated/edit.$slug'
-import { Route as AuthenticatedAdminVisitorsRouteImport } from './routes/_authenticated/admin.visitors'
-import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
-import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin.reports'
-import { Route as AuthenticatedAdminPostsRouteImport } from './routes/_authenticated/admin.posts'
-import { Route as AuthenticatedAdminNotesRouteImport } from './routes/_authenticated/admin.notes'
-import { Route as AuthenticatedAdminInboxRouteImport } from './routes/_authenticated/admin.inbox'
-import { Route as AuthenticatedAdminEmailRouteImport } from './routes/_authenticated/admin.email'
+import { Route as AuthenticatedAdminModerationRouteImport } from './routes/_authenticated/admin.moderation'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
-import { Route as AuthenticatedAdminTicketsIndexRouteImport } from './routes/_authenticated/admin.tickets.index'
 import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
-import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay/webhook'
-import { Route as ApiPublicMediaIdRouteImport } from './routes/api/public/media.$id'
-import { Route as AuthenticatedAdminTicketsIdRouteImport } from './routes/_authenticated/admin.tickets.$id'
 
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
@@ -87,11 +78,6 @@ const SearchRoute = SearchRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProRoute = ProRouteImport.update({
-  id: '/pro',
-  path: '/pro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -122,6 +108,16 @@ const GuidelinesRoute = GuidelinesRouteImport.update({
 const ExploreRoute = ExploreRouteImport.update({
   id: '/explore',
   path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnvcheckRoute = EnvcheckRouteImport.update({
+  id: '/envcheck',
+  path: '/envcheck',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiagRoute = DiagRouteImport.update({
+  id: '/diag',
+  path: '/diag',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BookmarksRoute = BookmarksRouteImport.update({
@@ -198,6 +194,11 @@ const AuthenticatedNewRoute = AuthenticatedNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAskAiRoute = AuthenticatedAskAiRouteImport.update({
+  id: '/ask-ai',
+  path: '/ask-ai',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -231,11 +232,6 @@ const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
   path: '/lovable/email/suppression',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiMediaUploadRoute = ApiMediaUploadRouteImport.update({
-  id: '/api/media/upload',
-  path: '/api/media/upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedMessagesUsernameRoute =
   AuthenticatedMessagesUsernameRouteImport.update({
     id: '/messages/$username',
@@ -247,43 +243,12 @@ const AuthenticatedEditSlugRoute = AuthenticatedEditSlugRouteImport.update({
   path: '/edit/$slug',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAdminVisitorsRoute =
-  AuthenticatedAdminVisitorsRouteImport.update({
-    id: '/visitors',
-    path: '/visitors',
+const AuthenticatedAdminModerationRoute =
+  AuthenticatedAdminModerationRouteImport.update({
+    id: '/moderation',
+    path: '/moderation',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
-const AuthenticatedAdminReportsRoute =
-  AuthenticatedAdminReportsRouteImport.update({
-    id: '/reports',
-    path: '/reports',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminPostsRoute = AuthenticatedAdminPostsRouteImport.update({
-  id: '/posts',
-  path: '/posts',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
-const AuthenticatedAdminNotesRoute = AuthenticatedAdminNotesRouteImport.update({
-  id: '/notes',
-  path: '/notes',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
-const AuthenticatedAdminInboxRoute = AuthenticatedAdminInboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
-const AuthenticatedAdminEmailRoute = AuthenticatedAdminEmailRouteImport.update({
-  id: '/email',
-  path: '/email',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
 const Char91DotmcpChar93InvokeToolToolRoute =
   Char91DotmcpChar93InvokeToolToolRouteImport.update({
     id: '/.mcp/invoke-tool/$tool',
@@ -295,12 +260,6 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAdminTicketsIndexRoute =
-  AuthenticatedAdminTicketsIndexRouteImport.update({
-    id: '/tickets/',
-    path: '/tickets/',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
 const LovableEmailTransactionalSendRoute =
   LovableEmailTransactionalSendRouteImport.update({
     id: '/lovable/email/transactional/send',
@@ -329,36 +288,20 @@ const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   path: '/lovable/email/auth/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicRazorpayWebhookRoute =
-  ApiPublicRazorpayWebhookRouteImport.update({
-    id: '/api/public/razorpay/webhook',
-    path: '/api/public/razorpay/webhook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicMediaIdRoute = ApiPublicMediaIdRouteImport.update({
-  id: '/api/public/media/$id',
-  path: '/api/public/media/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedAdminTicketsIdRoute =
-  AuthenticatedAdminTicketsIdRouteImport.update({
-    id: '/tickets/$id',
-    path: '/tickets/$id',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRouteWithChildren
   '/bookmarks': typeof BookmarksRoute
+  '/diag': typeof DiagRoute
+  '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
   '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
-  '/pro': typeof ProRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -367,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/ask-ai': typeof AuthenticatedAskAiRoute
   '/new': typeof AuthenticatedNewRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -379,41 +323,31 @@ export interface FileRoutesByFullPath {
   '/support/': typeof SupportIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
-  '/admin/email': typeof AuthenticatedAdminEmailRoute
-  '/admin/inbox': typeof AuthenticatedAdminInboxRoute
-  '/admin/notes': typeof AuthenticatedAdminNotesRoute
-  '/admin/posts': typeof AuthenticatedAdminPostsRoute
-  '/admin/reports': typeof AuthenticatedAdminReportsRoute
-  '/admin/users': typeof AuthenticatedAdminUsersRoute
-  '/admin/visitors': typeof AuthenticatedAdminVisitorsRoute
+  '/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/messages/$username': typeof AuthenticatedMessagesUsernameRoute
-  '/api/media/upload': typeof ApiMediaUploadRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
-  '/admin/tickets/$id': typeof AuthenticatedAdminTicketsIdRoute
-  '/api/public/media/$id': typeof ApiPublicMediaIdRoute
-  '/api/public/razorpay/webhook': typeof ApiPublicRazorpayWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
-  '/admin/tickets/': typeof AuthenticatedAdminTicketsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRouteWithChildren
   '/bookmarks': typeof BookmarksRoute
+  '/diag': typeof DiagRoute
+  '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
   '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
-  '/pro': typeof ProRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -421,6 +355,7 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof UnsubscribeRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/ask-ai': typeof AuthenticatedAskAiRoute
   '/new': typeof AuthenticatedNewRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -433,28 +368,17 @@ export interface FileRoutesByTo {
   '/support': typeof SupportIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
-  '/admin/email': typeof AuthenticatedAdminEmailRoute
-  '/admin/inbox': typeof AuthenticatedAdminInboxRoute
-  '/admin/notes': typeof AuthenticatedAdminNotesRoute
-  '/admin/posts': typeof AuthenticatedAdminPostsRoute
-  '/admin/reports': typeof AuthenticatedAdminReportsRoute
-  '/admin/users': typeof AuthenticatedAdminUsersRoute
-  '/admin/visitors': typeof AuthenticatedAdminVisitorsRoute
+  '/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/messages/$username': typeof AuthenticatedMessagesUsernameRoute
-  '/api/media/upload': typeof ApiMediaUploadRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
-  '/admin/tickets/$id': typeof AuthenticatedAdminTicketsIdRoute
-  '/api/public/media/$id': typeof ApiPublicMediaIdRoute
-  '/api/public/razorpay/webhook': typeof ApiPublicRazorpayWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
-  '/admin/tickets': typeof AuthenticatedAdminTicketsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -463,13 +387,14 @@ export interface FileRoutesById {
   '/articles': typeof ArticlesRoute
   '/auth': typeof AuthRouteWithChildren
   '/bookmarks': typeof BookmarksRoute
+  '/diag': typeof DiagRoute
+  '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
   '/people': typeof PeopleRoute
   '/privacy': typeof PrivacyRoute
-  '/pro': typeof ProRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -478,6 +403,7 @@ export interface FileRoutesById {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/_authenticated/ask-ai': typeof AuthenticatedAskAiRoute
   '/_authenticated/new': typeof AuthenticatedNewRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -490,28 +416,17 @@ export interface FileRoutesById {
   '/support/': typeof SupportIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
-  '/_authenticated/admin/email': typeof AuthenticatedAdminEmailRoute
-  '/_authenticated/admin/inbox': typeof AuthenticatedAdminInboxRoute
-  '/_authenticated/admin/notes': typeof AuthenticatedAdminNotesRoute
-  '/_authenticated/admin/posts': typeof AuthenticatedAdminPostsRoute
-  '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
-  '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
-  '/_authenticated/admin/visitors': typeof AuthenticatedAdminVisitorsRoute
+  '/_authenticated/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/_authenticated/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/_authenticated/messages/$username': typeof AuthenticatedMessagesUsernameRoute
-  '/api/media/upload': typeof ApiMediaUploadRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
-  '/_authenticated/admin/tickets/$id': typeof AuthenticatedAdminTicketsIdRoute
-  '/api/public/media/$id': typeof ApiPublicMediaIdRoute
-  '/api/public/razorpay/webhook': typeof ApiPublicRazorpayWebhookRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
-  '/_authenticated/admin/tickets/': typeof AuthenticatedAdminTicketsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -520,13 +435,14 @@ export interface FileRouteTypes {
     | '/articles'
     | '/auth'
     | '/bookmarks'
+    | '/diag'
+    | '/envcheck'
     | '/explore'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
     | '/people'
     | '/privacy'
-    | '/pro'
     | '/reset-password'
     | '/search'
     | '/sitemap.xml'
@@ -535,6 +451,7 @@ export interface FileRouteTypes {
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/admin'
+    | '/ask-ai'
     | '/new'
     | '/profile'
     | '/auth/callback'
@@ -547,41 +464,31 @@ export interface FileRouteTypes {
     | '/support/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
-    | '/admin/email'
-    | '/admin/inbox'
-    | '/admin/notes'
-    | '/admin/posts'
-    | '/admin/reports'
-    | '/admin/users'
-    | '/admin/visitors'
+    | '/admin/moderation'
     | '/edit/$slug'
     | '/messages/$username'
-    | '/api/media/upload'
     | '/lovable/email/suppression'
     | '/admin/'
     | '/messages/'
-    | '/admin/tickets/$id'
-    | '/api/public/media/$id'
-    | '/api/public/razorpay/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
-    | '/admin/tickets/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/articles'
     | '/auth'
     | '/bookmarks'
+    | '/diag'
+    | '/envcheck'
     | '/explore'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
     | '/people'
     | '/privacy'
-    | '/pro'
     | '/reset-password'
     | '/search'
     | '/sitemap.xml'
@@ -589,6 +496,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
+    | '/ask-ai'
     | '/new'
     | '/profile'
     | '/auth/callback'
@@ -601,28 +509,17 @@ export interface FileRouteTypes {
     | '/support'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
-    | '/admin/email'
-    | '/admin/inbox'
-    | '/admin/notes'
-    | '/admin/posts'
-    | '/admin/reports'
-    | '/admin/users'
-    | '/admin/visitors'
+    | '/admin/moderation'
     | '/edit/$slug'
     | '/messages/$username'
-    | '/api/media/upload'
     | '/lovable/email/suppression'
     | '/admin'
     | '/messages'
-    | '/admin/tickets/$id'
-    | '/api/public/media/$id'
-    | '/api/public/razorpay/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
-    | '/admin/tickets'
   id:
     | '__root__'
     | '/'
@@ -630,13 +527,14 @@ export interface FileRouteTypes {
     | '/articles'
     | '/auth'
     | '/bookmarks'
+    | '/diag'
+    | '/envcheck'
     | '/explore'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
     | '/people'
     | '/privacy'
-    | '/pro'
     | '/reset-password'
     | '/search'
     | '/sitemap.xml'
@@ -645,6 +543,7 @@ export interface FileRouteTypes {
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/admin'
+    | '/_authenticated/ask-ai'
     | '/_authenticated/new'
     | '/_authenticated/profile'
     | '/auth/callback'
@@ -657,28 +556,17 @@ export interface FileRouteTypes {
     | '/support/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
-    | '/_authenticated/admin/email'
-    | '/_authenticated/admin/inbox'
-    | '/_authenticated/admin/notes'
-    | '/_authenticated/admin/posts'
-    | '/_authenticated/admin/reports'
-    | '/_authenticated/admin/users'
-    | '/_authenticated/admin/visitors'
+    | '/_authenticated/admin/moderation'
     | '/_authenticated/edit/$slug'
     | '/_authenticated/messages/$username'
-    | '/api/media/upload'
     | '/lovable/email/suppression'
     | '/_authenticated/admin/'
     | '/_authenticated/messages/'
-    | '/_authenticated/admin/tickets/$id'
-    | '/api/public/media/$id'
-    | '/api/public/razorpay/webhook'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
-    | '/_authenticated/admin/tickets/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -687,13 +575,14 @@ export interface RootRouteChildren {
   ArticlesRoute: typeof ArticlesRoute
   AuthRoute: typeof AuthRouteWithChildren
   BookmarksRoute: typeof BookmarksRoute
+  DiagRoute: typeof DiagRoute
+  EnvcheckRoute: typeof EnvcheckRoute
   ExploreRoute: typeof ExploreRoute
   GuidelinesRoute: typeof GuidelinesRoute
   McpRoute: typeof McpRoute
   NotificationsRoute: typeof NotificationsRoute
   PeopleRoute: typeof PeopleRoute
   PrivacyRoute: typeof PrivacyRoute
-  ProRoute: typeof ProRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -710,10 +599,7 @@ export interface RootRouteChildren {
   SupportIndexRoute: typeof SupportIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
-  ApiMediaUploadRoute: typeof ApiMediaUploadRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
-  ApiPublicMediaIdRoute: typeof ApiPublicMediaIdRoute
-  ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
@@ -758,13 +644,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pro': {
-      id: '/pro'
-      path: '/pro'
-      fullPath: '/pro'
-      preLoaderRoute: typeof ProRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
@@ -805,6 +684,20 @@ declare module '@tanstack/react-router' {
       path: '/explore'
       fullPath: '/explore'
       preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/envcheck': {
+      id: '/envcheck'
+      path: '/envcheck'
+      fullPath: '/envcheck'
+      preLoaderRoute: typeof EnvcheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/diag': {
+      id: '/diag'
+      path: '/diag'
+      fullPath: '/diag'
+      preLoaderRoute: typeof DiagRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bookmarks': {
@@ -912,6 +805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/ask-ai': {
+      id: '/_authenticated/ask-ai'
+      path: '/ask-ai'
+      fullPath: '/ask-ai'
+      preLoaderRoute: typeof AuthenticatedAskAiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
       path: '/admin'
@@ -954,13 +854,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailSuppressionRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/media/upload': {
-      id: '/api/media/upload'
-      path: '/api/media/upload'
-      fullPath: '/api/media/upload'
-      preLoaderRoute: typeof ApiMediaUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/messages/$username': {
       id: '/_authenticated/messages/$username'
       path: '/messages/$username'
@@ -975,53 +868,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEditSlugRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/admin/visitors': {
-      id: '/_authenticated/admin/visitors'
-      path: '/visitors'
-      fullPath: '/admin/visitors'
-      preLoaderRoute: typeof AuthenticatedAdminVisitorsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/users': {
-      id: '/_authenticated/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/reports': {
-      id: '/_authenticated/admin/reports'
-      path: '/reports'
-      fullPath: '/admin/reports'
-      preLoaderRoute: typeof AuthenticatedAdminReportsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/posts': {
-      id: '/_authenticated/admin/posts'
-      path: '/posts'
-      fullPath: '/admin/posts'
-      preLoaderRoute: typeof AuthenticatedAdminPostsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/notes': {
-      id: '/_authenticated/admin/notes'
-      path: '/notes'
-      fullPath: '/admin/notes'
-      preLoaderRoute: typeof AuthenticatedAdminNotesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/inbox': {
-      id: '/_authenticated/admin/inbox'
-      path: '/inbox'
-      fullPath: '/admin/inbox'
-      preLoaderRoute: typeof AuthenticatedAdminInboxRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/email': {
-      id: '/_authenticated/admin/email'
-      path: '/email'
-      fullPath: '/admin/email'
-      preLoaderRoute: typeof AuthenticatedAdminEmailRouteImport
+    '/_authenticated/admin/moderation': {
+      id: '/_authenticated/admin/moderation'
+      path: '/moderation'
+      fullPath: '/admin/moderation'
+      preLoaderRoute: typeof AuthenticatedAdminModerationRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/.mcp/invoke-tool/$tool': {
@@ -1037,13 +888,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/.lovable/oauth/consent'
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/admin/tickets/': {
-      id: '/_authenticated/admin/tickets/'
-      path: '/tickets'
-      fullPath: '/admin/tickets/'
-      preLoaderRoute: typeof AuthenticatedAdminTicketsIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
     }
     '/lovable/email/transactional/send': {
       id: '/lovable/email/transactional/send'
@@ -1080,54 +924,17 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/razorpay/webhook': {
-      id: '/api/public/razorpay/webhook'
-      path: '/api/public/razorpay/webhook'
-      fullPath: '/api/public/razorpay/webhook'
-      preLoaderRoute: typeof ApiPublicRazorpayWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/media/$id': {
-      id: '/api/public/media/$id'
-      path: '/api/public/media/$id'
-      fullPath: '/api/public/media/$id'
-      preLoaderRoute: typeof ApiPublicMediaIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/admin/tickets/$id': {
-      id: '/_authenticated/admin/tickets/$id'
-      path: '/tickets/$id'
-      fullPath: '/admin/tickets/$id'
-      preLoaderRoute: typeof AuthenticatedAdminTicketsIdRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
   }
 }
 
 interface AuthenticatedAdminRouteChildren {
-  AuthenticatedAdminEmailRoute: typeof AuthenticatedAdminEmailRoute
-  AuthenticatedAdminInboxRoute: typeof AuthenticatedAdminInboxRoute
-  AuthenticatedAdminNotesRoute: typeof AuthenticatedAdminNotesRoute
-  AuthenticatedAdminPostsRoute: typeof AuthenticatedAdminPostsRoute
-  AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
-  AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
-  AuthenticatedAdminVisitorsRoute: typeof AuthenticatedAdminVisitorsRoute
+  AuthenticatedAdminModerationRoute: typeof AuthenticatedAdminModerationRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
-  AuthenticatedAdminTicketsIdRoute: typeof AuthenticatedAdminTicketsIdRoute
-  AuthenticatedAdminTicketsIndexRoute: typeof AuthenticatedAdminTicketsIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
-  AuthenticatedAdminEmailRoute: AuthenticatedAdminEmailRoute,
-  AuthenticatedAdminInboxRoute: AuthenticatedAdminInboxRoute,
-  AuthenticatedAdminNotesRoute: AuthenticatedAdminNotesRoute,
-  AuthenticatedAdminPostsRoute: AuthenticatedAdminPostsRoute,
-  AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
-  AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
-  AuthenticatedAdminVisitorsRoute: AuthenticatedAdminVisitorsRoute,
+  AuthenticatedAdminModerationRoute: AuthenticatedAdminModerationRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
-  AuthenticatedAdminTicketsIdRoute: AuthenticatedAdminTicketsIdRoute,
-  AuthenticatedAdminTicketsIndexRoute: AuthenticatedAdminTicketsIndexRoute,
 }
 
 const AuthenticatedAdminRouteWithChildren =
@@ -1135,6 +942,7 @@ const AuthenticatedAdminRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
+  AuthenticatedAskAiRoute: typeof AuthenticatedAskAiRoute
   AuthenticatedNewRoute: typeof AuthenticatedNewRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedEditSlugRoute: typeof AuthenticatedEditSlugRoute
@@ -1144,6 +952,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
+  AuthenticatedAskAiRoute: AuthenticatedAskAiRoute,
   AuthenticatedNewRoute: AuthenticatedNewRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedEditSlugRoute: AuthenticatedEditSlugRoute,
@@ -1170,13 +979,14 @@ const rootRouteChildren: RootRouteChildren = {
   ArticlesRoute: ArticlesRoute,
   AuthRoute: AuthRouteWithChildren,
   BookmarksRoute: BookmarksRoute,
+  DiagRoute: DiagRoute,
+  EnvcheckRoute: EnvcheckRoute,
   ExploreRoute: ExploreRoute,
   GuidelinesRoute: GuidelinesRoute,
   McpRoute: McpRoute,
   NotificationsRoute: NotificationsRoute,
   PeopleRoute: PeopleRoute,
   PrivacyRoute: PrivacyRoute,
-  ProRoute: ProRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -1194,10 +1004,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportIndexRoute: SupportIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
-  ApiMediaUploadRoute: ApiMediaUploadRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
-  ApiPublicMediaIdRoute: ApiPublicMediaIdRoute,
-  ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,

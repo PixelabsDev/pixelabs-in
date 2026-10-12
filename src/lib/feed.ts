@@ -83,7 +83,9 @@ async function fetchNotes(opts: {
 }): Promise<NoteItem[]> {
   let q = supabase
     .from("notes")
-    .select("id, body, image_urls, created_at, author_id, is_private, category:categories(name, slug)")
+    .select(
+      "id, body, image_urls, created_at, author_id, is_private, category:categories(name, slug)",
+    )
     .is("parent_id", null)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -122,9 +124,14 @@ async function fetchNotes(opts: {
   if (ids.length) {
     const { data: counts } = await supabase.rpc("get_note_counts", { p_ids: ids });
     const countMap = new Map(
-      ((counts ?? []) as Array<{ note_id: string; like_count: number; reply_count: number; repost_count: number }>).map(
-        (c) => [c.note_id, c],
-      ),
+      (
+        (counts ?? []) as Array<{
+          note_id: string;
+          like_count: number;
+          reply_count: number;
+          repost_count: number;
+        }>
+      ).map((c) => [c.note_id, c]),
     );
     rows.forEach((r) => {
       const c = countMap.get(r.id);
@@ -146,7 +153,10 @@ async function attachCommentCounts(rows: ArticleItem[]) {
   // M10: comment counts via RPC instead of fetching every comment row.
   const { data: counts } = await supabase.rpc("get_post_comment_counts", { p_ids: ids });
   const map = new Map(
-    ((counts ?? []) as Array<{ post_id: string; comment_count: number }>).map((c) => [c.post_id, c]),
+    ((counts ?? []) as Array<{ post_id: string; comment_count: number }>).map((c) => [
+      c.post_id,
+      c,
+    ]),
   );
   rows.forEach((r) => (r.comment_count = Number(map.get(r.id)?.comment_count ?? 0)));
 }
@@ -163,7 +173,10 @@ async function fetchArticles(opts: {
   if (cached) {
     // M11: keyset pagination — drop rows at or newer than the cursor.
     if (opts.before) {
-      cached = cached.filter((r) => (r.published_at ?? r.created_at) < (opts.before as string));
+      cached = cached.filter((r) => {
+        const createdAt = r.published_at ?? r.created_at;
+        return createdAt !== null && createdAt < opts.before!;
+      });
     }
     // The D1 cache is a snapshot and can serve stale rows for posts that
     // were made private/unpublished/deleted after caching. Verify against
@@ -173,7 +186,10 @@ async function fetchArticles(opts: {
       if (ids.length) {
         const { data: vis } = await supabase.from("posts").select("id, is_private").in("id", ids);
         const visMap = new Map(
-          ((vis ?? []) as Array<{ id: string; is_private: boolean | null }>).map((v) => [v.id, !!v.is_private]),
+          ((vis ?? []) as Array<{ id: string; is_private: boolean | null }>).map((v) => [
+            v.id,
+            !!v.is_private,
+          ]),
         );
         cached = cached.filter((r) => {
           if (!visMap.has(r.id)) return false;
@@ -184,28 +200,36 @@ async function fetchArticles(opts: {
         });
       }
     }
-    const rows: ArticleItem[] = cached.map((r) => ({
-      kind: "article",
-      source: "d1",
-      id: r.id,
-      created_at: r.published_at ?? r.created_at,
-      author_id: r.author_id,
-      author: null,
-      slug: r.slug,
-      title: r.title,
-      excerpt: r.excerpt,
-      cover_image_url: r.cover_image_url,
-      cover_image_ai: !!r.cover_image_ai,
-      is_private: !!r.is_private,
-      category: r.category_name ? { name: r.category_name, slug: r.category_slug ?? "" } : null,
-      comment_count: 0,
-      reading_minutes: r.reading_minutes ?? 1,
-    }));
+    const rows: ArticleItem[] = cached.flatMap((r): ArticleItem[] => {
+      const createdAt = r.published_at ?? r.created_at;
+      if (!createdAt || !r.author_id) return [];
+      return [
+        {
+          kind: "article",
+          source: "d1",
+          id: r.id,
+          created_at: createdAt,
+          author_id: r.author_id,
+          author: null,
+          slug: r.slug,
+          title: r.title,
+          excerpt: r.excerpt,
+          cover_image_url: r.cover_image_url,
+          cover_image_ai: !!r.cover_image_ai,
+          is_private: !!r.is_private,
+          category: r.category_name ? { name: r.category_name, slug: r.category_slug ?? "" } : null,
+          comment_count: 0,
+          reading_minutes: r.reading_minutes ?? 1,
+        },
+      ];
+    });
     // The signed-in user's own private posts stay in Supabase (RLS-protected).
     if (opts.uid) {
       let priv = supabase
         .from("posts")
-        .select("id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private, category:categories(name, slug)")
+        .select(
+          "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private, category:categories(name, slug)",
+        )
         .eq("published", true)
         .eq("is_private", true)
         .eq("author_id", opts.uid)
@@ -318,7 +342,9 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
 
   const recs = data as RecPost[];
 
-  const catIds = Array.from(new Set(recs.map((r) => r.category_id).filter(Boolean)));
+  const catIds = Array.from(
+    new Set(recs.map((r) => r.category_id).filter((id): id is string => Boolean(id))),
+  );
   const catMap = new Map<string, { name: string; slug: string }>();
   if (catIds.length) {
     const { data: cats } = await supabase
@@ -343,7 +369,7 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
     cover_image_url: r.cover_image_url,
     cover_image_ai: !!r.cover_image_ai,
     is_private: r.is_private,
-    category: r.category_id ? catMap.get(r.category_id) ?? null : null,
+    category: r.category_id ? (catMap.get(r.category_id) ?? null) : null,
     comment_count: 0,
     reading_minutes: readingMinutes(r.content ?? ""),
   }));
@@ -356,14 +382,9 @@ async function fetchRecommendedArticles(uid: string): Promise<ArticleItem[]> {
 // top of the feed, posts they DISLIKED sink to the bottom. Nothing is ever
 // removed — only the position changes. Anonymous visitors get the unchanged
 // feed. RLS on post_reactions allows reading, so one small query is enough.
-async function orderFeedByReactions(
-  items: FeedItem[],
-  uid: string | null,
-): Promise<FeedItem[]> {
+async function orderFeedByReactions(items: FeedItem[], uid: string | null): Promise<FeedItem[]> {
   if (!uid) return items;
-  const ids = items
-    .filter((i): i is ArticleItem => i.kind === "article")
-    .map((i) => i.id);
+  const ids = items.filter((i): i is ArticleItem => i.kind === "article").map((i) => i.id);
   if (!ids.length) return items;
 
   const { data } = await supabase
@@ -379,8 +400,7 @@ async function orderFeedByReactions(
   );
   if (reactMap.size === 0) return items;
 
-  const rank = (i: FeedItem) =>
-    i.kind === "article" ? reactMap.get(i.id) ?? 0 : 0;
+  const rank = (i: FeedItem) => (i.kind === "article" ? (reactMap.get(i.id) ?? 0) : 0);
   return [
     ...items.filter((i) => rank(i) > 0),
     ...items.filter((i) => rank(i) === 0),
@@ -429,10 +449,7 @@ export async function fetchFeed(
     ...articles.filter((a) => !recIds.has(a.id)),
   ];
   await attachAuthors(merged);
-  return orderFeedByReactions(
-    recommended.length > 0 ? merged : sortDesc(merged),
-    uid,
-  );
+  return orderFeedByReactions(recommended.length > 0 ? merged : sortDesc(merged), uid);
 }
 
 export async function fetchTrendingCategories() {
@@ -449,7 +466,9 @@ export async function fetchTrendingCategories() {
     const prev = counts.get(c.slug);
     counts.set(c.slug, { ...c, count: (prev?.count ?? 0) + 1 });
   });
-  return Array.from(counts.values()).sort((a, b) => b.count - a.count).slice(0, 6);
+  return Array.from(counts.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
 }
 
 export async function fetchFeaturedArticles() {

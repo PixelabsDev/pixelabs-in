@@ -48,7 +48,8 @@ function json(data, init = {}) {
   });
 }
 
-const COLS = "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at";
+const COLS =
+  "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at";
 
 // v3: query Supabase REST with the service key (server-side only).
 async function supabaseGet(env, restPath) {
@@ -86,22 +87,43 @@ async function syncOne(env, slug) {
        category_id=excluded.category_id, category_name=excluded.category_name, category_slug=excluded.category_slug,
        reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
        created_at=excluded.created_at, updated_at=excluded.updated_at`,
-  ).bind(
-    String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-    p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null,
-    cat?.id ?? null, cat?.name ?? null, cat?.slug ?? null,
-    Math.max(1, Math.round(words / 220)),
-    p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
-  ).run();
+  )
+    .bind(
+      String(p.id),
+      String(p.slug),
+      p.title ?? "",
+      p.excerpt ?? null,
+      p.content ?? "",
+      p.cover_image_url ?? null,
+      p.cover_image_ai === true ? 1 : 0,
+      p.author_id ?? null,
+      cat?.id ?? null,
+      cat?.name ?? null,
+      cat?.slug ?? null,
+      Math.max(1, Math.round(words / 220)),
+      p.published_at ?? null,
+      p.created_at ?? null,
+      p.updated_at ?? null,
+    )
+    .run();
   return {
-    id: String(p.id), slug: p.slug, title: p.title ?? "", excerpt: p.excerpt ?? null,
-    content: p.content ?? "", cover_image_url: p.cover_image_url ?? null,
+    id: String(p.id),
+    slug: p.slug,
+    title: p.title ?? "",
+    excerpt: p.excerpt ?? null,
+    content: p.content ?? "",
+    cover_image_url: p.cover_image_url ?? null,
     cover_image_ai: p.cover_image_ai === true ? 1 : 0,
     author_id: p.author_id ?? null,
-    category_id: cat?.id ?? null, category_name: cat?.name ?? null, category_slug: cat?.slug ?? null,
-    published: 1, is_private: 0,
+    category_id: cat?.id ?? null,
+    category_name: cat?.name ?? null,
+    category_slug: cat?.slug ?? null,
+    published: 1,
+    is_private: 0,
     reading_minutes: Math.max(1, Math.round(words / 220)),
-    published_at: p.published_at ?? null, created_at: p.created_at ?? null, updated_at: p.updated_at ?? null,
+    published_at: p.published_at ?? null,
+    created_at: p.created_at ?? null,
+    updated_at: p.updated_at ?? null,
   };
 }
 
@@ -125,10 +147,16 @@ function ensureSchema(env) {
         const cols = await env.DB.prepare(`pragma table_info(posts)`).all();
         const has = (cols.results || []).some((c) => c.name === "cover_image_ai");
         if (has) return;
-      } catch { /* pragma unavailable — fall through and try the ALTER */ }
+      } catch {
+        /* pragma unavailable — fall through and try the ALTER */
+      }
       try {
-        await env.DB.prepare(`alter table posts add column cover_image_ai integer not null default 0`).run();
-      } catch { /* column already exists */ }
+        await env.DB.prepare(
+          `alter table posts add column cover_image_ai integer not null default 0`,
+        ).run();
+      } catch {
+        /* column already exists */
+      }
     })().catch((err) => {
       schemaPromise = null; // transient failure — retry on the next request
       throw err;
@@ -172,7 +200,10 @@ export default {
         // v3: verify live privacy state; purge the stale row if it changed.
         // Fails CLOSED (404) when the live state can't be verified.
         const slug = decodeURIComponent(one[1]);
-        const live = await supabaseGet(env, `posts?select=id,published,is_private&slug=eq.${encodeURIComponent(slug)}`);
+        const live = await supabaseGet(
+          env,
+          `posts?select=id,published,is_private&slug=eq.${encodeURIComponent(slug)}`,
+        );
         const liveRow = Array.isArray(live) && live[0];
         if (!liveRow) return json({ error: "not_found" }, { status: 404 });
         if (liveRow.published !== true || liveRow.is_private === true) {
@@ -187,7 +218,10 @@ export default {
         await ensureSchema(env);
         // v3: only ids that are public RIGHT NOW (fail closed on error).
         // NOTE: up to 1000 public posts; paginate here if the site grows.
-        const live = await supabaseGet(env, "posts?select=id,slug&published=eq.true&is_private=eq.false&limit=1000");
+        const live = await supabaseGet(
+          env,
+          "posts?select=id,slug&published=eq.true&is_private=eq.false&limit=1000",
+        );
         if (!Array.isArray(live)) return json({ error: "upstream_unavailable" }, { status: 503 });
         const liveIds = new Set(live.map((r) => String(r.id)));
         const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "30", 10) || 30, 100);
@@ -195,11 +229,19 @@ export default {
         const authors = (url.searchParams.get("authors") ?? "").split(",").filter(Boolean);
         let sql = `select id, slug, title, excerpt, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, is_private, reading_minutes, published_at, created_at from posts where published = 1 and is_private = 0`;
         const binds = [];
-        if (category) { sql += ` and category_id = ?`; binds.push(category); }
-        if (authors.length) { sql += ` and author_id in (${authors.map(() => "?").join(",")})`; binds.push(...authors); }
+        if (category) {
+          sql += ` and category_id = ?`;
+          binds.push(category);
+        }
+        if (authors.length) {
+          sql += ` and author_id in (${authors.map(() => "?").join(",")})`;
+          binds.push(...authors);
+        }
         sql += ` order by coalesce(published_at, created_at) desc limit ?`;
         binds.push(limit);
-        const { results } = await env.DB.prepare(sql).bind(...binds).all();
+        const { results } = await env.DB.prepare(sql)
+          .bind(...binds)
+          .all();
         let visible = (results ?? []).filter((r) => liveIds.has(String(r.id)));
         // v4.1: heal public posts missing from the cache (e.g. made public
         // again after a purge) so the feed list is complete without anyone
@@ -208,9 +250,15 @@ export default {
         const missing = live.filter((r) => r && r.slug && !haveIds.has(String(r.id))).slice(0, 10);
         if (missing.length) {
           for (const m of missing) {
-            try { await syncOne(env, String(m.slug)); } catch { /* retry on next call */ }
+            try {
+              await syncOne(env, String(m.slug));
+            } catch {
+              /* retry on next call */
+            }
           }
-          const rerun = await env.DB.prepare(sql).bind(...binds).all();
+          const rerun = await env.DB.prepare(sql)
+            .bind(...binds)
+            .all();
           visible = (rerun.results ?? []).filter((r) => liveIds.has(String(r.id)));
         }
         return json(visible, { headers: { "Cache-Control": "public, max-age=60" } });
@@ -228,12 +276,18 @@ export default {
         for (const p of posts) {
           if (!p || !p.id || !p.slug) continue;
           if (p.published === false || p.is_private === true) {
-            stmts.push(env.DB.prepare(`delete from posts where id = ? or slug = ?`).bind(String(p.id), String(p.slug)));
+            stmts.push(
+              env.DB.prepare(`delete from posts where id = ? or slug = ?`).bind(
+                String(p.id),
+                String(p.slug),
+              ),
+            );
             deletes += 1;
             continue;
           }
-          stmts.push(env.DB.prepare(
-            `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
+          stmts.push(
+            env.DB.prepare(
+              `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
              values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,1,0,?12,?13,?14,?15)
              on conflict (id) do update set
                slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
@@ -241,14 +295,24 @@ export default {
                category_name=excluded.category_name, category_slug=excluded.category_slug,
                reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
                created_at=excluded.created_at, updated_at=excluded.updated_at`,
-          ).bind(
-            String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-            p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null,
-            p.category_id ?? null,
-            p.category_name ?? null, p.category_slug ?? null,
-            Math.max(1, Number(p.reading_minutes ?? 1) || 1),
-            p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
-          ));
+            ).bind(
+              String(p.id),
+              String(p.slug),
+              p.title ?? "",
+              p.excerpt ?? null,
+              p.content ?? "",
+              p.cover_image_url ?? null,
+              p.cover_image_ai === true ? 1 : 0,
+              p.author_id ?? null,
+              p.category_id ?? null,
+              p.category_name ?? null,
+              p.category_slug ?? null,
+              Math.max(1, Number(p.reading_minutes ?? 1) || 1),
+              p.published_at ?? null,
+              p.created_at ?? null,
+              p.updated_at ?? null,
+            ),
+          );
           upserts += 1;
         }
         if (stmts.length) await env.DB.batch(stmts);
@@ -273,7 +337,10 @@ export default {
       if (path === "/sync-slug" && request.method === "POST") {
         const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = env;
         if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-          return json({ error: "missing SUPABASE_URL / SUPABASE_SERVICE_KEY variables" }, { status: 500 });
+          return json(
+            { error: "missing SUPABASE_URL / SUPABASE_SERVICE_KEY variables" },
+            { status: 500 },
+          );
         }
         const jwt = request.headers.get("Authorization") ?? "";
         if (!jwt.startsWith("Bearer ")) return json({ error: "unauthorized" }, { status: 401 });
@@ -294,7 +361,10 @@ export default {
         if (!authorized) return json({ error: "unauthorized" }, { status: 401 });
         const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = env;
         if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-          return json({ error: "missing SUPABASE_URL / SUPABASE_SERVICE_KEY variables" }, { status: 500 });
+          return json(
+            { error: "missing SUPABASE_URL / SUPABASE_SERVICE_KEY variables" },
+            { status: 500 },
+          );
         }
         await ensureSchema(env);
         const all = [];
@@ -302,12 +372,20 @@ export default {
         for (;;) {
           const res = await fetch(
             `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=${from}`,
-            { headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` } },
+            {
+              headers: {
+                apikey: SUPABASE_SERVICE_KEY,
+                Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+              },
+            },
           );
           const rows = await res.json();
           if (!Array.isArray(rows) || rows.length === 0) {
             if (!Array.isArray(rows) && rows.message) {
-              return json({ error: "supabase query failed", detail: rows.message, status: res.status }, { status: 502 });
+              return json(
+                { error: "supabase query failed", detail: rows.message, status: res.status },
+                { status: 502 },
+              );
             }
             break;
           }
@@ -319,19 +397,30 @@ export default {
           const cat = p.category ?? null;
           const words = (p.content ?? "").trim().split(/\s+/).filter(Boolean).length;
           return {
-            id: p.id, slug: p.slug, title: p.title ?? "", excerpt: p.excerpt ?? null, content: p.content ?? "",
-            cover_image_url: p.cover_image_url ?? null, cover_image_ai: p.cover_image_ai === true,
+            id: p.id,
+            slug: p.slug,
+            title: p.title ?? "",
+            excerpt: p.excerpt ?? null,
+            content: p.content ?? "",
+            cover_image_url: p.cover_image_url ?? null,
+            cover_image_ai: p.cover_image_ai === true,
             author_id: p.author_id ?? null,
-            category_id: cat?.id ?? null, category_name: cat?.name ?? null, category_slug: cat?.slug ?? null,
-            published: true, is_private: false,
+            category_id: cat?.id ?? null,
+            category_name: cat?.name ?? null,
+            category_slug: cat?.slug ?? null,
+            published: true,
+            is_private: false,
             reading_minutes: Math.max(1, Math.round(words / 220)),
-            published_at: p.published_at ?? null, created_at: p.created_at ?? null, updated_at: p.updated_at ?? null,
+            published_at: p.published_at ?? null,
+            created_at: p.created_at ?? null,
+            updated_at: p.updated_at ?? null,
           };
         });
         // upsert directly (batches of 25 prepared statements)
         for (let i = 0; i < mapped.length; i += 25) {
-          const batch = mapped.slice(i, i + 25).map((p) => env.DB.prepare(
-            `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
+          const batch = mapped.slice(i, i + 25).map((p) =>
+            env.DB.prepare(
+              `insert into posts (id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at)
              values (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,1,0,?12,?13,?14,?15)
              on conflict (id) do update set
                slug=excluded.slug, title=excluded.title, excerpt=excluded.excerpt, content=excluded.content,
@@ -339,14 +428,24 @@ export default {
                category_name=excluded.category_name, category_slug=excluded.category_slug,
                reading_minutes=excluded.reading_minutes, published_at=excluded.published_at,
                created_at=excluded.created_at, updated_at=excluded.updated_at`,
-          ).bind(
-            String(p.id), String(p.slug), p.title ?? "", p.excerpt ?? null, p.content ?? "",
-            p.cover_image_url ?? null, p.cover_image_ai === true ? 1 : 0, p.author_id ?? null,
-            p.category_id ?? null,
-            p.category_name ?? null, p.category_slug ?? null,
-            Math.max(1, Number(p.reading_minutes ?? 1) || 1),
-            p.published_at ?? null, p.created_at ?? null, p.updated_at ?? null,
-          ));
+            ).bind(
+              String(p.id),
+              String(p.slug),
+              p.title ?? "",
+              p.excerpt ?? null,
+              p.content ?? "",
+              p.cover_image_url ?? null,
+              p.cover_image_ai === true ? 1 : 0,
+              p.author_id ?? null,
+              p.category_id ?? null,
+              p.category_name ?? null,
+              p.category_slug ?? null,
+              Math.max(1, Number(p.reading_minutes ?? 1) || 1),
+              p.published_at ?? null,
+              p.created_at ?? null,
+              p.updated_at ?? null,
+            ),
+          );
           if (batch.length) await env.DB.batch(batch);
         }
         // v3: purge cached rows that are no longer public.
@@ -357,7 +456,9 @@ export default {
         } else {
           const ids = mapped.map((p) => String(p.id));
           const ph = ids.map(() => "?").join(",");
-          const r = await env.DB.prepare(`delete from posts where id not in (${ph})`).bind(...ids).run();
+          const r = await env.DB.prepare(`delete from posts where id not in (${ph})`)
+            .bind(...ids)
+            .run();
           purged = r.meta?.changes ?? 0;
         }
         return json({ backfilled: mapped.length, purged_stale: purged });

@@ -24,18 +24,27 @@ export const Route = createFileRoute("/")({
   head: ({ loaderData }) => ({
     meta: [
       { title: "Pixelabs.in — Share thoughts, publish stories" },
-      { name: "description", content: "A friendly home for quick thoughts and long-form stories. Post, read, discuss, and publish articles in one place." },
+      {
+        name: "description",
+        content:
+          "A friendly home for quick thoughts and long-form stories. Post, read, discuss, and publish articles in one place.",
+      },
       { property: "og:title", content: "Pixelabs.in — Share thoughts, publish stories" },
-      { property: "og:description", content: "A friendly home for quick thoughts and long-form stories." },
+      {
+        property: "og:description",
+        content: "A friendly home for quick thoughts and long-form stories.",
+      },
       { property: "og:url", content: "https://www.pixelabs.in/" },
       { property: "og:type", content: "website" },
     ],
     links: [
       { rel: "canonical", href: "https://www.pixelabs.in/" },
       // Start the LCP cover image with the document (see the loader note).
-      ...(loaderData?.lcpImage
-        ? [{ rel: "preload", as: "image", href: loaderData.lcpImage }]
-        : []),
+      ...(() => {
+        const lcpImage = (loaderData as unknown as { lcpImage?: string | null } | undefined)
+          ?.lcpImage;
+        return lcpImage ? [{ rel: "preload" as const, as: "image" as const, href: lcpImage }] : [];
+      })(),
     ],
     scripts: [
       {
@@ -50,37 +59,35 @@ export const Route = createFileRoute("/")({
       },
     ],
   }),
-  loaderDeps: ({ search }) => ({ tab: search.tab ?? ("for-you" as FeedTab), topic: search.topic }),
-  loader: async ({ context, deps }) => {
+  loaderDeps: ({ search }) => {
+    const typedSearch = search as { tab?: FeedTab; topic?: string };
+    return { tab: typedSearch.tab ?? "for-you", topic: typedSearch.topic };
+  },
+  loader: async ({ context, deps }): Promise<{ lcpImage: string | null }> => {
+    const { tab, topic } = deps as { tab: FeedTab; topic?: string };
     // Prime the cache on the server so the first paint already contains the feed
     // (big LCP win vs. fetching only after hydration). "following" is per-user,
     // so it stays client-side.
-    if (deps.tab === "following") return { lcpImage: null as string | null };
+    if (tab === "following") return { lcpImage: null };
     const categories = await context.queryClient.ensureQueryData({
       queryKey: ["categories"],
       queryFn: fetchCategories,
     });
-    const categoryId = categories.find((c) => c.slug === deps.topic)?.id ?? null;
+    const categoryId = categories.find((c) => c.slug === topic)?.id ?? null;
     await context.queryClient.ensureQueryData({
-      queryKey: ["feed", deps.tab, categoryId, null],
-      queryFn: () => fetchFeed(deps.tab, categoryId, null),
+      queryKey: ["feed", tab, categoryId, null],
+      queryFn: () => fetchFeed(tab, categoryId, null),
     });
     // The first cover image is the Largest Contentful Paint element on mobile.
     // Returning its URL lets head() emit <link rel="preload" as="image"> so the
     // download starts with the document instead of waiting for the parser to
     // reach the feed card (Lighthouse: "resource load delay").
-    const primed = context.queryClient.getQueryData<FeedItem[]>([
-      "feed",
-      deps.tab,
-      categoryId,
-      null,
-    ]);
+    const primed = context.queryClient.getQueryData<FeedItem[]>(["feed", tab, categoryId, null]);
     const withCover = (primed ?? []).find(
       (it) => typeof (it as { cover_image_url?: unknown }).cover_image_url === "string",
     );
     return {
-      lcpImage:
-        (withCover as { cover_image_url?: string } | undefined)?.cover_image_url ?? null,
+      lcpImage: (withCover as { cover_image_url?: string } | undefined)?.cover_image_url ?? null,
     };
   },
   component: Index,
@@ -106,7 +113,7 @@ function Index() {
     queryFn: () => fetchFeed(tab, activeCategory?.id ?? null, cursor),
   });
 
-  const currentItems = feed.data ?? [];
+  const currentItems = useMemo(() => feed.data ?? [], [feed.data]);
 
   // Recommendations are pinned to the top of the merged feed, so the last
   // rendered item is NOT necessarily the oldest. The keyset cursor must be
@@ -160,9 +167,13 @@ function Index() {
           ))}
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2.5">
-          <Chip active={!topic} tab={tab} to={{ topic: undefined }}>All</Chip>
+          <Chip active={!topic} tab={tab} to={{ topic: undefined }}>
+            All
+          </Chip>
           {(categories.data ?? []).map((c) => (
-            <Chip key={c.id} active={topic === c.slug} tab={tab} to={{ topic: c.slug }}>{c.name}</Chip>
+            <Chip key={c.id} active={topic === c.slug} tab={tab} to={{ topic: c.slug }}>
+              {c.name}
+            </Chip>
           ))}
         </div>
       </div>
@@ -173,17 +184,24 @@ function Index() {
         {feed.isPending && (
           <>
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
+              <div
+                key={i}
+                className="h-32 animate-pulse rounded-2xl border border-border bg-card"
+              />
             ))}
           </>
         )}
         {feed.isError && (
-          <p className="py-10 text-center text-sm text-destructive">Couldn't load the feed. Please refresh.</p>
+          <p className="py-10 text-center text-sm text-destructive">
+            Couldn't load the feed. Please refresh.
+          </p>
         )}
         {items.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border py-14 text-center">
             <p className="text-sm text-muted-foreground">
-              {tab === "following" ? "Follow some people to fill this tab." : "Nothing here yet — be the first to post."}
+              {tab === "following"
+                ? "Follow some people to fill this tab."
+                : "Nothing here yet — be the first to post."}
             </p>
           </div>
         )}
@@ -226,7 +244,9 @@ function Chip({
       search={{ tab, topic: to.topic }}
       className={cn(
         "whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-        active ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
+        active
+          ? "border-foreground bg-foreground text-background"
+          : "border-border bg-card hover:bg-muted",
       )}
     >
       {children}

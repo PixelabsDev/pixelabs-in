@@ -51,7 +51,8 @@ export function createQualitySampler() {
       }
       if (stat.type === "candidate-pair" && (stat as RTCIceCandidatePairStats).nominated) {
         const s = stat as RTCIceCandidatePairStats;
-        if (typeof s.currentRoundTripTime === "number") rtt = Math.round(s.currentRoundTripTime * 1000);
+        if (typeof s.currentRoundTripTime === "number")
+          rtt = Math.round(s.currentRoundTripTime * 1000);
       }
     });
 
@@ -77,7 +78,12 @@ export function createQualitySampler() {
       lostStreak += 1;
       // Brief ICE disconnects are routine on mobile radios — only flag the
       // connection as lost after ~6 consecutive seconds.
-      return { level: lostStreak >= 3 ? "lost" : "fair", kbps, loss: Math.round(loss * 10) / 10, rtt };
+      return {
+        level: lostStreak >= 3 ? "lost" : "fair",
+        kbps,
+        loss: Math.round(loss * 10) / 10,
+        rtt,
+      };
     }
 
     lostStreak = 0;

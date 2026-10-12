@@ -31,7 +31,10 @@ export function Header() {
           <Menu className="h-5 w-5" />
         </button>
 
-        <Link to="/" className="flex items-center gap-1.5 font-display text-lg font-bold tracking-tight">
+        <Link
+          to="/"
+          className="flex items-center gap-1.5 font-display text-lg font-bold tracking-tight"
+        >
           Pixelabs<span className="text-primary">.in</span>
         </Link>
 

@@ -26,8 +26,9 @@ function decodeEntities(s: string): string {
 }
 
 function attrValue(tag: string, name: string): string {
-  const m = tag.match(new RegExp(name + '\\s*=\\s*"([^"]*)"', "i"))
-    ?? tag.match(new RegExp(name + "\\s*=\\s*'([^']*)'", "i"));
+  const m =
+    tag.match(new RegExp(name + '\\s*=\\s*"([^"]*)"', "i")) ??
+    tag.match(new RegExp(name + "\\s*=\\s*'([^']*)'", "i"));
   return m ? decodeEntities(m[1]).trim() : "";
 }
 
@@ -49,10 +50,14 @@ function inlineMarkdown(s: string): string {
     const src = attrValue(m, "src");
     return src ? `![${alt || "image"}](${src})` : "";
   });
-  s = s.replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi, (_m, _t, txt: string) =>
-    `**${txt.replace(/\s+/g, " ").trim()}**`);
-  s = s.replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi, (_m, _t, txt: string) =>
-    `*${txt.replace(/\s+/g, " ").trim()}*`);
+  s = s.replace(
+    /<(strong|b)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,
+    (_m, _t, txt: string) => `**${txt.replace(/\s+/g, " ").trim()}**`,
+  );
+  s = s.replace(
+    /<(em|i)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,
+    (_m, _t, txt: string) => `*${txt.replace(/\s+/g, " ").trim()}*`,
+  );
   s = s.replace(/<br\s*\/?>/gi, "\n");
   s = decodeEntities(stripTags(s));
   return s.replace(/[ \t]+/g, " ").trim();
@@ -68,7 +73,10 @@ export function htmlToMarkdown(html: string): string {
   const description =
     attrValue(s.match(/<meta[^>]+name=["']description["'][^>]*>/i)?.[0] ?? "", "content") ||
     attrValue(s.match(/<meta[^>]+property=["']og:description["'][^>]*>/i)?.[0] ?? "", "content");
-  const image = attrValue(s.match(/<meta[^>]+property=["']og:image["'][^>]*>/i)?.[0] ?? "", "content");
+  const image = attrValue(
+    s.match(/<meta[^>]+property=["']og:image["'][^>]*>/i)?.[0] ?? "",
+    "content",
+  );
 
   // --- strip non-content chrome ---
   s = s.replace(/<!--[\s\S]*?-->/g, "");
@@ -81,11 +89,18 @@ export function htmlToMarkdown(html: string): string {
   // --- code blocks first (protect their content from other rules) ---
   s = s.replace(
     /<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code\s*>\s*<\/pre\s*>/gi,
-    (_m, code: string) => "\n\n```\n" + decodeEntities(stripTags(code)).replace(/\s+$/, "") + "\n```\n\n",
+    (_m, code: string) =>
+      "\n\n```\n" + decodeEntities(stripTags(code)).replace(/\s+$/, "") + "\n```\n\n",
   );
-  s = s.replace(/<pre\b[^>]*>([\s\S]*?)<\/pre\s*>/gi, (_m, code: string) =>
-    "\n\n```\n" + decodeEntities(stripTags(code)).replace(/\s+$/, "") + "\n```\n\n");
-  s = s.replace(/<code\b[^>]*>([\s\S]*?)<\/code\s*>/gi, (_m, txt: string) => "`" + inlineMarkdown(txt) + "`");
+  s = s.replace(
+    /<pre\b[^>]*>([\s\S]*?)<\/pre\s*>/gi,
+    (_m, code: string) =>
+      "\n\n```\n" + decodeEntities(stripTags(code)).replace(/\s+$/, "") + "\n```\n\n",
+  );
+  s = s.replace(
+    /<code\b[^>]*>([\s\S]*?)<\/code\s*>/gi,
+    (_m, txt: string) => "`" + inlineMarkdown(txt) + "`",
+  );
 
   // --- blockquotes ---
   s = s.replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote\s*>/gi, (_m, txt: string) => {
@@ -100,12 +115,14 @@ export function htmlToMarkdown(html: string): string {
   s = s.replace(/<table\b[^>]*>([\s\S]*?)<\/table\s*>/gi, (_m, tbl: string) => {
     const rows = Array.from(tbl.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi));
     if (!rows.length) return "";
-    const out = rows.map((r) =>
-      "| " +
-      Array.from(r[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]\s*>/gi))
-        .map((c) => inlineMarkdown(c[1]).replace(/\|/g, "\\|").replace(/\n/g, " "))
-        .join(" | ") +
-      " |");
+    const out = rows.map(
+      (r) =>
+        "| " +
+        Array.from(r[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]\s*>/gi))
+          .map((c) => inlineMarkdown(c[1]).replace(/\|/g, "\\|").replace(/\n/g, " "))
+          .join(" | ") +
+        " |",
+    );
     const cols = out[0].split("|").length - 2;
     const sep = "|" + " --- |".repeat(cols);
     return "\n\n" + out[0] + "\n" + sep + "\n" + out.slice(1).join("\n") + "\n\n";
@@ -114,16 +131,32 @@ export function htmlToMarkdown(html: string): string {
   // --- lists ---
   s = s.replace(/<ol\b[^>]*>([\s\S]*?)<\/ol\s*>/gi, (_m, items: string) => {
     let n = 0;
-    return "\n" + items.replace(/<li\b[^>]*>([\s\S]*?)<\/li\s*>/gi, (_li, it: string) =>
-      "\n" + ++n + ". " + inlineMarkdown(it)) + "\n";
+    return (
+      "\n" +
+      items.replace(
+        /<li\b[^>]*>([\s\S]*?)<\/li\s*>/gi,
+        (_li, it: string) => "\n" + ++n + ". " + inlineMarkdown(it),
+      ) +
+      "\n"
+    );
   });
-  s = s.replace(/<ul\b[^>]*>([\s\S]*?)<\/ul\s*>/gi, (_m, items: string) =>
-    "\n" + items.replace(/<li\b[^>]*>([\s\S]*?)<\/li\s*>/gi, (_li, it: string) =>
-      "\n- " + inlineMarkdown(it)) + "\n");
+  s = s.replace(
+    /<ul\b[^>]*>([\s\S]*?)<\/ul\s*>/gi,
+    (_m, items: string) =>
+      "\n" +
+      items.replace(
+        /<li\b[^>]*>([\s\S]*?)<\/li\s*>/gi,
+        (_li, it: string) => "\n- " + inlineMarkdown(it),
+      ) +
+      "\n",
+  );
 
   // --- headings, paragraphs, rules ---
-  s = s.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi, (_m, lvl: string, txt: string) =>
-    "\n\n" + "#".repeat(Number(lvl)) + " " + inlineMarkdown(txt) + "\n");
+  s = s.replace(
+    /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi,
+    (_m, lvl: string, txt: string) =>
+      "\n\n" + "#".repeat(Number(lvl)) + " " + inlineMarkdown(txt) + "\n",
+  );
   s = s.replace(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/gi, (_m, txt: string) => {
     const t = inlineMarkdown(txt);
     return t ? "\n\n" + t + "\n" : "\n";
@@ -155,9 +188,7 @@ export function wantsMarkdown(request: Request): boolean {
 
 // Convert a rendered-HTML response into a text/markdown response.
 // Returns null when the response is not HTML (nothing to convert).
-export async function toMarkdownResponse(
-  response: Response,
-): Promise<Response | null> {
+export async function toMarkdownResponse(response: Response): Promise<Response | null> {
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("text/html")) return null;
   const html = await response.text();
@@ -166,7 +197,7 @@ export async function toMarkdownResponse(
     status: response.status,
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
-      "Vary": "Accept",
+      Vary: "Accept",
       "Cache-Control": "public, max-age=600",
       "x-markdown-tokens": String(Math.ceil(markdown.length / 4)),
       "x-original-tokens": String(Math.ceil(html.length / 4)),

@@ -9,7 +9,6 @@ import { DriveQuotaExceededError } from "@/lib/drive.server";
 
 const DM_BUCKET = "dm-attachments";
 
-
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
@@ -105,7 +104,10 @@ export async function migrateBatch(limit = 5): Promise<MigrationProgress> {
         mime: dm.attachment_mime ?? "application/octet-stream",
         ownerId: dm.sender_id,
       });
-      await db.from("direct_messages").update({ attachment_path: `drive:${id}` }).eq("id", dm.id);
+      await db
+        .from("direct_messages")
+        .update({ attachment_path: `drive:${id}` })
+        .eq("id", dm.id);
       moved += 1;
     } catch (err) {
       if (err instanceof DriveQuotaExceededError) {
@@ -115,7 +117,6 @@ export async function migrateBatch(limit = 5): Promise<MigrationProgress> {
       errors.push(`message ${dm.id}: ${err instanceof Error ? err.message : "failed"}`);
     }
   }
-
 
   const remaining = await migrationRemaining();
   return { moved, remaining, done: remaining === 0 || moved === 0, errors };

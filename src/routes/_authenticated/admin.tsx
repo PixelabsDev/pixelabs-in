@@ -37,9 +37,13 @@ function AdminLayout() {
       <header className="mb-6 flex flex-wrap items-center gap-4 border-b border-border pb-4">
         <h1 className="font-display text-2xl font-semibold">Admin</h1>
         <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <Link to="/admin/moderation" activeProps={{ className: "text-foreground font-medium" }} className="text-muted-foreground hover:text-foreground">Moderation</Link>
-
-
+          <Link
+            to="/admin/moderation"
+            activeProps={{ className: "text-foreground font-medium" }}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            Moderation
+          </Link>
         </nav>
       </header>
       <Outlet />

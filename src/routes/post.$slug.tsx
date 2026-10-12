@@ -2,6 +2,8 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { highlightCodeBlocks } from "@/lib/syntax-highlight";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { isValidElement } from "react";
+import type { Components } from "react-markdown";
 import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -45,7 +47,9 @@ export const Route = createFileRoute("/post/$slug")({
   head: ({ params, loaderData }) => {
     const url = `${SITE_URL}/post/${params.slug}`;
     const title = loaderData?.title ? `${loaderData.title} - Pixelabs.in` : "Post - Pixelabs.in";
-    const rawDesc = loaderData?.excerpt ?? "Read this post on Pixelabs.in - a modern minimal blog for builders and writers.";
+    const rawDesc =
+      loaderData?.excerpt ??
+      "Read this post on Pixelabs.in - a modern minimal blog for builders and writers.";
     const description = rawDesc.length > 160 ? `${rawDesc.slice(0, 157)}...` : rawDesc;
     const image = loaderData?.cover_image_url ?? null;
     return {
@@ -54,9 +58,7 @@ export const Route = createFileRoute("/post/$slug")({
         // A private or unpublished post has no public page: keep the empty
         // shell out of the index entirely (it is the page a takedown leaves
         // behind, and Google otherwise reports it as a soft 404).
-        ...(loaderData?.unavailable
-          ? [{ name: "robots", content: "noindex, nofollow" }]
-          : []),
+        ...(loaderData?.unavailable ? [{ name: "robots", content: "noindex, nofollow" }] : []),
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
@@ -112,7 +114,9 @@ export const Route = createFileRoute("/post/$slug")({
   notFoundComponent: () => (
     <div className="mx-auto max-w-3xl px-5 py-24 text-center">
       <h1 className="font-display text-2xl font-semibold">Post not found</h1>
-      <Link to="/" className="mt-4 inline-block text-sm text-primary underline underline-offset-4">Back home</Link>
+      <Link to="/" className="mt-4 inline-block text-sm text-primary underline underline-offset-4">
+        Back home
+      </Link>
     </div>
   ),
   errorComponent: ({ error }) => {
@@ -139,9 +143,13 @@ interface PostFull {
   moderation_locked: boolean | null;
   moderation_reason: string | null;
   category: { name: string; slug: string } | null;
-  author: { display_name: string | null; username: string | null; avatar_url: string | null; bio: string | null } | null;
+  author: {
+    display_name: string | null;
+    username: string | null;
+    avatar_url: string | null;
+    bio: string | null;
+  } | null;
 }
-
 
 interface TocEntry {
   id: string;
@@ -153,19 +161,19 @@ function textOf(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(textOf).join("");
-  if (typeof node === "object" && "props" in (node as Record<string, unknown>)) {
-    return textOf(((node as { props?: { children?: ReactNode } }).props?.children));
-  }
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
   return "";
 }
 
 function headingId(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .slice(0, 60) || "section";
+  return (
+    text
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .replace(/\s+/g, "-")
+      .slice(0, 60) || "section"
+  );
 }
 
 /** Pull h2/h3 headings from markdown OR raw-HTML article content. */
@@ -223,7 +231,9 @@ function TocNav({ entries }: { entries: TocEntry[] }) {
                 className="text-muted-foreground underline-offset-4 hover:text-foreground"
                 onClick={(e) => {
                   e.preventDefault();
-                  document.getElementById(h.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  document
+                    .getElementById(h.id)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
                   window.history.replaceState(null, "", `#${h.id}`);
                 }}
               >
@@ -248,7 +258,8 @@ function PostPage() {
     is_private?: boolean;
   } | null;
 
-  const ssrContent = loaderData && typeof loaderData.content === "string" ? loaderData.content : null;
+  const ssrContent =
+    loaderData && typeof loaderData.content === "string" ? loaderData.content : null;
   const ssrTitle = loaderData?.title ?? "Post";
 
   const [post, setPost] = useState<PostFull | null>(null);
@@ -294,16 +305,11 @@ function PostPage() {
   );
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
-  const toc = useMemo(
-    () => extractHeadings(post?.content ?? ssrContent ?? ""),
-    [post, ssrContent],
-  );
+  const toc = useMemo(() => extractHeadings(post?.content ?? ssrContent ?? ""), [post, ssrContent]);
 
-  const proseComponents = {
-    img: (props: { node?: unknown } & Record<string, unknown>) => (
-      <CaptionedImage {...props} />
-    ),
-    a: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => {
+  const proseComponents: Components = {
+    img: (props) => <CaptionedImage {...props} />,
+    a: ({ node: _node, children, ...props }) => {
       const href = String(props.href ?? "");
       const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
       // Citation markers always show the source card first. Ordinary links keep
@@ -328,11 +334,15 @@ function PostPage() {
         </a>
       );
     },
-    h2: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => (
-      <h2 id={headingId(textOf(children))} {...props}>{children}</h2>
+    h2: ({ node: _node, children, ...props }) => (
+      <h2 id={headingId(textOf(children))} {...props}>
+        {children}
+      </h2>
     ),
-    h3: ({ node, children, ...props }: { node?: unknown; children?: ReactNode } & Record<string, unknown>) => (
-      <h3 id={headingId(textOf(children))} {...props}>{children}</h3>
+    h3: ({ node: _node, children, ...props }) => (
+      <h3 id={headingId(textOf(children))} {...props}>
+        {children}
+      </h3>
     ),
   };
 
@@ -384,20 +394,29 @@ function PostPage() {
             created_at: edge.created_at,
             author_id: edge.author_id,
             is_private: !!edge.is_private,
-            category: edge.category_name ? { name: edge.category_name, slug: edge.category_slug } : null,
+            category: edge.category_name
+              ? { name: edge.category_name, slug: edge.category_slug }
+              : null,
           }
         : null;
       if (!data) {
         const res = await supabase
           .from("posts")
-          .select(`id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private,
+          .select(
+            `id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private,
             moderation_locked, moderation_reason,
-            category:categories(name, slug)`)
+            category:categories(name, slug)`,
+          )
           .eq("slug", slug)
           .maybeSingle();
         if (cancelled) return;
         if (res.error) console.error("post fetch error:", res.error);
         data = (res.data as Record<string, unknown> | null) ?? null;
+      }
+      if (!data) {
+        setMissing(true);
+        setLoading(false);
+        return;
       }
       // The edge cache can hold a stale copy of a post that was made
       // private or unpublished after it was cached — never trust it
@@ -424,12 +443,13 @@ function PostPage() {
         data.moderation_locked = !!visRow.moderation_locked;
         data.moderation_reason = visRow.moderation_reason;
       }
-      if (!data) { setMissing(true); setLoading(false); return; }
       // Private posts are for their author alone on the public page.
       // Admins retain full RLS access for the admin dashboard, but the
       // public article page never shows someone else's private post.
       if ((data as { is_private?: boolean | null }).is_private) {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (session?.user?.id !== (data as { author_id?: string }).author_id) {
           setMissing(true);
           setLoading(false);
@@ -447,10 +467,12 @@ function PostPage() {
         author = prof ?? null;
       }
       setDataSource(edge ? "d1" : "supabase");
-      setPost({ ...(data as any), author });
+      setPost({ ...(data as unknown as PostFull), author });
       setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
   if (loading) {
@@ -463,13 +485,18 @@ function PostPage() {
                 {ssrTitle}
               </h1>
               {loaderData?.excerpt && (
-                <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{loaderData.excerpt}</p>
+                <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+                  {loaderData.excerpt}
+                </p>
               )}
             </header>
             <div ref={ssrProseRef} className="prose-post mt-10" onClick={handleProseClick}>
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
-                rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
+                rehypePlugins={[
+                  [rehypeRaw, { allowDangerousHtml: false }],
+                  [rehypeSanitize, markdownSchema],
+                ]}
                 components={proseComponents}
               >
                 {collapseReferencesSection(transformVideoEmbeds(ssrContent))}
@@ -494,7 +521,7 @@ function PostPage() {
   const authorName = post.author?.display_name ?? "Anonymous";
   const avatarLetter = post.author?.display_name?.charAt(0).toUpperCase() ?? "A";
   const handlePrivacyChange = (next: boolean) => {
-    setPost((prev) => prev ? { ...prev, is_private: next } : prev);
+    setPost((prev) => (prev ? { ...prev, is_private: next } : prev));
     // After re-publishing, the worker restores the D1 row; re-check where
     // the article is served from a moment later so the badge stays honest.
     if (!next) {
@@ -502,7 +529,9 @@ function PostPage() {
         try {
           const edge = await fetchPostText(slug);
           setDataSource(edge ? "d1" : "supabase");
-        } catch { /* badge stays as-is */ }
+        } catch {
+          /* badge stays as-is */
+        }
       }, 2500);
     }
   };
@@ -510,98 +539,104 @@ function PostPage() {
   return (
     <AppShell>
       <article className="px-5 pb-24 pt-6 sm:px-6">
-      <ReadingProgress />
-      <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">Back</Link>
+        <ReadingProgress />
+        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">
+          Back
+        </Link>
 
-      <header className="mt-6">
-        <div className="flex items-center gap-2">
-          {post.category && (
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
-              {post.category.name}
-            </p>
+        <header className="mt-6">
+          <div className="flex items-center gap-2">
+            {post.category && (
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
+                {post.category.name}
+              </p>
+            )}
+            {post.is_private && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                <Lock className="h-3 w-3" /> Private
+              </span>
+            )}
+          </div>
+          <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+            {post.title}
+          </h1>
+          {post.excerpt && (
+            <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{post.excerpt}</p>
           )}
-          {post.is_private && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              <Lock className="h-3 w-3" /> Private
-            </span>
-          )}
-        </div>
-        <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-          {post.title}
-        </h1>
-        {post.excerpt && (
-          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{post.excerpt}</p>
-        )}
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-sm">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-muted font-medium">
-              {avatarLetter}
-            </div>
-            <div>
-              <div className="font-medium">{authorName}</div>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <span>
-                  {format(new Date(date), "MMM d, yyyy")} | {readMinutes} min read | {wordCount.toLocaleString()} words
-                </span>
-                <SourceBadge source={dataSource} authorId={post.author_id} />
+          <div className="mt-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 text-sm">
+              <div className="grid h-9 w-9 place-items-center rounded-full bg-muted font-medium">
+                {avatarLetter}
+              </div>
+              <div>
+                <div className="font-medium">{authorName}</div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <span>
+                    {format(new Date(date), "MMM d, yyyy")} | {readMinutes} min read |{" "}
+                    {wordCount.toLocaleString()} words
+                  </span>
+                  <SourceBadge source={dataSource} authorId={post.author_id} />
+                </div>
               </div>
             </div>
+            <ShareButton title={post.title} />
           </div>
-          <ShareButton title={post.title} />
-        </div>
-      </header>
+        </header>
 
-      {post.cover_image_url && (
-        <div className="mt-8">
-          <PostImages images={[post.cover_image_url]} />
-          {post.cover_image_ai && (
-            <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span aria-hidden>🤖</span>
-              AI-generated image (synthetic content)
-            </p>
-          )}
-        </div>
-      )}
-
-      {toc.length >= 3 && <TocNav entries={toc} />}
-
-      <div ref={proseRef} className="prose-post mt-10" onClick={handleProseClick}>
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          rehypePlugins={[[rehypeRaw, { allowDangerousHtml: false }], [rehypeSanitize, markdownSchema]]}
-          components={proseComponents}
-        >
-          {collapseReferencesSection(transformVideoEmbeds(post.content))}
-        </ReactMarkdown>
-      </div>
-
-      <ReferencesList content={post.content} />
-
-      <div className="mt-12 flex items-center justify-between border-y border-border py-4">
-        <ReactionButtons target="post" id={post.id} />
-        <div className="flex items-center gap-1">
-          <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />
-          <ShareButton title={post.title} />
-        </div>
-      </div>
-
-      {isOwner && (
-        <div className="mt-6 rounded-lg border border-border bg-card p-4">
-          <div className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Author tools
+        {post.cover_image_url && (
+          <div className="mt-8">
+            <PostImages images={[post.cover_image_url]} />
+            {post.cover_image_ai && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span aria-hidden>🤖</span>
+                AI-generated image (synthetic content)
+              </p>
+            )}
           </div>
-          <PostOwnerActions
-            postId={post.id}
-            slug={slug}
-            isPrivate={post.is_private}
-            locked={!!post.moderation_locked}
-            moderationReason={post.moderation_reason}
-            onPrivacyChange={handlePrivacyChange}
-          />
-        </div>
-      )}
+        )}
 
-      <Comments postId={post.id} />
+        {toc.length >= 3 && <TocNav entries={toc} />}
+
+        <div ref={proseRef} className="prose-post mt-10" onClick={handleProseClick}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[
+              [rehypeRaw, { allowDangerousHtml: false }],
+              [rehypeSanitize, markdownSchema],
+            ]}
+            components={proseComponents}
+          >
+            {collapseReferencesSection(transformVideoEmbeds(post.content))}
+          </ReactMarkdown>
+        </div>
+
+        <ReferencesList content={post.content} />
+
+        <div className="mt-12 flex items-center justify-between border-y border-border py-4">
+          <ReactionButtons target="post" id={post.id} />
+          <div className="flex items-center gap-1">
+            <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />
+            <ShareButton title={post.title} />
+          </div>
+        </div>
+
+        {isOwner && (
+          <div className="mt-6 rounded-lg border border-border bg-card p-4">
+            <div className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Author tools
+            </div>
+            <PostOwnerActions
+              postId={post.id}
+              slug={slug}
+              isPrivate={post.is_private}
+              locked={!!post.moderation_locked}
+              moderationReason={post.moderation_reason}
+              onPrivacyChange={handlePrivacyChange}
+            />
+          </div>
+        )}
+
+        <Comments postId={post.id} />
       </article>
 
       {unsafeUrl && (
@@ -609,7 +644,11 @@ function PostPage() {
           <div className="unsafe-sheet-title">Google Safe Browsing flagged this link</div>
           <div className="unsafe-sheet-url">{unsafeUrl}</div>
           <div className="unsafe-sheet-actions">
-            <button type="button" className="unsafe-sheet-cancel" onClick={() => setUnsafeUrl(null)}>
+            <button
+              type="button"
+              className="unsafe-sheet-cancel"
+              onClick={() => setUnsafeUrl(null)}
+            >
               Don&apos;t open
             </button>
             <a

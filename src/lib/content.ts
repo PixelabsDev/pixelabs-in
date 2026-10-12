@@ -12,7 +12,8 @@ import { supabase } from "@/integrations/supabase/client";
  * edgeFailure records the reason for the author-only source badge.
  */
 
-const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+const CONTENT_URL =
+  (import.meta.env.VITE_CONTENT_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
 export interface PostTextRow {
   id: string;
@@ -49,7 +50,9 @@ export async function fetchPostText(slug: string): Promise<PostTextRow | null> {
   try {
     // no-store: never let a cached 404 from the post's private era mask the
     // row restored after re-publishing.
-    const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(slug)}`, { cache: "no-store" });
+    const res = await fetch(`${CONTENT_URL}/posts/${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+    });
     if (!res.ok) {
       edgeFailure.reason = `HTTP ${res.status}`;
       return null;
@@ -111,7 +114,9 @@ export async function fetchPostList(opts: {
 export async function syncPost(slug: string) {
   if (!CONTENT_URL) return;
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (!session?.access_token) return;
     await fetch(`${CONTENT_URL}/sync-slug`, {
       method: "POST",

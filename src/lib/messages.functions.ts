@@ -81,22 +81,24 @@ function toAttachment(row: AttachmentRow): DMAttachment | null {
 
 const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
 
-
 /** Publishes this device's public key so others can encrypt messages to me. */
 export const publishDmPublicKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { publicKey: PublicJwk }) => {
-    if (!data?.publicKey || typeof data.publicKey !== "object") throw new Error("A public key is required.");
+    if (!data?.publicKey || typeof data.publicKey !== "object")
+      throw new Error("A public key is required.");
     return { publicKey: data.publicKey };
   })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { error } = await supabase
-      .from("dm_public_keys")
-      .upsert(
-        { user_id: userId, public_key: data.publicKey as never, updated_at: new Date().toISOString() },
-        { onConflict: "user_id" },
-      );
+    const { error } = await supabase.from("dm_public_keys").upsert(
+      {
+        user_id: userId,
+        public_key: data.publicKey as never,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -127,7 +129,9 @@ export const listConversations = createServerFn({ method: "GET" })
 
     const { data } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at")
+      .select(
+        "id, sender_id, recipient_id, ciphertext, iv, e2ee, read_at, created_at, deleted_for, deleted_at",
+      )
       .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
       .order("created_at", { ascending: false })
       .limit(500);
@@ -148,13 +152,21 @@ export const listConversations = createServerFn({ method: "GET" })
       supabase.from("dm_public_keys").select("user_id, public_key").in("user_id", partnerIds),
     ]);
     const profileMap = new Map((profiles ?? []).map((p) => [p.id, p as DMPartner]));
-    const keyMap = new Map((keys ?? []).map((k) => [k.user_id, k.public_key as unknown as PublicJwk]));
+    const keyMap = new Map(
+      (keys ?? []).map((k) => [k.user_id, k.public_key as unknown as PublicJwk]),
+    );
 
     const conversations = await Promise.all(
       Array.from(byPartner.entries()).map(async ([partnerId, entry]) => ({
         partner:
           profileMap.get(partnerId) ??
-          ({ id: partnerId, username: null, display_name: null, avatar_url: null, verified: false } as DMPartner),
+          ({
+            id: partnerId,
+            username: null,
+            display_name: null,
+            avatar_url: null,
+            verified: false,
+          } as DMPartner),
         partner_public_key: keyMap.get(partnerId) ?? null,
         last_message: entry.last.deleted_at
           ? "This message was deleted"
@@ -195,7 +207,7 @@ export const getConversation = createServerFn({ method: "POST" })
       };
 
     const [{ data: mutual }, { data: keyRow }] = await Promise.all([
-      supabase.rpc("is_mutual_follow", { _a: userId, _b: partner.id }),
+      supabase.rpc("is_mutual_follow", { user_a: userId, user_b: partner.id }),
       supabase.from("dm_public_keys").select("public_key").eq("user_id", partner.id).maybeSingle(),
     ]);
 
@@ -211,7 +223,9 @@ export const getConversation = createServerFn({ method: "POST" })
       .limit(300);
 
     // Hide rows the current user deleted just for themselves.
-    const rows = (allRows ?? []).filter((r) => !((r.deleted_for ?? []) as string[]).includes(userId));
+    const rows = (allRows ?? []).filter(
+      (r) => !((r.deleted_for ?? []) as string[]).includes(userId),
+    );
 
     const messages: DMMessage[] = await Promise.all(
       rows.map(async (row) => ({
@@ -227,7 +241,6 @@ export const getConversation = createServerFn({ method: "POST" })
         attachment: row.deleted_at ? null : toAttachment(row),
       })),
     );
-
 
     const unreadIds = (rows ?? [])
       .filter((r) => r.recipient_id === userId && !r.read_at)
@@ -265,7 +278,10 @@ export const createDmUpload = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: mutual } = await supabase.rpc("is_mutual_follow", { _a: userId, _b: data.recipientId });
+    const { data: mutual } = await supabase.rpc("is_mutual_follow", {
+      user_a: userId,
+      user_b: data.recipientId,
+    });
     if (mutual !== true) throw new Error("You can only message people who follow you back.");
 
     return { ok: true as const };
@@ -287,7 +303,8 @@ export const getDmAttachmentUrl = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row?.attachment_path || row.deleted_at) throw new Error("Attachment not found.");
     if (row.sender_id !== userId && row.recipient_id !== userId) throw new Error("Not allowed.");
-    if (((row.deleted_for ?? []) as string[]).includes(userId)) throw new Error("Attachment not found.");
+    if (((row.deleted_for ?? []) as string[]).includes(userId))
+      throw new Error("Attachment not found.");
 
     if (row.attachment_path.startsWith("drive:")) {
       const mediaId = row.attachment_path.slice("drive:".length);
@@ -320,18 +337,24 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
     }) => {
       if (!data?.recipientId) throw new Error("Recipient is required.");
       if (!data?.ciphertext || !data?.iv) throw new Error("Message could not be encrypted.");
-      if (data.ciphertext.length > 12000) throw new Error("Message is too long (max 4000 characters).");
+      if (data.ciphertext.length > 12000)
+        throw new Error("Message is too long (max 4000 characters).");
       const a = data.attachment ?? null;
       if (a && (!a.path || !a.iv)) throw new Error("Attachment could not be encrypted.");
-      return { recipientId: data.recipientId, ciphertext: data.ciphertext, iv: data.iv, attachment: a };
+      return {
+        recipientId: data.recipientId,
+        ciphertext: data.ciphertext,
+        iv: data.iv,
+        attachment: a,
+      };
     },
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
     const { data: mutual } = await supabase.rpc("is_mutual_follow", {
-      _a: userId,
-      _b: data.recipientId,
+      user_a: userId,
+      user_b: data.recipientId,
     });
     if (mutual !== true) throw new Error("You can only message people who follow you back.");
 
@@ -350,7 +373,6 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
       attachment_size: a?.size ?? null,
     });
     if (error) throw new Error(error.message);
-
 
     try {
       const { data: sender } = await supabase
@@ -439,7 +461,6 @@ export const deleteDirectMessage = createServerFn({ method: "POST" })
       }
       return { ok: true };
     }
-
 
     const current = ((row.deleted_for ?? []) as string[]).filter(Boolean);
     if (!current.includes(userId)) current.push(userId);

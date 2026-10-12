@@ -7,18 +7,7 @@ import { toast } from "sonner";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import {
-  Bot,
-  Check,
-  Copy,
-  Loader2,
-  Mic,
-  Send,
-  Square,
-  TicketPlus,
-  Volume2,
-  X,
-} from "lucide-react";
+import { Bot, Check, Copy, Loader2, Mic, Send, Square, TicketPlus, Volume2, X } from "lucide-react";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -28,10 +17,7 @@ const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sarvam-tts`;
 
 export const Route = createFileRoute("/_authenticated/ask-ai")({
   head: () => ({
-    meta: [
-      { title: "Ask AI — Pixelabs.in" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Ask AI — Pixelabs.in" }, { name: "robots", content: "noindex" }],
   }),
   component: AskAiPage,
 });
@@ -41,18 +27,14 @@ export const Route = createFileRoute("/_authenticated/ask-ai")({
 // (Sarvam rejects audio/webm with a 400 even though docs list WebM.)
 async function blobToWav(blob: Blob): Promise<Blob> {
   const arrayBuf = await blob.arrayBuffer();
-  const AC: typeof AudioContext =
-    (window as any).AudioContext || (window as any).webkitAudioContext;
+  const audioWindow = window as Window & { webkitAudioContext?: typeof AudioContext };
+  const AC = window.AudioContext ?? audioWindow.webkitAudioContext;
+  if (!AC) throw new Error("Audio conversion is not supported in this browser.");
   const decodeCtx = new AC();
   let decoded: AudioBuffer;
   try {
     decoded = await new Promise<AudioBuffer>((resolve, reject) => {
-      const p = (decodeCtx as any).decodeAudioData(
-        arrayBuf.slice(0),
-        resolve,
-        reject,
-      );
-      if (p && typeof p.then === "function") p.then(resolve, reject);
+      decodeCtx.decodeAudioData(arrayBuf.slice(0)).then(resolve, reject);
     });
   } finally {
     decodeCtx.close().catch(() => {});
@@ -66,10 +48,7 @@ async function blobToWav(blob: Blob): Promise<Blob> {
   }
 
   const targetRate = 16000;
-  const outLen = Math.max(
-    1,
-    Math.ceil((mono.length * targetRate) / decoded.sampleRate),
-  );
+  const outLen = Math.max(1, Math.ceil((mono.length * targetRate) / decoded.sampleRate));
   const offline = new OfflineAudioContext(1, outLen, targetRate);
   const inBuf = offline.createBuffer(1, mono.length, decoded.sampleRate);
   inBuf.copyToChannel(mono, 0);
@@ -123,8 +102,7 @@ function audioSourceFromBase64(b64: string): string {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 
   let type = "audio/wav"; // sensible default: WAV container
-  const startsWith = (arr: number[]) =>
-    arr.every((v, i) => bytes[i] === v);
+  const startsWith = (arr: number[]) => arr.every((v, i) => bytes[i] === v);
   if (startsWith([0x52, 0x49, 0x46, 0x46]) /* RIFF */) {
     type = "audio/wav";
   } else if (startsWith([0x49, 0x44, 0x33]) /* ID3 */) {
@@ -133,10 +111,7 @@ function audioSourceFromBase64(b64: string): string {
     type = "audio/ogg";
   } else if (startsWith([0x66, 0x4c, 0x61, 0x43]) /* fLaC */) {
     type = "audio/flac";
-  } else if (
-    bytes[0] === 0xff &&
-    (bytes[1] & 0xf6) === 0xf0 /* ADTS AAC header */
-  ) {
+  } else if (bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0 /* ADTS AAC header */) {
     type = "audio/aac";
   } else if (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 /* MP3 sync */) {
     type = "audio/mpeg";
@@ -151,9 +126,7 @@ function PreWithCopy({ children }: { children?: ReactNode }) {
 
   const copy = async () => {
     const code =
-      preRef.current?.querySelector("code")?.textContent ??
-      preRef.current?.textContent ??
-      "";
+      preRef.current?.querySelector("code")?.textContent ?? preRef.current?.textContent ?? "";
     if (!code) return;
     try {
       await navigator.clipboard.writeText(code);
@@ -172,16 +145,10 @@ function PreWithCopy({ children }: { children?: ReactNode }) {
         className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-border bg-background/90 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
         aria-label="Copy code"
       >
-        {copied ? (
-          <Check className="h-3 w-3" />
-        ) : (
-          <Copy className="h-3 w-3" />
-        )}
+        {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
         {copied ? "Copied" : "Copy"}
       </button>
-      <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
-        {children}
-      </pre>
+      <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">{children}</pre>
     </div>
   );
 }
@@ -209,8 +176,7 @@ function AskAiPage() {
   const voiceModeRef = useRef(false);
   const objectUrlRef = useRef<string | null>(null);
 
-  const lastUserMsg =
-    [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const lastUserMsg = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -240,8 +206,7 @@ function AskAiPage() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.answer) {
         throw new Error(
-          data?.error ??
-            "AI could not answer right now. Try again, or raise a ticket.",
+          data?.error ?? "AI could not answer right now. Try again, or raise a ticket.",
         );
       }
       setMessages([...next, { role: "assistant", content: data.answer }]);
@@ -361,9 +326,7 @@ function AskAiPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.transcript) {
-        throw new Error(
-          data?.error || "Could not transcribe your audio. Please type instead.",
-        );
+        throw new Error(data?.error || "Could not transcribe your audio. Please type instead.");
       }
       const text = String(data.transcript).trim();
       if (!text) {
@@ -387,8 +350,7 @@ function AskAiPage() {
       return;
     }
     const rawTitle = lastUserMsg || "Question from Ask AI";
-    const title =
-      rawTitle.length >= 3 ? rawTitle.slice(0, 200) : "Question from Ask AI";
+    const title = rawTitle.length >= 3 ? rawTitle.slice(0, 200) : "Question from Ask AI";
     const transcript = messages
       .map((m) => (m.role === "user" ? "Me" : "AI") + ": " + m.content)
       .join("\n\n");
@@ -437,10 +399,9 @@ function AskAiPage() {
         <Bot className="h-7 w-7" /> Ask AI
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Ask any small question or problem — the AI will try to help. If it can't,
-        raise a ticket and the Pixelabs.in team will get back to you. You can
-        also tap the mic and speak in Hindi or any Indian language — voice
-        replies are spoken aloud.
+        Ask any small question or problem — the AI will try to help. If it can't, raise a ticket and
+        the Pixelabs.in team will get back to you. You can also tap the mic and speak in Hindi or
+        any Indian language — voice replies are spoken aloud.
       </p>
 
       <div className="mt-6 flex flex-col gap-3">
@@ -462,10 +423,7 @@ function AskAiPage() {
               m.content
             ) : (
               <div className="space-y-1.5 [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-background [&_code]:px-1 [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-0 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:whitespace-pre">
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{ pre: PreWithCopy }}
-                >
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ pre: PreWithCopy }}>
                   {m.content}
                 </ReactMarkdown>
               </div>
@@ -512,7 +470,10 @@ function AskAiPage() {
           </button>
         )}
         {showTicket && (
-          <form onSubmit={submitTicket} className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <form
+            onSubmit={submitTicket}
+            className="space-y-3 rounded-lg border border-border bg-card p-4"
+          >
             <div className="flex items-center justify-between">
               <div className="text-sm font-medium">Raise a ticket</div>
               <button

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { getRequestHeader } from "@tanstack/react-start/server";
+import type { Database } from "@/integrations/supabase/types";
 
 /**
  * Server-side rate limiting shared by TanStack server functions
@@ -14,19 +15,19 @@ export function clientIp(): string | null {
   const fwd = getRequestHeader("x-forwarded-for");
   return (
     getRequestHeader("cf-connecting-ip") ??
-    (fwd ? (fwd.split(",")[0]?.trim() || null) : null) ??
+    (fwd ? fwd.split(",")[0]?.trim() || null : null) ??
     getRequestHeader("x-real-ip") ??
     null
   );
 }
 
-let cachedAdmin: ReturnType<typeof createClient> | null = null;
+let cachedAdmin: ReturnType<typeof createClient<Database>> | null = null;
 
 function adminClient() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("Backend not configured");
-  cachedAdmin ??= createClient(url, key, {
+  cachedAdmin ??= createClient<Database>(url, key, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
   return cachedAdmin;

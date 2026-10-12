@@ -8,7 +8,6 @@ const MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const MAX_MESSAGES = 20;
 const MAX_CHARS = 4000;
 
-
 // --- Security hardening: user auth, per-user rate limit, CORS allowlist ---
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -19,10 +18,9 @@ const ALLOWED_ORIGINS = new Set(["https://web.pixelabs.in", "https://pixelabs.in
 // object: one isolate serves concurrent requests, so a shared mutable value
 // lets one request's origin leak into another request's response headers.
 const CORS_BASE: Record<string, string> = {
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
+  Vary: "Origin",
 };
 
 function corsHeaders(req: Request): Record<string, string> {
@@ -30,9 +28,7 @@ function corsHeaders(req: Request): Record<string, string> {
   return {
     ...CORS_BASE,
     // Only the app's own origins are ever echoed back.
-    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin)
-      ? origin
-      : "https://web.pixelabs.in",
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://web.pixelabs.in",
   };
 }
 
@@ -84,8 +80,6 @@ async function underRateLimit(user: string, fn: string): Promise<boolean> {
   }
 }
 
-
-
 const SYSTEM_PROMPT = `You are the Pixelabs.in assistant — a friendly AI helper for users of Pixelabs.in (https://web.pixelabs.in). Reply in the language the user writes in (English or Hindi/Hinglish). Keep answers short and practical. You are an AI, not a human. Never pretend to be human or a site admin. Never ask for passwords, OTP codes, or payment details.
 
 === SITE KNOWLEDGE (Pixelabs.in) ===
@@ -132,7 +126,7 @@ function json(body: unknown, status = 200) {
     headers: {
       ...corsHeaders(req),
       "Content-Type": "application/json; charset=utf-8",
-      "Connection": "keep-alive",
+      Connection: "keep-alive",
     },
   });
 }
@@ -180,8 +174,7 @@ Deno.serve(async (req) => {
     if (!m || typeof m !== "object") continue;
     const item = m as { role?: unknown; content?: unknown };
     const role = item.role === "assistant" ? "assistant" : "user";
-    const content =
-      typeof item.content === "string" ? item.content.trim().slice(0, MAX_CHARS) : "";
+    const content = typeof item.content === "string" ? item.content.trim().slice(0, MAX_CHARS) : "";
     if (!content) continue;
     clean.push({ role, content });
   }
@@ -195,7 +188,7 @@ Deno.serve(async (req) => {
       const res = await fetch(GROQ_URL, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${GROQ_API_KEY}`,
+          Authorization: `Bearer ${GROQ_API_KEY}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({

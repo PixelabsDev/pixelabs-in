@@ -12,7 +12,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
         auth: z.string().min(5).max(300),
         userAgent: z.string().max(500).optional(),
       })
-      .parse(d)
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("push_subscriptions").upsert(
@@ -24,7 +24,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
         user_agent: data.userAgent ?? null,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: "endpoint" }
+      { onConflict: "endpoint" },
     );
     if (error) throw error;
     return { ok: true };
@@ -51,7 +51,7 @@ export const sendTestPush = createServerFn({ method: "POST" })
         title: z.string().max(120).optional(),
         body: z.string().max(300).optional(),
       })
-      .parse(d ?? {})
+      .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { data: subs, error } = await context.supabase
@@ -71,8 +71,8 @@ export const sendTestPush = createServerFn({ method: "POST" })
           body: data.body || "Push notifications are working correctly.",
           url: "/notifications",
           tag: "pixelabs-test",
-        })
-      )
+        }),
+      ),
     );
 
     const expired = results
@@ -87,6 +87,8 @@ export const sendTestPush = createServerFn({ method: "POST" })
     return {
       sent,
       failed: results.length - sent,
-      message: sent ? `Test notification sent to ${sent} device(s).` : `Failed: ${firstError ?? "unknown error"}`,
+      message: sent
+        ? `Test notification sent to ${sent} device(s).`
+        : `Failed: ${firstError ?? "unknown error"}`,
     };
   });

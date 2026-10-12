@@ -27,12 +27,17 @@ export const Route = createFileRoute("/_authenticated/edit/$slug")({
   notFoundComponent: () => (
     <div className="mx-auto max-w-3xl px-5 py-24 text-center">
       <h1 className="font-display text-2xl font-semibold">Post not found</h1>
-      <Link to="/" className="mt-4 inline-block text-sm text-primary underline underline-offset-4">Back home</Link>
+      <Link to="/" className="mt-4 inline-block text-sm text-primary underline underline-offset-4">
+        Back home
+      </Link>
     </div>
   ),
 });
 
-interface Category { id: string; name: string }
+interface Category {
+  id: string;
+  name: string;
+}
 
 function EditPost() {
   const { slug } = Route.useParams();
@@ -78,14 +83,22 @@ function EditPost() {
     let cancelled = false;
     (async () => {
       const [{ data: post }, { data: cats }, { data: u }] = await Promise.all([
-        supabase.from("posts")
-          .select("id, author_id, title, excerpt, content, cover_image_url, cover_image_ai, category_id, is_private, moderation_locked, moderation_reason")
-          .eq("slug", slug).maybeSingle(),
+        supabase
+          .from("posts")
+          .select(
+            "id, author_id, title, excerpt, content, cover_image_url, cover_image_ai, category_id, is_private, moderation_locked, moderation_reason",
+          )
+          .eq("slug", slug)
+          .maybeSingle(),
         supabase.from("categories").select("id, name").order("name"),
         supabase.auth.getUser(),
       ]);
       if (cancelled) return;
-      if (!post) { setMissing(true); setLoading(false); return; }
+      if (!post) {
+        setMissing(true);
+        setLoading(false);
+        return;
+      }
       if (u.user && post.author_id !== u.user.id) {
         toast.error("You can only edit your own posts");
         navigate({ to: "/post/$slug", params: { slug } });
@@ -101,16 +114,26 @@ function EditPost() {
       setExcerpt(post.excerpt ?? "");
       setContent(post.content);
       setCover(post.cover_image_url ?? "");
-      setCoverAi(post.cover_image_url ? ((post as { cover_image_ai?: boolean }).cover_image_ai ? "yes" : "no") : null);
+      setCoverAi(
+        post.cover_image_url
+          ? (post as { cover_image_ai?: boolean }).cover_image_ai
+            ? "yes"
+            : "no"
+          : null,
+      );
       setCategoryId(post.category_id ?? undefined);
       setIsPrivate(post.is_private ?? false);
       setWasPrivate(post.is_private ?? false);
       setLocked(!!(post as { moderation_locked?: boolean | null }).moderation_locked);
-      setModerationReason((post as { moderation_reason?: string | null }).moderation_reason ?? null);
+      setModerationReason(
+        (post as { moderation_reason?: string | null }).moderation_reason ?? null,
+      );
       setCategories(cats ?? []);
       setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [slug, navigate]);
 
   // Auto-save recovery: offer the newer draft if the editor died mid-edit.
@@ -120,12 +143,14 @@ function EditPost() {
       const raw = localStorage.getItem(`pixelabs:edit-autosave:${slug}`);
       if (!raw) return;
       const saved = JSON.parse(raw) as Partial<{
-        title: string; content: string; excerpt: string; cover: string;
-        categoryId: string; isPrivate: boolean;
+        title: string;
+        content: string;
+        excerpt: string;
+        cover: string;
+        categoryId: string;
+        isPrivate: boolean;
       }>;
-      const same =
-        (saved.content ?? "") === content &&
-        (saved.title ?? "") === title;
+      const same = (saved.content ?? "") === content && (saved.title ?? "") === title;
       if (same) return;
       if (!window.confirm("Auto-saved changes to this article were found. Restore them?")) {
         localStorage.removeItem(`pixelabs:edit-autosave:${slug}`);
@@ -138,8 +163,10 @@ function EditPost() {
       setCategoryId(saved.categoryId ?? undefined);
       setIsPrivate(saved.isPrivate ?? false);
       toast.success("Auto-saved changes restored");
-    } catch { /* storage blocked */ }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    } catch {
+      /* storage blocked */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, postId]);
 
   // Auto-save every 10s and on background so an edit is never lost.
@@ -152,9 +179,13 @@ function EditPost() {
           `pixelabs:edit-autosave:${slug}`,
           JSON.stringify({ title, content, excerpt, cover, categoryId, isPrivate }),
         );
-      } catch { /* storage blocked */ }
+      } catch {
+        /* storage blocked */
+      }
     };
-    const onHide = () => { if (document.visibilityState === "hidden") save(); };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") save();
+    };
     const timer = window.setInterval(save, 10_000);
     document.addEventListener("visibilitychange", onHide);
     return () => {
@@ -163,11 +194,23 @@ function EditPost() {
     };
   }, [loading, postId, slug, title, content, excerpt, cover, categoryId, isPrivate]);
 
-  if (loading) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">Loading…</div>;
+  if (loading)
+    return (
+      <div className="mx-auto max-w-3xl px-5 py-24 text-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
   if (missing) throw notFound();
 
   async function uploadCover(file: File) {
-    const okTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
+    const okTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/avif",
+      "image/svg+xml",
+    ];
     if (!okTypes.includes(file.type)) {
       toast.error("Unsupported file. Use JPG, PNG, WEBP, GIF, AVIF, or SVG.");
       return;
@@ -200,22 +243,29 @@ function EditPost() {
     if (cover.trim() && coverAi === null)
       return toast.error("Please mark whether the cover image is AI-generated.");
     setBusy(true);
-    const { error } = await supabase.from("posts").update({
-      title: title.trim(),
-      excerpt: excerpt.trim() || null,
-      content: content.trim(),
-      cover_image_url: cover.trim() || null,
-      cover_image_ai: cover.trim() ? coverAi === "yes" : false,
-      category_id: categoryId || null,
-      // A moderation takedown cannot be undone from here — a restrictive RLS
-      // policy refuses it server-side too, so this is not the only guard.
-      is_private: locked ? true : isPrivate,
-    }).eq("id", postId);
+    const { error } = await supabase
+      .from("posts")
+      .update({
+        title: title.trim(),
+        excerpt: excerpt.trim() || null,
+        content: content.trim(),
+        cover_image_url: cover.trim() || null,
+        cover_image_ai: cover.trim() ? coverAi === "yes" : false,
+        category_id: categoryId || null,
+        // A moderation takedown cannot be undone from here — a restrictive RLS
+        // policy refuses it server-side too, so this is not the only guard.
+        is_private: locked ? true : isPrivate,
+      })
+      .eq("id", postId);
     if (error) {
       setBusy(false);
       return toast.error(error.message);
     }
-    try { localStorage.removeItem(`pixelabs:edit-autosave:${slug}`); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(`pixelabs:edit-autosave:${slug}`);
+    } catch {
+      /* ignore */
+    }
     // Fire-and-forget: refresh the Cloudflare D1 edge cache for this article.
     syncPost(slug);
     if (wasPrivate && !isPrivate && !locked) {
@@ -233,29 +283,56 @@ function EditPost() {
 
   return (
     <main className="mx-auto max-w-3xl px-5 pb-24 pt-10">
-      <Link to="/post/$slug" params={{ slug }} className="text-xs text-muted-foreground hover:text-foreground">← Back to post</Link>
+      <Link
+        to="/post/$slug"
+        params={{ slug }}
+        className="text-xs text-muted-foreground hover:text-foreground"
+      >
+        ← Back to post
+      </Link>
       <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">Edit post</h1>
 
       <form onSubmit={submit} className="mt-8 space-y-6">
         <div className="space-y-1.5">
           <Label htmlFor="title">Title</Label>
-          <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} required className="h-12 text-lg" />
+          <Input
+            id="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={140}
+            required
+            className="h-12 text-lg"
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Category</Label>
             <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger><SelectValue placeholder="Choose category" /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose category" />
+              </SelectTrigger>
               <SelectContent>
-                {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cover">Cover image</Label>
             <div className="flex gap-2">
-              <Input id="cover" value={cover} onChange={(e) => { setCover(e.target.value); setCoverAi(null); }} placeholder="https://… or upload" />
+              <Input
+                id="cover"
+                value={cover}
+                onChange={(e) => {
+                  setCover(e.target.value);
+                  setCoverAi(null);
+                }}
+                placeholder="https://… or upload"
+              />
               <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-sm hover:bg-muted">
                 Upload
                 <input
@@ -303,7 +380,13 @@ function EditPost() {
 
         <div className="space-y-1.5">
           <Label htmlFor="excerpt">Excerpt</Label>
-          <Textarea id="excerpt" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={2} maxLength={280} />
+          <Textarea
+            id="excerpt"
+            value={excerpt}
+            onChange={(e) => setExcerpt(e.target.value)}
+            rows={2}
+            maxLength={280}
+          />
         </div>
 
         {/* Editor mode toggle */}
@@ -367,8 +450,16 @@ function EditPost() {
         </div>
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={() => navigate({ to: "/post/$slug", params: { slug } })}>Cancel</Button>
-          <Button type="submit" disabled={busy} className="rounded-full">{busy ? "Saving…" : "Save changes"}</Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => navigate({ to: "/post/$slug", params: { slug } })}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy} className="rounded-full">
+            {busy ? "Saving…" : "Save changes"}
+          </Button>
         </div>
       </form>
     </main>

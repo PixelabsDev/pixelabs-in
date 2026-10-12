@@ -92,7 +92,8 @@ export function OwnerMenu({ kind, id, authorId, slug, redirectAfterDelete }: Pro
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this permanently?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the content along with its replies, reactions and reposts. This cannot be undone.
+              This removes the content along with its replies, reactions and reposts. This cannot be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

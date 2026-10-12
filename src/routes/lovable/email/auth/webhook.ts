@@ -1,197 +1,180 @@
-import * as React from 'react'
-import { render } from 'react-email'
-import { parseEmailWebhookPayload } from '@lovable.dev/email-js'
-import { WebhookError, verifyWebhookRequest } from '@lovable.dev/webhooks-js'
-import { createClient } from '@supabase/supabase-js'
-import { createFileRoute } from '@tanstack/react-router'
-import { SignupEmail } from '@/lib/email-templates/signup'
-import { InviteEmail } from '@/lib/email-templates/invite'
-import { MagicLinkEmail } from '@/lib/email-templates/magic-link'
-import { RecoveryEmail } from '@/lib/email-templates/recovery'
-import { EmailChangeEmail } from '@/lib/email-templates/email-change'
-import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
+import * as React from "react";
+import { render } from "react-email";
+import { parseEmailWebhookPayload, type EmailWebhookPayload } from "@lovable.dev/email-js";
+import { WebhookError, verifyWebhookRequest } from "@lovable.dev/webhooks-js";
+import { createClient } from "@supabase/supabase-js";
+import { createFileRoute } from "@tanstack/react-router";
+import { SignupEmail } from "@/lib/email-templates/signup";
+import { InviteEmail } from "@/lib/email-templates/invite";
+import { MagicLinkEmail } from "@/lib/email-templates/magic-link";
+import { RecoveryEmail } from "@/lib/email-templates/recovery";
+import { EmailChangeEmail } from "@/lib/email-templates/email-change";
+import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
 
-const MAGIC_LINK_CODE_LENGTH = 6
+const MAGIC_LINK_CODE_LENGTH = 6;
 
 const EMAIL_SUBJECTS: Record<string, string> = {
-  signup: 'Confirm your email',
+  signup: "Confirm your email",
   invite: "You've been invited",
-  magiclink: 'Your Pixelabs.in sign-in code',
-  recovery: 'Reset your password',
-  email_change: 'Confirm your new email',
-  reauthentication: 'Your verification code',
-}
+  magiclink: "Your Pixelabs.in sign-in code",
+  recovery: "Reset your password",
+  email_change: "Confirm your new email",
+  reauthentication: "Your verification code",
+};
 
 // Template mapping
-const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
+const EMAIL_TEMPLATES: Record<string, React.ComponentType<never>> = {
   signup: SignupEmail,
   invite: InviteEmail,
   magiclink: MagicLinkEmail,
   recovery: RecoveryEmail,
   email_change: EmailChangeEmail,
   reauthentication: ReauthenticationEmail,
-}
+};
 
 // Configuration
-const SITE_NAME = "Pixelabs.in"
-const SENDER_DOMAIN = "notify.www.pixelabs.in"
-const ROOT_DOMAIN = "pixelabs.in"
-const FROM_DOMAIN = "www.pixelabs.in"
+const SITE_NAME = "Pixelabs.in";
+const SENDER_DOMAIN = "notify.www.pixelabs.in";
+const ROOT_DOMAIN = "pixelabs.in";
+const FROM_DOMAIN = "www.pixelabs.in";
 
 function createBackendFetch(apiKey: string): typeof fetch {
   return (input, init) => {
     const headers = new Headers(
-      typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
-    )
+      typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+    );
 
     if (init?.headers) {
-      new Headers(init.headers).forEach((value, key) => headers.set(key, value))
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
     }
 
-    if (apiKey.startsWith('sb_secret_') && headers.get('Authorization') === `Bearer ${apiKey}`) {
-      headers.delete('Authorization')
+    if (apiKey.startsWith("sb_secret_") && headers.get("Authorization") === `Bearer ${apiKey}`) {
+      headers.delete("Authorization");
     }
 
-    headers.set('apikey', apiKey)
-    return fetch(input, { ...init, headers })
-  }
+    headers.set("apikey", apiKey);
+    return fetch(input, { ...init, headers });
+  };
 }
 
 function redactEmail(email: string | null | undefined): string {
-  if (!email) return '***'
-  const [localPart, domain] = email.split('@')
-  if (!localPart || !domain) return '***'
-  return `${localPart[0]}***@${domain}`
+  if (!email) return "***";
+  const [localPart, domain] = email.split("@");
+  if (!localPart || !domain) return "***";
+  return `${localPart[0]}***@${domain}`;
 }
 
 function generateShortCode(): string {
-  const bytes = new Uint32Array(1)
-  crypto.getRandomValues(bytes)
-  return String(bytes[0] % 1_000_000).padStart(MAGIC_LINK_CODE_LENGTH, '0')
+  const bytes = new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  return String(bytes[0] % 1_000_000).padStart(MAGIC_LINK_CODE_LENGTH, "0");
 }
 
 export const Route = createFileRoute("/lovable/email/auth/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env.LOVABLE_API_KEY
+        const apiKey = process.env.LOVABLE_API_KEY;
 
         if (!apiKey) {
-          console.error('LOVABLE_API_KEY not configured')
-          return Response.json(
-            { error: 'Server configuration error' },
-            { status: 500 }
-          )
+          console.error("LOVABLE_API_KEY not configured");
+          return Response.json({ error: "Server configuration error" }, { status: 500 });
         }
 
         // Verify signature + timestamp, then parse payload.
-        let payload: any
-        let run_id = ''
+        let payload: EmailWebhookPayload;
+        let run_id = "";
         try {
           const verified = await verifyWebhookRequest({
             req: request,
             secret: apiKey,
             parser: parseEmailWebhookPayload,
-          })
-          payload = verified.payload
-          run_id = payload.run_id
+          });
+          payload = verified.payload;
+          run_id = payload.run_id ?? "";
         } catch (error) {
           if (error instanceof WebhookError) {
             switch (error.code) {
-              case 'invalid_signature':
-              case 'missing_timestamp':
-              case 'invalid_timestamp':
-              case 'stale_timestamp':
-                console.error('Invalid webhook signature', { error: error.message })
-                return Response.json(
-                  { error: 'Invalid signature' },
-                  { status: 401 }
-                )
-              case 'invalid_payload':
-              case 'invalid_json':
-                console.error('Invalid webhook payload', { error: error.message })
-                return Response.json(
-                  { error: 'Invalid webhook payload' },
-                  { status: 400 }
-                )
+              case "invalid_signature":
+              case "missing_timestamp":
+              case "invalid_timestamp":
+              case "stale_timestamp":
+                console.error("Invalid webhook signature", { error: error.message });
+                return Response.json({ error: "Invalid signature" }, { status: 401 });
+              case "invalid_payload":
+              case "invalid_json":
+                console.error("Invalid webhook payload", { error: error.message });
+                return Response.json({ error: "Invalid webhook payload" }, { status: 400 });
             }
           }
 
-          console.error('Webhook verification failed', { error })
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
-          )
+          console.error("Webhook verification failed", { error });
+          return Response.json({ error: "Invalid webhook payload" }, { status: 400 });
         }
 
         if (!run_id) {
-          console.error('Webhook payload missing run_id')
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
-          )
+          console.error("Webhook payload missing run_id");
+          return Response.json({ error: "Invalid webhook payload" }, { status: 400 });
         }
 
-        if (payload.version !== '1') {
-          console.error('Unsupported payload version', { version: payload.version, run_id })
+        if (payload.version !== "1") {
+          console.error("Unsupported payload version", { version: payload.version, run_id });
           return Response.json(
             { error: `Unsupported payload version: ${payload.version}` },
-            { status: 400 }
-          )
+            { status: 400 },
+          );
         }
 
+        if (!payload.data || typeof payload.data.action_type !== "string") {
+          return Response.json({ error: "Invalid webhook payload" }, { status: 400 });
+        }
         // The email action type is in payload.data.action_type (e.g., "signup", "recovery")
         // payload.type is the hook event type ("auth")
-        const emailType = payload.data.action_type
-        console.log('Received auth event', {
+        const emailType = payload.data.action_type;
+        console.log("Received auth event", {
           emailType,
           email_redacted: redactEmail(payload.data.email),
           run_id,
-        })
+        });
 
-        const EmailTemplate = EMAIL_TEMPLATES[emailType]
+        const EmailTemplate = EMAIL_TEMPLATES[emailType];
         if (!EmailTemplate) {
-          console.error('Unknown email type', { emailType, run_id })
-          return Response.json(
-            { error: `Unknown email type: ${emailType}` },
-            { status: 400 }
-          )
+          console.error("Unknown email type", { emailType, run_id });
+          return Response.json({ error: `Unknown email type: ${emailType}` }, { status: 400 });
         }
 
         // Enqueue email for async processing by the dispatcher (process-email-queue).
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-        const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
         if (!supabaseUrl || !supabaseServiceKey) {
-          console.error('Missing Supabase environment variables')
-          return Response.json(
-            { error: 'Server configuration error' },
-            { status: 500 }
-          )
+          console.error("Missing Supabase environment variables");
+          return Response.json({ error: "Server configuration error" }, { status: 500 });
         }
 
         const supabase = createClient(supabaseUrl, supabaseServiceKey, {
           global: { fetch: createBackendFetch(supabaseServiceKey) },
-        })
-        let displayToken = payload.data.token
+        });
+        let displayToken = payload.data.token;
 
-        if (emailType === 'magiclink' && typeof payload.data.token === 'string') {
-          displayToken = generateShortCode()
-          const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
-          const { error: aliasError } = await supabase.from('auth_otp_aliases').insert({
+        if (emailType === "magiclink" && typeof payload.data.token === "string") {
+          displayToken = generateShortCode();
+          const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+          const { error: aliasError } = await supabase.from("auth_otp_aliases").insert({
             email: String(payload.data.email).trim().toLowerCase(),
             short_token: displayToken,
             full_token: payload.data.token,
             action_type: emailType,
             expires_at: expiresAt,
-          })
+          });
 
           if (aliasError) {
-            console.error('Failed to store short OTP alias', { error: aliasError, run_id, emailType })
-            return Response.json(
-              { error: 'Failed to prepare sign-in code' },
-              { status: 500 }
-            )
+            console.error("Failed to store short OTP alias", {
+              error: aliasError,
+              run_id,
+              emailType,
+            });
+            return Response.json({ error: "Failed to prepare sign-in code" }, { status: 500 });
           }
         }
 
@@ -205,63 +188,63 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           email: payload.data.email,
           oldEmail: payload.data.old_email,
           newEmail: payload.data.new_email,
-        }
+        };
 
         // Render React Email to HTML and plain text
-        const element = React.createElement(EmailTemplate, templateProps)
-        const html = await render(element)
-        const text = await render(element, { plainText: true })
+        const element = React.createElement(
+          EmailTemplate as React.ComponentType<Record<string, unknown>>,
+          templateProps,
+        );
+        const html = await render(element);
+        const text = await render(element, { plainText: true });
 
-        const messageId = crypto.randomUUID()
+        const messageId = crypto.randomUUID();
 
         // Log pending BEFORE enqueue so we have a record even if enqueue crashes
-        await supabase.from('email_send_log').insert({
+        await supabase.from("email_send_log").insert({
           message_id: messageId,
           template_name: emailType,
           recipient_email: payload.data.email,
-          status: 'pending',
-        })
+          status: "pending",
+        });
 
-        const { error: enqueueError } = await supabase.rpc('enqueue_email', {
-          queue_name: 'auth_emails',
+        const { error: enqueueError } = await supabase.rpc("enqueue_email", {
+          queue_name: "auth_emails",
           payload: {
             run_id,
             message_id: messageId,
             to: payload.data.email,
             from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
             sender_domain: SENDER_DOMAIN,
-            subject: EMAIL_SUBJECTS[emailType] || 'Notification',
+            subject: EMAIL_SUBJECTS[emailType] || "Notification",
             html,
             text,
-            purpose: 'transactional',
+            purpose: "transactional",
             label: emailType,
             queued_at: new Date().toISOString(),
           },
-        })
+        });
 
         if (enqueueError) {
-          console.error('Failed to enqueue auth email', { error: enqueueError, run_id, emailType })
-          await supabase.from('email_send_log').insert({
+          console.error("Failed to enqueue auth email", { error: enqueueError, run_id, emailType });
+          await supabase.from("email_send_log").insert({
             message_id: messageId,
             template_name: emailType,
             recipient_email: payload.data.email,
-            status: 'failed',
-            error_message: 'Failed to enqueue email',
-          })
-          return Response.json(
-            { error: 'Failed to enqueue email' },
-            { status: 500 }
-          )
+            status: "failed",
+            error_message: "Failed to enqueue email",
+          });
+          return Response.json({ error: "Failed to enqueue email" }, { status: 500 });
         }
 
-        console.log('Auth email enqueued', {
+        console.log("Auth email enqueued", {
           emailType,
           email_redacted: redactEmail(payload.data.email),
           run_id,
-        })
+        });
 
-        return Response.json({ success: true, queued: true })
+        return Response.json({ success: true, queued: true });
       },
     },
   },
-})
+});

@@ -7,8 +7,17 @@ export default defineTool({
   title: "List support tickets",
   description: "List support tickets visible to the signed-in user, newest first.",
   inputSchema: {
-    status: z.enum(["open", "awaiting_user", "resolved"]).optional().describe("Filter by ticket status."),
-    limit: z.number().int().min(1).max(50).optional().describe("Max tickets to return (default 20)."),
+    status: z
+      .enum(["open", "awaiting_user", "resolved"])
+      .optional()
+      .describe("Filter by ticket status."),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe("Max tickets to return (default 20)."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ status, limit }, ctx) => {

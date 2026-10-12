@@ -65,7 +65,6 @@ const LABEL: Record<CallStatus, string> = {
   ended: "Call ended",
 };
 
-
 function useStream(stream: MediaStream | null) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -96,7 +95,6 @@ function useScreenShareSupported() {
   return supported;
 }
 
-
 export function CallOverlay({
   status,
   peer,
@@ -116,7 +114,6 @@ export function CallOverlay({
   onToggleCamera,
   onSwitchCamera,
   onToggleScreenShare,
-
 }: Props) {
   const screenShareSupported = useScreenShareSupported();
   const remoteRef = useStream(remoteStream);
@@ -196,11 +193,6 @@ export function CallOverlay({
         )}
       </div>
 
-
-
-
-
-
       {video && (
         <div className="relative my-4 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-muted">
           <video
@@ -278,12 +270,14 @@ export function CallOverlay({
                     variant="secondary"
                     aria-label={sharing ? "Stop screen sharing" : "Share your screen"}
                     onClick={onToggleScreenShare}
-                    className={cn("h-12 w-12 rounded-full", sharing && "bg-primary text-primary-foreground")}
+                    className={cn(
+                      "h-12 w-12 rounded-full",
+                      sharing && "bg-primary text-primary-foreground",
+                    )}
                   >
                     <MonitorUp className="h-5 w-5" />
                   </Button>
                 )}
-
               </>
             )}
 

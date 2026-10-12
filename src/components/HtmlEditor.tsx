@@ -46,7 +46,6 @@ import {
   BookMarked,
 } from "lucide-react";
 
-
 interface Props {
   value: string;
   onChange: (next: string) => void;
@@ -62,15 +61,13 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
   const [tab, setTab] = useState<"write" | "preview">("write");
   const previewRef = useRef<HTMLDivElement>(null);
 
-
   const wordCount = useMemo(
     () =>
       value
         .replace(/<[^>]+>/g, " ")
         .trim()
         .split(/\s+/)
-        .filter(Boolean)
-        .length,
+        .filter(Boolean).length,
     [value],
   );
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
@@ -94,7 +91,6 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
     mo.observe(root, { childList: true, subtree: true });
     return () => mo.disconnect();
   }, []);
-
 
   function wrap(before: string, after = before, placeholder = "") {
     const ta = textareaRef.current;
@@ -153,7 +149,9 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
     }
     const used = [
       ...Array.from(value.matchAll(/<a\b[^>]*>\s*(\d{1,3})\s*<\/a>/gi)).map((m) => Number(m[1])),
-      ...Array.from(value.matchAll(/\[(\d{1,3})\]\(https?:\/\/[^\s)]+\)/g)).map((m) => Number(m[1])),
+      ...Array.from(value.matchAll(/\[(\d{1,3})\]\(https?:\/\/[^\s)]+\)/g)).map((m) =>
+        Number(m[1]),
+      ),
     ];
     const next = used.length ? Math.max(...used) + 1 : 1;
     insertInline(`<a href="${trimmed}" target="_blank" rel="noopener noreferrer">${next}</a>`);
@@ -182,7 +180,14 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
   }
 
   async function uploadImageFile(file: File) {
-    const okTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
+    const okTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/avif",
+      "image/svg+xml",
+    ];
     if (!okTypes.includes(file.type)) {
       toast.error("Unsupported file. Use JPG, PNG, WEBP, GIF, AVIF, or SVG.");
       return;
@@ -240,7 +245,6 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
     }
   }
 
-
   function insertLink() {
     const url = window.prompt("Link URL");
     if (!url) return;
@@ -273,20 +277,52 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
       </div>
 
       <div className="flex flex-wrap gap-1 rounded-md border border-border bg-card p-1.5">
-        <ToolBtn onClick={() => wrap("<strong>", "</strong>", "bold text")} title="Bold"><Bold className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => wrap("<em>", "</em>", "italic text")} title="Italic"><Italic className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<h1>Heading 1</h1>")} title="Heading 1"><Heading1 className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<h2>Heading 2</h2>")} title="Heading 2"><Heading2 className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<h3>Subheading</h3>")} title="Heading 3"><Heading3 className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<p>A paragraph.</p>")} title="Paragraph"><Pilcrow className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<blockquote>A quote that lands.</blockquote>")} title="Quote"><Quote className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<ul>\n  <li>Item</li>\n</ul>")} title="Bulleted list"><List className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<ol>\n  <li>Item</li>\n</ol>")} title="Numbered list"><ListOrdered className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertLink} title="Link"><LinkIcon className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertCitation} title="Citation — adds a numbered source link"><TextQuote className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertReferences} title="References section at the end"><BookMarked className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertImage} title="Image by URL"><ImageIcon className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={triggerUpload} title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}>
+        <ToolBtn onClick={() => wrap("<strong>", "</strong>", "bold text")} title="Bold">
+          <Bold className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => wrap("<em>", "</em>", "italic text")} title="Italic">
+          <Italic className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("<h1>Heading 1</h1>")} title="Heading 1">
+          <Heading1 className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("<h2>Heading 2</h2>")} title="Heading 2">
+          <Heading2 className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("<h3>Subheading</h3>")} title="Heading 3">
+          <Heading3 className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("<p>A paragraph.</p>")} title="Paragraph">
+          <Pilcrow className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn
+          onClick={() => insertLine("<blockquote>A quote that lands.</blockquote>")}
+          title="Quote"
+        >
+          <Quote className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("<ul>\n  <li>Item</li>\n</ul>")} title="Bulleted list">
+          <List className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("<ol>\n  <li>Item</li>\n</ol>")} title="Numbered list">
+          <ListOrdered className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertLink} title="Link">
+          <LinkIcon className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertCitation} title="Citation — adds a numbered source link">
+          <TextQuote className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertReferences} title="References section at the end">
+          <BookMarked className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertImage} title="Image by URL">
+          <ImageIcon className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn
+          onClick={triggerUpload}
+          title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}
+        >
           <Upload className={`h-4 w-4 ${uploading ? "animate-pulse" : ""}`} />
         </ToolBtn>
         <input
@@ -296,26 +332,51 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
           className="hidden"
           onChange={onFilePicked}
         />
-        <ToolBtn onClick={insertEmbed} title="Embed video"><Youtube className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertEmbed} title="Embed video">
+          <Youtube className="h-4 w-4" />
+        </ToolBtn>
 
-        <ToolBtn onClick={() => wrap("<code>", "</code>", "code")} title="Inline code"><Code className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<pre><code>// code block\n</code></pre>")} title="Code block"><Code className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("<hr />")} title="Divider"><Minus className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={() => wrap("<code>", "</code>", "code")} title="Inline code">
+          <Code className="h-4 w-4" />
+        </ToolBtn>
         <ToolBtn
-          onClick={() => insertLine('<table>\n  <thead>\n    <tr><th>Header</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>Data</td></tr>\n  </tbody>\n</table>')}
+          onClick={() => insertLine("<pre><code>// code block\n</code></pre>")}
+          title="Code block"
+        >
+          <Code className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("<hr />")} title="Divider">
+          <Minus className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn
+          onClick={() =>
+            insertLine(
+              "<table>\n  <thead>\n    <tr><th>Header</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>Data</td></tr>\n  </tbody>\n</table>",
+            )
+          }
           title="Table"
         >
           <TableIcon className="h-4 w-4" />
         </ToolBtn>
         <ToolBtn
-          onClick={() => insertLine('<details>\n  <summary>Click to expand</summary>\n  Hidden content here.\n</details>')}
+          onClick={() =>
+            insertLine(
+              "<details>\n  <summary>Click to expand</summary>\n  Hidden content here.\n</details>",
+            )
+          }
           title="Collapsible section"
         >
           <ChevronDown className="h-4 w-4" />
         </ToolBtn>
-        <ToolBtn onClick={() => wrap("<mark>", "</mark>", "highlighted")} title="Highlight"><Highlighter className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => wrap("<sub>", "</sub>", "sub")} title="Subscript"><Subscript className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => wrap("<sup>", "</sup>", "sup")} title="Superscript"><Superscript className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={() => wrap("<mark>", "</mark>", "highlighted")} title="Highlight">
+          <Highlighter className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => wrap("<sub>", "</sub>", "sub")} title="Subscript">
+          <Subscript className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => wrap("<sup>", "</sup>", "sup")} title="Superscript">
+          <Superscript className="h-4 w-4" />
+        </ToolBtn>
         <ToolBtn
           onClick={() => insertLine('<div class="callout">\n  A helpful tip or callout.\n</div>')}
           title="Callout"
@@ -342,11 +403,17 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
             className="font-mono text-[15px] leading-relaxed"
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Supports HTML: {'<h1> <h2> <p> <strong> <em> <a> <img> <blockquote> <ul> <table> <details> <iframe> <mark> <code>'}
+            Supports HTML:{" "}
+            {
+              "<h1> <h2> <p> <strong> <em> <a> <img> <blockquote> <ul> <table> <details> <iframe> <mark> <code>"
+            }
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             By publishing you agree to our{" "}
-            <a href="/guidelines" className="underline underline-offset-4 hover:text-foreground">Community Guidelines</a>.
+            <a href="/guidelines" className="underline underline-offset-4 hover:text-foreground">
+              Community Guidelines
+            </a>
+            .
           </p>
         </TabsContent>
         <TabsContent value="preview" className="mt-2">
@@ -366,7 +433,9 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
                   img: (props) => <CaptionedImage {...props} />,
                   a: ({ node, children, ...props }) => {
                     const href = String(props.href ?? "");
-                    const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+                    const label = (
+                      Array.isArray(children) ? children.join("") : String(children ?? "")
+                    ).trim();
                     const className = String(props.className ?? "");
                     if ((isEmbedMarker(href) || className.includes("video-embed")) && href) {
                       const ref = parseVideoUrl(href);
@@ -388,7 +457,6 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
                   },
                 }}
               >
-
                 {collapseReferencesSection(transformVideoEmbeds(value))}
               </ReactMarkdown>
             </div>

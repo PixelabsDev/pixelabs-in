@@ -6,7 +6,13 @@ interface ProfileLike {
   avatar_url?: string | null;
 }
 
-export function Avatar({ profile, className }: { profile: ProfileLike | null; className?: string }) {
+export function Avatar({
+  profile,
+  className,
+}: {
+  profile: ProfileLike | null;
+  className?: string;
+}) {
   const name = profile?.display_name || profile?.username || "U";
   const initials = name.trim().slice(0, 2).toUpperCase();
 
@@ -18,7 +24,10 @@ export function Avatar({ profile, className }: { profile: ProfileLike | null; cl
         width={40}
         height={40}
         loading="lazy"
-        className={cn("h-10 w-10 shrink-0 rounded-full bg-muted object-cover text-[0px]", className)}
+        className={cn(
+          "h-10 w-10 shrink-0 rounded-full bg-muted object-cover text-[0px]",
+          className,
+        )}
       />
     );
   }

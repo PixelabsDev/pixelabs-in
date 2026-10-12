@@ -21,7 +21,6 @@ export class DriveQuotaExceededError extends Error {
   }
 }
 
-
 function authHeaders(): Record<string, string> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const connectionKey = process.env["GOOGLE_DRIVE_API_KEY"];
@@ -98,7 +97,6 @@ export async function driveRecentUploadBytes(): Promise<number> {
   return (data ?? []).reduce((sum, row) => sum + Number(row.size_bytes ?? 0), 0);
 }
 
-
 /**
  * Throws if adding `extraBytes` would exceed the 750 GB/24h Google Drive upload
  * quota. Call this before every upload.
@@ -111,7 +109,6 @@ export async function checkDriveUploadQuota(extraBytes: number): Promise<void> {
   }
 }
 
-
 /** Records a successful upload so the rolling quota is tracked accurately. */
 async function logDriveUpload(bytes: number): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -120,7 +117,6 @@ async function logDriveUpload(bytes: number): Promise<void> {
     console.error("Failed to log drive upload", error);
   }
 }
-
 
 /** Uploads raw bytes to Drive and returns the Drive file id. */
 export async function driveUpload(
@@ -152,7 +148,6 @@ export async function driveUpload(
   await logDriveUpload(bytes.byteLength);
   return file.id;
 }
-
 
 /** Downloads the raw bytes of a Drive file. */
 export async function driveDownload(fileId: string): Promise<Uint8Array> {

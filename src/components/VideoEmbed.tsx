@@ -1,10 +1,5 @@
 import { useState } from "react";
-import {
-  videoEmbedSrc,
-  videoThumbnail,
-  videoWatchUrl,
-  type VideoRef,
-} from "@/lib/video-embed";
+import { videoEmbedSrc, videoThumbnail, videoWatchUrl, type VideoRef } from "@/lib/video-embed";
 
 // Click-to-play video card. Nothing third-party loads until the reader taps
 // play, and the player URL is built from the id we parsed ourselves — so the

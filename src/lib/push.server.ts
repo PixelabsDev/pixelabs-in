@@ -57,7 +57,13 @@ async function vapidAuthHeader(audience: string): Promise<string> {
     d: priv,
     ext: true,
   };
-  const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    jwk,
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
 
   const header = bytesToB64url(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
   const payload = bytesToB64url(
@@ -66,34 +72,55 @@ async function vapidAuthHeader(audience: string): Promise<string> {
         aud: audience,
         exp: Math.floor(Date.now() / 1000) + 12 * 3600,
         sub: subject,
-      })
-    )
+      }),
+    ),
   );
   const signingInput = `${header}.${payload}`;
-  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, ab(enc.encode(signingInput)));
+  const sig = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    key,
+    ab(enc.encode(signingInput)),
+  );
   return `vapid t=${signingInput}.${bytesToB64url(sig)}, k=${pub}`;
 }
 
-async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
+async function hkdf(
+  salt: Uint8Array,
+  ikm: Uint8Array,
+  info: Uint8Array,
+  length: number,
+): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey("raw", ab(ikm), "HKDF", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: ab(salt), info: ab(info) }, key, length * 8);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt: ab(salt), info: ab(info) },
+    key,
+    length * 8,
+  );
   return new Uint8Array(bits);
 }
 
 async function encryptPayload(
   payload: string,
   p256dhB64: string,
-  authB64: string
+  authB64: string,
 ): Promise<Uint8Array> {
   const uaPublic = b64urlToBytes(p256dhB64);
   const authSecret = b64urlToBytes(authB64);
 
-  const ephemeral = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const ephemeral = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+    "deriveBits",
+  ]);
   const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", ephemeral.publicKey));
 
-  const uaKey = await crypto.subtle.importKey("raw", ab(uaPublic), { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const uaKey = await crypto.subtle.importKey(
+    "raw",
+    ab(uaPublic),
+    { name: "ECDH", namedCurve: "P-256" },
+    false,
+    [],
+  );
   const shared = new Uint8Array(
-    await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, ephemeral.privateKey, 256)
+    await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, ephemeral.privateKey, 256),
   );
 
   const keyInfo = concat(enc.encode("WebPush: info\0"), uaPublic, asPublic);
@@ -106,7 +133,11 @@ async function encryptPayload(
   const cek = await crypto.subtle.importKey("raw", ab(cekBytes), "AES-GCM", false, ["encrypt"]);
   const plaintext = concat(enc.encode(payload), new Uint8Array([2]));
   const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt({ name: "AES-GCM", iv: ab(nonce), tagLength: 128 }, cek, ab(plaintext))
+    await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: ab(nonce), tagLength: 128 },
+      cek,
+      ab(plaintext),
+    ),
   );
 
   const rs = new Uint8Array(4);
@@ -136,7 +167,7 @@ export interface PushMessage {
 
 export async function sendWebPush(
   target: PushTarget,
-  message: PushMessage
+  message: PushMessage,
 ): Promise<{ ok: boolean; status: number; expired: boolean; error?: string }> {
   try {
     const audience = new URL(target.endpoint).origin;
@@ -163,7 +194,12 @@ export async function sendWebPush(
       expired: res.status === 404 || res.status === 410,
       error: res.ok ? undefined : (await res.text().catch(() => "")).slice(0, 200),
     };
-  } catch (e: any) {
-    return { ok: false, status: 0, expired: false, error: e?.message ?? "push_failed" };
+  } catch (e: unknown) {
+    return {
+      ok: false,
+      status: 0,
+      expired: false,
+      error: e instanceof Error ? e.message : "push_failed",
+    };
   }
 }

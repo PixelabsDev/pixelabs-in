@@ -20,7 +20,10 @@ export const Route = createFileRoute("/search")({
       { title: "Search — Pixelabs.in" },
       { name: "description", content: "Search posts, articles and people across Pixelabs.in." },
       { property: "og:title", content: "Search — Pixelabs.in" },
-      { property: "og:description", content: "Find posts, articles and developers on Pixelabs.in." },
+      {
+        property: "og:description",
+        content: "Find posts, articles and developers on Pixelabs.in.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -85,7 +88,11 @@ function SearchPage() {
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         Know someone's user ID?{" "}
-        <Link to="/people" search={{ q: undefined }} className="font-medium text-foreground hover:underline">
+        <Link
+          to="/people"
+          search={{ q: undefined }}
+          className="font-medium text-foreground hover:underline"
+        >
           Find people by @user ID
         </Link>
       </p>
@@ -98,7 +105,9 @@ function SearchPage() {
 
       {q && results.isPending && (
         <div className="mt-4 space-y-3">
-          {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl border border-border bg-card" />)}
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-24 animate-pulse rounded-2xl border border-border bg-card" />
+          ))}
         </div>
       )}
 
@@ -106,10 +115,15 @@ function SearchPage() {
         <div className="mt-5 space-y-6">
           {results.data.people.length > 0 && (
             <section>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">People</h2>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                People
+              </h2>
               <div className="space-y-2">
                 {results.data.people.map((p) => (
-                  <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5">
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5"
+                  >
                     <Avatar profile={p} className="h-10 w-10" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{p.display_name ?? "Writer"}</p>
@@ -132,14 +146,18 @@ function SearchPage() {
           )}
 
           <section>
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Posts & articles</h2>
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Posts & articles
+            </h2>
             {items.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
                 No matches for “{q}”.
               </p>
             ) : (
               <div className="space-y-3">
-                {items.map((item) => <FeedCard key={`${item.kind}-${item.id}`} item={item} />)}
+                {items.map((item) => (
+                  <FeedCard key={`${item.kind}-${item.id}`} item={item} />
+                ))}
               </div>
             )}
           </section>

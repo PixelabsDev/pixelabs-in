@@ -1,10 +1,18 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getIceServers } from "@/lib/ice.functions";
+import type { Json } from "@/integrations/supabase/types";
 
 /** Payload exchanged between the two peers via the call_signals mailbox. */
 export type CallSignal =
-  | { type: "invite"; from: string; callId: string; video: boolean; name: string; avatar: string | null }
+  | {
+      type: "invite";
+      from: string;
+      callId: string;
+      video: boolean;
+      name: string;
+      avatar: string | null;
+    }
   | { type: "offer"; from: string; callId: string; sdp: RTCSessionDescriptionInit }
   | { type: "answer"; from: string; callId: string; sdp: RTCSessionDescriptionInit }
   | { type: "ice"; from: string; callId: string; candidate: RTCIceCandidateInit }
@@ -35,7 +43,7 @@ export async function sendSignal(peerId: string, signal: CallSignal) {
     sender: signal.from,
     call_id: signal.callId,
     kind: signal.type,
-    payload: signal,
+    payload: JSON.parse(JSON.stringify(signal)) as Json,
   });
   if (error) throw error;
 }
@@ -44,8 +52,8 @@ export async function sendSignal(peerId: string, signal: CallSignal) {
 export async function purgeOldCallSignals() {
   await supabase
     .from("call_signals")
-    .lt("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString())
-    .delete();
+    .delete()
+    .lt("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
 }
 
 /** Subscribe to a user's own signalling mailbox. */
@@ -81,7 +89,12 @@ export function subscribeInbox(userId: string, onSignal: (s: CallSignal) => void
     .channel(`call-signals:${userId}`)
     .on(
       "postgres_changes",
-      { event: "INSERT", schema: "public", table: "call_signals", filter: `recipient=eq.${userId}` },
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "call_signals",
+        filter: `recipient=eq.${userId}`,
+      },
       () => void drain(),
     )
     .subscribe();

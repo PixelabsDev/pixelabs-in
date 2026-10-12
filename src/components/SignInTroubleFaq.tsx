@@ -54,17 +54,16 @@ export function SignInTroubleFaq() {
             </Step>
             <Step n={3}>
               If the page shows auth cookies but you are still “not signed in”, tap
-              <strong> Clear session cookies & reload </strong> on that page, then sign in
-              again. This wipes leftover sign-in data that can block a fresh session.
+              <strong> Clear session cookies & reload </strong> on that page, then sign in again.
+              This wipes leftover sign-in data that can block a fresh session.
             </Step>
             <Step n={4}>
               If <em>Cookie write test</em> says FAIL, your browser is blocking cookies for this
-              site — allow cookies for pixelabs.in in the browser’s site settings, then try
-              again.
+              site — allow cookies for pixelabs.in in the browser’s site settings, then try again.
             </Step>
             <Step n={5}>
-              Still stuck? Raise a bug ticket here and attach a screenshot of the diagnostics
-              page — it tells us exactly what is wrong.
+              Still stuck? Raise a bug ticket here and attach a screenshot of the diagnostics page —
+              it tells us exactly what is wrong.
             </Step>
           </div>
         </details>

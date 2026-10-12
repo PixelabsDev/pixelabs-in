@@ -36,12 +36,19 @@ import { useCall, type CallPeer } from "@/components/CallProvider";
 import { supabase } from "@/integrations/supabase/client";
 import type { DMPartner } from "@/lib/messages-api";
 
-
 function callPeer(p: DMPartner): CallPeer {
   return { id: p.id, name: p.display_name ?? p.username ?? "Writer", avatar: p.avatar_url };
 }
 
-function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boolean; onDone: () => void }) {
+function MessageMenu({
+  messageId,
+  mine,
+  onDone,
+}: {
+  messageId: string;
+  mine: boolean;
+  onDone: () => void;
+}) {
   const [busy, setBusy] = useState(false);
 
   async function remove(scope: "me" | "everyone") {
@@ -70,9 +77,14 @@ function MessageMenu({ messageId, mine, onDone }: { messageId: string; mine: boo
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={mine ? "start" : "end"}>
-        <DropdownMenuItem className="cursor-pointer" onSelect={() => void remove("me")}>Delete for me</DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer" onSelect={() => void remove("me")}>
+          Delete for me
+        </DropdownMenuItem>
         {mine && (
-          <DropdownMenuItem className="cursor-pointer text-destructive" onSelect={() => void remove("everyone")}>
+          <DropdownMenuItem
+            className="cursor-pointer text-destructive"
+            onSelect={() => void remove("everyone")}
+          >
             Delete for everyone
           </DropdownMenuItem>
         )}
@@ -85,7 +97,10 @@ export const Route = createFileRoute("/_authenticated/messages/$username")({
   head: ({ params }) => ({
     meta: [
       { title: `Chat with @${params.username} — Pixelabs.in` },
-      { name: "description", content: `Private encrypted conversation with @${params.username} on Pixelabs.in.` },
+      {
+        name: "description",
+        content: `Private encrypted conversation with @${params.username} on Pixelabs.in.`,
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -184,12 +199,16 @@ function ChatPage() {
     const partner = thread.data?.partner;
     if (!partner || (!body.trim() && !file)) return;
     if (!partnerKey) {
-      toast.error("This person hasn't set up encrypted messaging yet. Ask them to open Messages once.");
+      toast.error(
+        "This person hasn't set up encrypted messaging yet. Ask them to open Messages once.",
+      );
       return;
     }
     setSending(true);
     try {
-      const attachment = file ? await uploadEncryptedAttachment(file, partnerKey, partner.id) : null;
+      const attachment = file
+        ? await uploadEncryptedAttachment(file, partnerKey, partner.id)
+        : null;
       const { ciphertext, iv } = await encryptForPeer(partnerKey, body.trim());
       await sendDirectMessage({ recipientId: partner.id, ciphertext, iv, attachment });
       setBody("");
@@ -276,7 +295,8 @@ function ChatPage() {
         {/* Encryption notice */}
         <div className="mx-auto mb-4 flex max-w-sm items-center justify-center gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
           <Lock className="h-3 w-3 shrink-0 text-emerald-500" />
-          Messages and calls are end-to-end encrypted. No one outside this chat, not even Pixelabs, can read or listen.
+          Messages and calls are end-to-end encrypted. No one outside this chat, not even Pixelabs,
+          can read or listen.
         </div>
 
         {thread.isPending && (
@@ -295,7 +315,9 @@ function ChatPage() {
         )}
 
         {thread.data && !partner && (
-          <p className="py-12 text-center text-sm text-muted-foreground">This profile is unavailable.</p>
+          <p className="py-12 text-center text-sm text-muted-foreground">
+            This profile is unavailable.
+          </p>
         )}
 
         {messages.length === 0 && partner && !thread.isPending && (
@@ -329,8 +351,8 @@ function ChatPage() {
                       m.deleted
                         ? "border border-dashed border-border text-muted-foreground italic"
                         : mine
-                        ? "rounded-br-md bg-primary text-primary-foreground"
-                        : "rounded-bl-md border border-border bg-card",
+                          ? "rounded-br-md bg-primary text-primary-foreground"
+                          : "rounded-bl-md border border-border bg-card",
                     )}
                   >
                     {m.attachment && (
@@ -363,9 +385,7 @@ function ChatPage() {
                       {mine && !m.deleted && <CheckCheck className="h-3 w-3" />}
                     </div>
                   </div>
-                  {mine && !m.deleted && (
-                    <MessageMenu messageId={m.id} mine onDone={refresh} />
-                  )}
+                  {mine && !m.deleted && <MessageMenu messageId={m.id} mine onDone={refresh} />}
                 </div>
               );
             })}
@@ -444,7 +464,11 @@ function ChatPage() {
             onClick={send}
             disabled={sending || !canMessage || (!body.trim() && !file)}
           >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
+            {sending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <SendHorizontal className="h-4 w-4" />
+            )}
           </Button>
         </div>
       </div>

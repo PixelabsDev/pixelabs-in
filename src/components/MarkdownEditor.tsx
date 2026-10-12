@@ -40,7 +40,6 @@ import {
   BookMarked,
 } from "lucide-react";
 
-
 interface Props {
   value: string;
   onChange: (next: string) => void;
@@ -56,11 +55,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   const [tab, setTab] = useState<"write" | "preview">("write");
   const previewRef = useRef<HTMLDivElement>(null);
 
-
-  const wordCount = useMemo(
-    () => value.trim().split(/\s+/).filter(Boolean).length,
-    [value],
-  );
+  const wordCount = useMemo(() => value.trim().split(/\s+/).filter(Boolean).length, [value]);
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
   const progress = Math.min(100, Math.round((wordCount / goal) * 100));
 
@@ -119,8 +114,8 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       toast.error("Please paste a full link starting with http:// or https://");
       return;
     }
-    const used = Array.from(value.matchAll(/\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g)).map(
-      (m) => Number(m[1]),
+    const used = Array.from(value.matchAll(/\[(\d{1,3})\]\((https?:\/\/[^\s)]+)\)/g)).map((m) =>
+      Number(m[1]),
     );
     const next = used.length ? Math.max(...used) + 1 : 1;
     insertInline(`[${next}](${trimmed})`);
@@ -146,7 +141,14 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
   }
 
   async function uploadImageFile(file: File) {
-    const okTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
+    const okTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/avif",
+      "image/svg+xml",
+    ];
     if (!okTypes.includes(file.type)) {
       toast.error("Unsupported file. Use JPG, PNG, WEBP, GIF, AVIF, or SVG.");
       return;
@@ -204,7 +206,6 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
     }
   }
 
-
   // Self-healing highlighter: whenever ANY DOM change happens inside
   // the editor (tab switch, preview content mounting, re-render), re-run
   // highlighting. Idempotent, so re-runs are cheap. Independent of React
@@ -260,19 +261,46 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
       </div>
 
       <div className="flex flex-wrap gap-1 rounded-md border border-border bg-card p-1.5">
-        <ToolBtn onClick={() => wrap("**", "**", "bold")} title="Bold"><Bold className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => wrap("*", "*", "italic")} title="Italic"><Italic className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("## Heading")} title="Heading 2"><Heading2 className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("### Subheading")} title="Heading 3"><Heading3 className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("> A quote that lands.")} title="Quote"><Quote className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("- Item")} title="Bulleted list"><List className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("1. Item")} title="Numbered list"><ListOrdered className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertTable} title="Table"><Table className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertLink} title="Link"><LinkIcon className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertCitation} title="Citation — adds a [1](link) marker"><TextQuote className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertReferences} title="References section at the end"><BookMarked className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={insertImage} title="Image by URL"><ImageIcon className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={triggerUpload} title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}>
+        <ToolBtn onClick={() => wrap("**", "**", "bold")} title="Bold">
+          <Bold className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => wrap("*", "*", "italic")} title="Italic">
+          <Italic className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("## Heading")} title="Heading 2">
+          <Heading2 className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("### Subheading")} title="Heading 3">
+          <Heading3 className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("> A quote that lands.")} title="Quote">
+          <Quote className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("- Item")} title="Bulleted list">
+          <List className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("1. Item")} title="Numbered list">
+          <ListOrdered className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertTable} title="Table">
+          <Table className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertLink} title="Link">
+          <LinkIcon className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertCitation} title="Citation — adds a [1](link) marker">
+          <TextQuote className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertReferences} title="References section at the end">
+          <BookMarked className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={insertImage} title="Image by URL">
+          <ImageIcon className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn
+          onClick={triggerUpload}
+          title={uploading ? "Uploading…" : "Upload image (JPG, PNG, WEBP, GIF, AVIF, SVG)"}
+        >
           <Upload className={`h-4 w-4 ${uploading ? "animate-pulse" : ""}`} />
         </ToolBtn>
         <input
@@ -282,12 +310,20 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
           className="hidden"
           onChange={onFilePicked}
         />
-        <ToolBtn onClick={insertEmbed} title="Embed video"><Youtube className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={insertEmbed} title="Embed video">
+          <Youtube className="h-4 w-4" />
+        </ToolBtn>
 
-        <ToolBtn onClick={() => wrap("`", "`", "code")} title="Inline code"><Code className="h-4 w-4" /></ToolBtn>
-        <ToolBtn onClick={() => insertLine("---")} title="Divider"><Minus className="h-4 w-4" /></ToolBtn>
+        <ToolBtn onClick={() => wrap("`", "`", "code")} title="Inline code">
+          <Code className="h-4 w-4" />
+        </ToolBtn>
+        <ToolBtn onClick={() => insertLine("---")} title="Divider">
+          <Minus className="h-4 w-4" />
+        </ToolBtn>
         <ToolBtn
-          onClick={() => insertLine('<div class="callout">\n\n💡 A helpful tip or callout.\n\n</div>')}
+          onClick={() =>
+            insertLine('<div class="callout">\n\n💡 A helpful tip or callout.\n\n</div>')
+          }
           title="Callout"
         >
           <Info className="h-4 w-4" />
@@ -312,11 +348,15 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
             className="font-mono text-[15px] leading-relaxed"
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · {'>'} quote · - list · ```code```
+            Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · {">"}{" "}
+            quote · - list · ```code```
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             By publishing you agree to our{" "}
-            <a href="/guidelines" className="underline underline-offset-4 hover:text-foreground">Community Guidelines</a>.
+            <a href="/guidelines" className="underline underline-offset-4 hover:text-foreground">
+              Community Guidelines
+            </a>
+            .
           </p>
         </TabsContent>
         <TabsContent value="preview" className="mt-2">
@@ -336,7 +376,9 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                   img: (props) => <CaptionedImage {...props} />,
                   a: ({ node, children, ...props }) => {
                     const href = String(props.href ?? "");
-                    const label = (Array.isArray(children) ? children.join("") : String(children ?? "")).trim();
+                    const label = (
+                      Array.isArray(children) ? children.join("") : String(children ?? "")
+                    ).trim();
                     const className = String(props.className ?? "");
                     if ((isEmbedMarker(href) || className.includes("video-embed")) && href) {
                       const ref = parseVideoUrl(href);
@@ -358,7 +400,6 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                   },
                 }}
               >
-
                 {collapseReferencesSection(transformVideoEmbeds(value))}
               </ReactMarkdown>
               <ReferencesList content={value} />

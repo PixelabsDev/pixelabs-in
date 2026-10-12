@@ -48,17 +48,21 @@ function keyToB64(sub: PushSubscription, name: "p256dh" | "auth"): string {
 }
 
 async function getCurrentUserId(): Promise<string> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
   return user.id;
 }
 
 export async function enablePushNotifications(): Promise<{ ok: boolean; reason?: string }> {
-  if (!pushSupported()) return { ok: false, reason: "Notifications are not supported in this browser." };
+  if (!pushSupported())
+    return { ok: false, reason: "Notifications are not supported in this browser." };
 
   let permission = Notification.permission;
   if (permission === "default") permission = await Notification.requestPermission();
-  if (permission !== "granted") return { ok: false, reason: "Notification permission was not granted." };
+  if (permission !== "granted")
+    return { ok: false, reason: "Notification permission was not granted." };
 
   const userId = await getCurrentUserId();
 
@@ -82,7 +86,7 @@ export async function enablePushNotifications(): Promise<{ ok: boolean; reason?:
       auth: keyToB64(sub, "auth"),
       user_agent: navigator.userAgent.slice(0, 500),
     },
-    { onConflict: "endpoint" }
+    { onConflict: "endpoint" },
   );
 
   if (error) return { ok: false, reason: error.message };

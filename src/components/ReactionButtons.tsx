@@ -29,11 +29,6 @@ export function ReactionButtons({
   const effectiveTarget: Target = commentId && !id ? "comment" : (target ?? "post");
   const effectiveId = id ?? commentId;
 
-  const table = (effectiveTarget === "post" ? "post_reactions" : "comment_reactions") as
-    | "post_reactions"
-    | "comment_reactions";
-  const idCol = effectiveTarget === "post" ? "post_id" : "comment_id";
-
   const [up, setUp] = useState(0);
   const [down, setDown] = useState(0);
   const [mine, setMine] = useState<-1 | 0 | 1>(0);
@@ -41,15 +36,20 @@ export function ReactionButtons({
 
   async function refresh() {
     if (!effectiveId) return;
-    const { data } = await (supabase.from(table) as any)
-      .select("value,user_id," + idCol)
-      .eq(idCol, effectiveId);
+    const query =
+      effectiveTarget === "post"
+        ? supabase.from("post_reactions").select("value,user_id,post_id").eq("post_id", effectiveId)
+        : supabase
+            .from("comment_reactions")
+            .select("value,user_id,comment_id")
+            .eq("comment_id", effectiveId);
+    const { data } = await query;
     if (!data) return;
-    setUp(data.filter((r: any) => r.value === 1).length);
-    setDown(data.filter((r: any) => r.value === -1).length);
+    setUp(data.filter((r) => r.value === 1).length);
+    setDown(data.filter((r) => r.value === -1).length);
     if (user) {
-      const m = data.find((r: any) => r.user_id === user.id);
-      setMine(((m?.value as -1 | 1) ?? 0));
+      const m = data.find((r) => r.user_id === user.id);
+      setMine((m?.value as -1 | 1) ?? 0);
     } else setMine(0);
   }
 
@@ -70,16 +70,35 @@ export function ReactionButtons({
     setBusy(true);
     try {
       if (mine === value) {
-        await (supabase.from(table) as any)
-          .delete()
-          .eq(idCol, effectiveId)
-          .eq("user_id", user.id);
+        if (effectiveTarget === "post") {
+          await supabase
+            .from("post_reactions")
+            .delete()
+            .eq("post_id", effectiveId)
+            .eq("user_id", user.id);
+        } else {
+          await supabase
+            .from("comment_reactions")
+            .delete()
+            .eq("comment_id", effectiveId)
+            .eq("user_id", user.id);
+        }
       } else {
-        const row: Record<string, unknown> = { user_id: user.id, value };
-        row[idCol] = effectiveId;
-        await (supabase.from(table) as any).upsert(row, {
-          onConflict: `${idCol},user_id`,
-        });
+        if (effectiveTarget === "post") {
+          await supabase
+            .from("post_reactions")
+            .upsert(
+              { post_id: effectiveId, user_id: user.id, value },
+              { onConflict: "post_id,user_id" },
+            );
+        } else {
+          await supabase
+            .from("comment_reactions")
+            .upsert(
+              { comment_id: effectiveId, user_id: user.id, value },
+              { onConflict: "comment_id,user_id" },
+            );
+        }
       }
       await refresh();
       // Keep the feed ordered (liked -> top, disliked -> bottom) without

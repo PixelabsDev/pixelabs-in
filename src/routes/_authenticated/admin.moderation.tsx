@@ -37,7 +37,7 @@ async function loadHidden(): Promise<HiddenComment[]> {
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) throw new Error(error.message);
-  const rows: any[] = data ?? [];
+  const rows = data ?? [];
   const ids = Array.from(new Set(rows.map((r) => r.author_id)));
   const names = new Map<string, string>();
   if (ids.length) {
@@ -68,9 +68,18 @@ async function loadReported(): Promise<ReportedComment[]> {
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) throw new Error(error.message);
-  const rows: any[] = data ?? [];
+  const rows = data ?? [];
   const ids = rows.map((r) => r.target_id).filter(Boolean) as string[];
-  const byId = new Map<string, any>();
+  const byId = new Map<
+    string,
+    {
+      id: string;
+      content: string | null;
+      is_hidden: boolean | null;
+      moderation_state: string | null;
+      moderation_score: number | null;
+    }
+  >();
   if (ids.length) {
     const { data: cs } = await supabase
       .from("comments")
@@ -133,18 +142,26 @@ async function currentUserId(): Promise<string | null> {
 }
 
 function StateBadge({ state, score }: { state: string | null; score: number | null }) {
-  if (state === "toxic") return <Badge variant="destructive">toxic {score !== null ? score.toFixed(2) : ""}</Badge>;
-  if (state === "clean") return <Badge variant="secondary">clean {score !== null ? score.toFixed(2) : ""}</Badge>;
+  if (state === "toxic")
+    return <Badge variant="destructive">toxic {score !== null ? score.toFixed(2) : ""}</Badge>;
+  if (state === "clean")
+    return <Badge variant="secondary">clean {score !== null ? score.toFixed(2) : ""}</Badge>;
   return <Badge variant="outline">{state ?? "unknown"}</Badge>;
 }
 
 function ModerationPage() {
   const hiddenQ = useQuery({ queryKey: ["admin", "moderation", "hidden"], queryFn: loadHidden });
-  const reportedQ = useQuery({ queryKey: ["admin", "moderation", "reported"], queryFn: loadReported });
+  const reportedQ = useQuery({
+    queryKey: ["admin", "moderation", "reported"],
+    queryFn: loadReported,
+  });
   const postsQ = useQuery({ queryKey: ["admin", "moderation", "posts"], queryFn: loadPostsForMod });
 
   async function setHidden(commentId: string, hide: boolean) {
-    const { error } = await supabase.from("comments").update({ is_hidden: hide }).eq("id", commentId);
+    const { error } = await supabase
+      .from("comments")
+      .update({ is_hidden: hide })
+      .eq("id", commentId);
     if (error) return toast.error(error.message);
     toast.success(hide ? "Comment hidden" : "Comment restored");
     await Promise.all([hiddenQ.refetch(), reportedQ.refetch()]);
@@ -187,7 +204,8 @@ function ModerationPage() {
   }
 
   async function removePost(postId: string) {
-    if (!window.confirm("Delete this post permanently? The author loses it — prefer Make private.")) return;
+    if (!window.confirm("Delete this post permanently? The author loses it — prefer Make private."))
+      return;
     const { error } = await supabase.from("posts").delete().eq("id", postId);
     if (error) return toast.error(error.message);
     await logModeration("post_deleted", postId, null);
@@ -206,26 +224,24 @@ function ModerationPage() {
   return (
     <div className="space-y-8">
       <div className="space-y-3">
-        <h2 className="font-display text-lg font-semibold">
-          Posts ({postsQ.data?.length ?? 0})
-        </h2>
+        <h2 className="font-display text-lg font-semibold">Posts ({postsQ.data?.length ?? 0})</h2>
         <p className="text-xs text-muted-foreground">
           Take spam, promotional or SEO posts out of public view without destroying the author's
           work. A private post leaves the feed, search and the sitemap, and its page stops rendering
-          for anyone but its author — search engines can no longer read or index it. Prefer this over
-          Delete.
+          for anyone but its author — search engines can no longer read or index it. Prefer this
+          over Delete.
         </p>
         {postsQ.isLoading && <div className="text-sm text-muted-foreground">Loading...</div>}
-        {postsQ.error && <div className="text-sm text-destructive">{(postsQ.error as Error).message}</div>}
+        {postsQ.error && (
+          <div className="text-sm text-destructive">{(postsQ.error as Error).message}</div>
+        )}
         <ul className="space-y-2">
           {(postsQ.data ?? []).map((p) => (
             <li key={p.id} className="rounded-md border border-border bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-medium">{p.title}</div>
                 <div className="flex items-center gap-2">
-                  {p.moderation_locked && (
-                    <Badge variant="destructive">locked by moderation</Badge>
-                  )}
+                  {p.moderation_locked && <Badge variant="destructive">locked by moderation</Badge>}
                   <Badge variant={p.is_private ? "secondary" : "outline"}>
                     {p.is_private ? "private" : "public"}
                   </Badge>
@@ -236,7 +252,11 @@ function ModerationPage() {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {p.is_private ? (
-                  <Button size="sm" variant="outline" onClick={() => setPostVisibility(p.id, false)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPostVisibility(p.id, false)}
+                  >
                     Make public
                   </Button>
                 ) : (
@@ -263,11 +283,13 @@ function ModerationPage() {
           Hidden comments ({hiddenQ.data?.length ?? 0})
         </h2>
         <p className="text-xs text-muted-foreground">
-          Auto-hidden by moderation (score 0.9 or higher, or wordlist) or hidden manually. Restoring a toxic one
-          records it as a false positive for future retraining.
+          Auto-hidden by moderation (score 0.9 or higher, or wordlist) or hidden manually. Restoring
+          a toxic one records it as a false positive for future retraining.
         </p>
         {hiddenQ.isLoading && <div className="text-sm text-muted-foreground">Loading...</div>}
-        {hiddenQ.error && <div className="text-sm text-destructive">{(hiddenQ.error as Error).message}</div>}
+        {hiddenQ.error && (
+          <div className="text-sm text-destructive">{(hiddenQ.error as Error).message}</div>
+        )}
         {!hiddenQ.isLoading && !(hiddenQ.data ?? []).length && (
           <div className="text-sm text-muted-foreground">No hidden comments.</div>
         )}
@@ -330,12 +352,20 @@ function ModerationPage() {
               <p className="mt-2 whitespace-pre-wrap text-sm">{r.content}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {r.comment_id && !r.is_hidden && (
-                  <Button size="sm" variant="outline" onClick={() => setHidden(r.comment_id!, true)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setHidden(r.comment_id!, true)}
+                  >
                     Hide comment
                   </Button>
                 )}
                 {r.comment_id && r.is_hidden && (
-                  <Button size="sm" variant="outline" onClick={() => setHidden(r.comment_id!, false)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setHidden(r.comment_id!, false)}
+                  >
                     Restore comment
                   </Button>
                 )}
@@ -345,16 +375,25 @@ function ModerationPage() {
                     variant="outline"
                     className="text-destructive"
                     onClick={() => {
-                      if (window.confirm("Delete this comment permanently?")) removeComment(r.comment_id!);
+                      if (window.confirm("Delete this comment permanently?"))
+                        removeComment(r.comment_id!);
                     }}
                   >
                     Delete
                   </Button>
                 )}
-                <Button size="sm" variant="outline" onClick={() => resolve(r.report_id, "actioned")}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => resolve(r.report_id, "actioned")}
+                >
                   Actioned
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => resolve(r.report_id, "dismissed")}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => resolve(r.report_id, "dismissed")}
+                >
                   Dismiss
                 </Button>
               </div>

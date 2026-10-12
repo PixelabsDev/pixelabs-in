@@ -10,7 +10,11 @@ export interface PostCardData {
   published_at: string | null;
   created_at: string;
   category: { name: string; slug: string } | null;
-  author: { display_name: string | null; username: string | null; avatar_url: string | null } | null;
+  author: {
+    display_name: string | null;
+    username: string | null;
+    avatar_url: string | null;
+  } | null;
   reaction_count?: number;
   comment_count?: number;
 }
@@ -46,9 +50,7 @@ export function PostCard({ post }: { post: PostCardData }) {
           )}
           <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
             <span>{formatDistanceToNow(new Date(date), { addSuffix: true })}</span>
-            {typeof post.comment_count === "number" && (
-              <span>· {post.comment_count} comments</span>
-            )}
+            {typeof post.comment_count === "number" && <span>· {post.comment_count} comments</span>}
           </div>
         </div>
         {post.cover_image_url && (

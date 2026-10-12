@@ -9,7 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { loadIceServers, purgeOldCallSignals, sendSignal, subscribeInbox, type CallSignal } from "@/lib/call-signal";
+import {
+  loadIceServers,
+  purgeOldCallSignals,
+  sendSignal,
+  subscribeInbox,
+  type CallSignal,
+} from "@/lib/call-signal";
 import { startIncomingRing, startRingback, stopRing } from "@/lib/call-ring";
 import { computeSas, type SasVerification } from "@/lib/call-sas";
 import { createQualitySampler, type CallQuality } from "@/lib/call-quality";
@@ -85,7 +91,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     void navigator.serviceWorker.ready
       .then((reg) => reg.getNotifications())
-      .then((list) => list.forEach((n) => { if (n.tag?.startsWith("call-")) n.close(); }))
+      .then((list) =>
+        list.forEach((n) => {
+          if (n.tag?.startsWith("call-")) n.close();
+        }),
+      )
       .catch(() => undefined);
   }, []);
 
@@ -281,7 +291,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
         callId,
       });
       if (isCallerRef.current) {
-        void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(() => undefined);
+        void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(
+          () => undefined,
+        );
       }
     }
     cleanup();
@@ -415,7 +427,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
         const callId = callIdRef.current;
         if (peerId && callId && myId) {
           void sendSignal(peerId, { type: "hangup", from: myId, callId });
-          void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(() => undefined);
+          void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(
+            () => undefined,
+          );
         }
         toast.error("No answer.");
       } else if (status === "connecting") {
@@ -479,11 +493,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 await existingPc.setRemoteDescription(signal.sdp);
                 const answer = await existingPc.createAnswer();
                 await existingPc.setLocalDescription(answer);
-                await sendSignal(signal.from, { type: "answer", from: myId, callId: signal.callId, sdp: answer });
+                await sendSignal(signal.from, {
+                  type: "answer",
+                  from: myId,
+                  callId: signal.callId,
+                  sdp: answer,
+                });
                 for (const delay of [1000, 3000, 7000]) {
                   window.setTimeout(() => {
                     if (pcRef.current === existingPc && statusRef.current !== "idle") {
-                      void sendSignal(signal.from, { type: "answer", from: myId, callId: signal.callId, sdp: answer });
+                      void sendSignal(signal.from, {
+                        type: "answer",
+                        from: myId,
+                        callId: signal.callId,
+                        sdp: answer,
+                      });
                     }
                   }, delay);
                 }
@@ -505,7 +529,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
             try {
               const offer = await pc.createOffer({ iceRestart: true });
               await pc.setLocalDescription(offer);
-              await sendSignal(signal.from, { type: "offer", from: myId, callId: signal.callId, sdp: offer });
+              await sendSignal(signal.from, {
+                type: "offer",
+                from: myId,
+                callId: signal.callId,
+                sdp: offer,
+              });
             } catch {
               /* caller connection gone — the callee's accept will time out */
             }
@@ -529,7 +558,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
           }
           case "ice": {
             if (signal.callId !== callIdRef.current) return;
-            if (pcRef.current?.remoteDescription) await pcRef.current.addIceCandidate(signal.candidate);
+            if (pcRef.current?.remoteDescription)
+              await pcRef.current.addIceCandidate(signal.candidate);
             else pendingIceRef.current.push(signal.candidate);
             break;
           }
@@ -656,7 +686,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
-      toast.error("Screen sharing isn't supported on this browser. Mobile Chrome/Safari block it — use a desktop browser.");
+      toast.error(
+        "Screen sharing isn't supported on this browser. Mobile Chrome/Safari block it — use a desktop browser.",
+      );
       return;
     }
     try {
@@ -678,7 +710,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
       toast.error("Screen sharing isn't available on this device.");
     }
   }, [replaceVideoTrack, sharing, stopScreenShare, video]);
-
 
   const value = useMemo<CallContextValue>(
     () => ({ status, startCall: (p, v) => void startCall(p, v) }),
@@ -709,7 +740,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
           onSwitchCamera={() => void switchCamera()}
           onToggleScreenShare={() => void toggleScreenShare()}
-
         />
       )}
     </CallContext.Provider>

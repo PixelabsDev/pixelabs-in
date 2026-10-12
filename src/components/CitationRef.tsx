@@ -54,10 +54,7 @@ export function CitationRef({
       // the marker's position. Above the marker when there is room, else below.
       const rect = el.getBoundingClientRect();
       const cardWidth = Math.min(window.innerWidth * 0.8, 320);
-      const left = Math.min(
-        Math.max(rect.left, 8),
-        Math.max(8, window.innerWidth - cardWidth - 8),
-      );
+      const left = Math.min(Math.max(rect.left, 8), Math.max(8, window.innerWidth - cardWidth - 8));
       if (rect.top > 170) {
         setCoords({ left, bottom: window.innerHeight - rect.top + 8 });
       } else {
@@ -127,12 +124,7 @@ export function CitationRef({
             </span>
           )}
           <span className="citation-popover-url">{url}</span>
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="citation-popover-open"
-          >
+          <a href={url} target="_blank" rel="noopener noreferrer" className="citation-popover-open">
             Open source — {domainOf(url)} ↗
           </a>
         </span>

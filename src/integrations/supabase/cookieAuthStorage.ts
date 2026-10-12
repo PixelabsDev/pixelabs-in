@@ -16,21 +16,21 @@ const CHUNK_SIZE = 3184; // keeps name + value + attributes under the 4KB cookie
 const MAX_CHUNKS = 20;
 
 function isHttps(): boolean {
-  return typeof location !== 'undefined' && location.protocol === 'https:';
+  return typeof location !== "undefined" && location.protocol === "https:";
 }
 
 function cookieName(key: string, chunkIndex?: number): string {
-  const prefix = isHttps() ? '__Host-' : '';
+  const prefix = isHttps() ? "__Host-" : "";
   return chunkIndex === undefined ? `${prefix}${key}` : `${prefix}${key}.${chunkIndex}`;
 }
 
 function parseCookies(): Map<string, string> {
   const map = new Map<string, string>();
-  if (typeof document === 'undefined') return map;
+  if (typeof document === "undefined") return map;
   const raw = document.cookie;
   if (!raw) return map;
-  for (const part of raw.split(';')) {
-    const idx = part.indexOf('=');
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
     if (idx <= 0) continue;
     const name = part.slice(0, idx).trim();
     if (name) map.set(name, part.slice(idx + 1).trim());
@@ -39,9 +39,9 @@ function parseCookies(): Map<string, string> {
 }
 
 function setCookie(name: string, value: string): void {
-  const attrs = ['Path=/', 'SameSite=Lax', `Max-Age=${60 * 60 * 24 * 365}`];
-  if (isHttps()) attrs.push('Secure');
-  document.cookie = `${name}=${value}; ${attrs.join('; ')}`;
+  const attrs = ["Path=/", "SameSite=Lax", `Max-Age=${60 * 60 * 24 * 365}`];
+  if (isHttps()) attrs.push("Secure");
+  document.cookie = `${name}=${value}; ${attrs.join("; ")}`;
 }
 
 function expireCookie(name: string): void {
@@ -50,9 +50,9 @@ function expireCookie(name: string): void {
   // Secure attribute every sweep/expiry silently no-oped, so stale
   // session chunks survived sign-out forever and later corrupted
   // reassembly ("signed out but auth cookies present").
-  const attrs = ['Path=/', 'SameSite=Lax', 'Max-Age=0'];
-  if (isHttps()) attrs.push('Secure');
-  document.cookie = `${name}=; ${attrs.join('; ')}`;
+  const attrs = ["Path=/", "SameSite=Lax", "Max-Age=0"];
+  if (isHttps()) attrs.push("Secure");
+  document.cookie = `${name}=; ${attrs.join("; ")}`;
 }
 
 function readValue(cookies: Map<string, string>, key: string): string | null {
@@ -68,7 +68,10 @@ function readValue(cookies: Map<string, string>, key: string): string | null {
     }
   }
   const encoded = chunks.length
-    ? chunks.sort((a, b) => a[0] - b[0]).map((c) => c[1]).join('')
+    ? chunks
+        .sort((a, b) => a[0] - b[0])
+        .map((c) => c[1])
+        .join("")
     : single;
   if (encoded === null) return null;
   try {
@@ -93,7 +96,7 @@ function writeValue(key: string, value: string): boolean {
     return true;
   }
   if (chunks > MAX_CHUNKS) {
-    console.error('[cookieAuthStorage] session too large for cookies; not persisting');
+    console.error("[cookieAuthStorage] session too large for cookies; not persisting");
     return false;
   }
   for (let i = 0; i < chunks; i++) {
@@ -122,7 +125,7 @@ export function cookieAuthStorage() {
       return value;
     },
     setItem: async (key: string, value: string): Promise<void> => {
-      if (value === '') {
+      if (value === "") {
         sweepCookies(key);
         return;
       }
@@ -134,7 +137,7 @@ export function cookieAuthStorage() {
       if (readValue(parseCookies(), key) !== value) {
         writeValue(key, value);
         if (readValue(parseCookies(), key) !== value) {
-          console.warn('[cookieAuthStorage] session cookie verification failed after retry');
+          console.warn("[cookieAuthStorage] session cookie verification failed after retry");
         }
       }
     },

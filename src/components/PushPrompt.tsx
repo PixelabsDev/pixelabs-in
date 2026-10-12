@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bell, BellOff, X } from "lucide-react";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/useAuth";
 import {
@@ -39,8 +40,8 @@ export function PushPrompt() {
         toast.error(res.reason ?? "Could not enable notifications");
         setVisible(false);
       }
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not enable notifications");
+    } catch (e: unknown) {
+      toast.error(errorMessage(e, "Could not enable notifications"));
     } finally {
       setBusy(false);
     }
@@ -118,8 +119,8 @@ export function PushToggle() {
           toast.error(res.reason ?? "Could not enable notifications");
         }
       }
-    } catch (e: any) {
-      toast.error(e?.message ?? "Something went wrong");
+    } catch (e: unknown) {
+      toast.error(errorMessage(e, "Something went wrong"));
     } finally {
       setBusy(false);
     }
@@ -128,7 +129,11 @@ export function PushToggle() {
   return (
     <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center gap-3">
-        {enabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4 text-muted-foreground" />}
+        {enabled ? (
+          <Bell className="h-4 w-4" />
+        ) : (
+          <BellOff className="h-4 w-4 text-muted-foreground" />
+        )}
         <div>
           <p className="text-sm font-medium">Push notifications</p>
           <p className="text-xs text-muted-foreground">

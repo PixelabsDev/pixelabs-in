@@ -70,7 +70,6 @@ export function FollowButton({
           : raw || "Couldn't update follow",
       );
     },
-
   });
 
   if (!me || me === userId) return null;

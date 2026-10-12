@@ -18,7 +18,15 @@ interface Props {
   shareUrl: string;
 }
 
-export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, repostCount = 0, shareUrl }: Props) {
+export function FeedActions({
+  target,
+  id,
+  replyTo,
+  likeCount = 0,
+  replyCount,
+  repostCount = 0,
+  shareUrl,
+}: Props) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const col = target === "note" ? "note_id" : "post_id";
@@ -36,14 +44,21 @@ export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, re
 
   useEffect(() => {
     if (!user) {
-      setLiked(false); setReposted(false); setSaved(false);
+      setLiked(false);
+      setReposted(false);
+      setSaved(false);
       return;
     }
     let cancelled = false;
     (async () => {
       const [likeRes, repostRes, bookmarkRes] = await Promise.all([
         target === "note"
-          ? supabase.from("note_likes").select("note_id").eq("note_id", id).eq("user_id", user.id).maybeSingle()
+          ? supabase
+              .from("note_likes")
+              .select("note_id")
+              .eq("note_id", id)
+              .eq("user_id", user.id)
+              .maybeSingle()
           : Promise.resolve({ data: null }),
         supabase.from("reposts").select("id").eq(col, id).eq("user_id", user.id).maybeSingle(),
         supabase.from("bookmarks").select("id").eq(col, id).eq("user_id", user.id).maybeSingle(),
@@ -53,8 +68,10 @@ export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, re
       setReposted(!!repostRes.data);
       setSaved(!!bookmarkRes.data);
     })();
-    return () => { cancelled = true; };
-  }, [id, user?.id, target, col]);
+    return () => {
+      cancelled = true;
+    };
+  }, [id, user, target, col]);
 
   function requireAuth() {
     if (user) return true;
@@ -65,28 +82,40 @@ export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, re
   async function toggleLike() {
     if (!requireAuth() || target !== "note" || !user) return;
     if (liked) {
-      setLiked(false); setLikes((n) => Math.max(0, n - 1));
+      setLiked(false);
+      setLikes((n) => Math.max(0, n - 1));
       await supabase.from("note_likes").delete().eq("note_id", id).eq("user_id", user.id);
     } else {
-      setLiked(true); setLikes((n) => n + 1);
+      setLiked(true);
+      setLikes((n) => n + 1);
       const { error } = await supabase.from("note_likes").insert({ note_id: id, user_id: user.id });
-      if (error) { setLiked(false); setLikes((n) => Math.max(0, n - 1)); toast.error(error.message); }
-      else void notifyNoteLike({ data: { noteId: id } }).catch(() => undefined);
+      if (error) {
+        setLiked(false);
+        setLikes((n) => Math.max(0, n - 1));
+        toast.error(error.message);
+      } else void notifyNoteLike({ data: { noteId: id } }).catch(() => undefined);
     }
   }
 
   async function toggleRepost() {
     if (!requireAuth() || !user) return;
     if (reposted) {
-      setReposted(false); setReposts((n) => Math.max(0, n - 1));
+      setReposted(false);
+      setReposts((n) => Math.max(0, n - 1));
       await supabase.from("reposts").delete().eq(col, id).eq("user_id", user.id);
     } else {
-      setReposted(true); setReposts((n) => n + 1);
-      const { error } = await supabase.from("reposts").insert(
-        target === "note" ? { note_id: id, user_id: user.id } : { post_id: id, user_id: user.id },
-      );
-      if (error) { setReposted(false); setReposts((n) => Math.max(0, n - 1)); toast.error(error.message); }
-      else toast.success("Reposted.");
+      setReposted(true);
+      setReposts((n) => n + 1);
+      const { error } = await supabase
+        .from("reposts")
+        .insert(
+          target === "note" ? { note_id: id, user_id: user.id } : { post_id: id, user_id: user.id },
+        );
+      if (error) {
+        setReposted(false);
+        setReposts((n) => Math.max(0, n - 1));
+        toast.error(error.message);
+      } else toast.success("Reposted.");
     }
   }
 
@@ -97,11 +126,15 @@ export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, re
       await supabase.from("bookmarks").delete().eq(col, id).eq("user_id", user.id);
     } else {
       setSaved(true);
-      const { error } = await supabase.from("bookmarks").insert(
-        target === "note" ? { note_id: id, user_id: user.id } : { post_id: id, user_id: user.id },
-      );
-      if (error) { setSaved(false); toast.error(error.message); }
-      else toast.success("Saved to bookmarks.");
+      const { error } = await supabase
+        .from("bookmarks")
+        .insert(
+          target === "note" ? { note_id: id, user_id: user.id } : { post_id: id, user_id: user.id },
+        );
+      if (error) {
+        setSaved(false);
+        toast.error(error.message);
+      } else toast.success("Saved to bookmarks.");
     }
   }
 
@@ -109,29 +142,58 @@ export function FeedActions({ target, id, replyTo, likeCount = 0, replyCount, re
     const url = `${window.location.origin}${shareUrl}`;
     try {
       if (navigator.share) await navigator.share({ url });
-      else { await navigator.clipboard.writeText(url); toast.success("Link copied."); }
-    } catch { /* dismissed */ }
+      else {
+        await navigator.clipboard.writeText(url);
+        toast.success("Link copied.");
+      }
+    } catch {
+      /* dismissed */
+    }
   }
 
-  const base = "flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted";
+  const base =
+    "flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted";
 
   return (
     <div className="mt-3 flex items-center gap-1">
       {target === "note" && (
-        <button type="button" onClick={toggleLike} className={cn(base, liked && "text-primary")} aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"}>
+        <button
+          type="button"
+          onClick={toggleLike}
+          className={cn(base, liked && "text-primary")}
+          aria-pressed={liked}
+          aria-label={liked ? "Unlike" : "Like"}
+        >
           <Heart className={cn("h-4 w-4", liked && "fill-current")} />
           {likes > 0 && likes}
         </button>
       )}
-      <Link to={replyTo.to} params={replyTo.params} className={base} aria-label={`Reply (${replyCount})`}>
+      <Link
+        to={replyTo.to}
+        params={replyTo.params}
+        className={base}
+        aria-label={`Reply (${replyCount})`}
+      >
         <MessageCircle className="h-4 w-4" />
         {replyCount > 0 && replyCount}
       </Link>
-      <button type="button" onClick={toggleRepost} className={cn(base, reposted && "text-primary")} aria-pressed={reposted} aria-label={reposted ? "Undo repost" : "Repost"}>
+      <button
+        type="button"
+        onClick={toggleRepost}
+        className={cn(base, reposted && "text-primary")}
+        aria-pressed={reposted}
+        aria-label={reposted ? "Undo repost" : "Repost"}
+      >
         <Repeat2 className="h-4 w-4" />
         {reposts > 0 && reposts}
       </button>
-      <button type="button" onClick={toggleBookmark} className={cn(base, saved && "text-primary")} aria-pressed={saved} aria-label={saved ? "Remove bookmark" : "Bookmark"}>
+      <button
+        type="button"
+        onClick={toggleBookmark}
+        className={cn(base, saved && "text-primary")}
+        aria-pressed={saved}
+        aria-label={saved ? "Remove bookmark" : "Bookmark"}
+      >
         <Bookmark className={cn("h-4 w-4", saved && "fill-current")} />
       </button>
       <button type="button" onClick={share} className={cn(base, "ml-auto")} aria-label="Share">

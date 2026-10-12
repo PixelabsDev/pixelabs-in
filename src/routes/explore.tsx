@@ -15,7 +15,11 @@ export const Route = createFileRoute("/explore")({
   head: () => ({
     meta: [
       { title: "Explore — Pixelabs.in" },
-      { name: "description", content: "Browse trending topics, discover new writers, and search posts and articles on Pixelabs.in." },
+      {
+        name: "description",
+        content:
+          "Browse trending topics, discover new writers, and search posts and articles on Pixelabs.in.",
+      },
       { property: "og:title", content: "Explore — Pixelabs.in" },
       { property: "og:description", content: "Trending topics, new writers, and fresh stories." },
       { property: "og:url", content: "https://www.pixelabs.in/explore" },
@@ -64,7 +68,9 @@ function ExplorePage() {
             search={{ topic: undefined }}
             className={cn(
               "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-              !topic ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
+              !topic
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-card hover:bg-muted",
             )}
           >
             All topics
@@ -76,7 +82,9 @@ function ExplorePage() {
               search={{ topic: c.slug }}
               className={cn(
                 "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                topic === c.slug ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
+                topic === c.slug
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-card hover:bg-muted",
               )}
             >
               {c.name}
@@ -91,15 +99,18 @@ function ExplorePage() {
       </header>
 
       <div className="space-y-3">
-        {feed.isPending && [0, 1, 2].map((i) => (
-          <div key={i} className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
-        ))}
+        {feed.isPending &&
+          [0, 1, 2].map((i) => (
+            <div key={i} className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
+          ))}
         {!feed.isPending && items.length === 0 && (
           <p className="rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
             Nothing matches that search yet.
           </p>
         )}
-        {items.map((item) => <FeedCard key={`${item.kind}-${item.id}`} item={item} />)}
+        {items.map((item) => (
+          <FeedCard key={`${item.kind}-${item.id}`} item={item} />
+        ))}
       </div>
     </AppShell>
   );

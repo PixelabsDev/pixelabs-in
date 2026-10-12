@@ -1,9 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function sendEmailViaInternalRoute(args: { templateName: string; recipientEmail: string; idempotencyKey?: string; templateData?: Record<string, unknown> }): Promise<{ ok: boolean; error?: string }> {
+async function sendEmailViaInternalRoute(args: {
+  templateName: string;
+  recipientEmail: string;
+  idempotencyKey?: string;
+  templateData?: Record<string, unknown>;
+}): Promise<{ ok: boolean; error?: string }> {
   try {
     const req = getRequest();
     const reqUrl = new URL(req.url);
@@ -19,12 +26,10 @@ async function sendEmailViaInternalRoute(args: { templateName: string; recipient
       return { ok: false, error: `email_send_failed_${res.status}:${text.slice(0, 200)}` };
     }
     return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message ?? "email_send_threw" };
+  } catch (e: unknown) {
+    return { ok: false, error: e instanceof Error ? e.message : "email_send_threw" };
   }
 }
-
-
 
 const SANCTION_LABELS: Record<string, string> = {
   temp_ban: "Temporary ban",
@@ -59,16 +64,20 @@ async function notifySanction(
         sanctionLabel: label,
         reason: opts.reason ?? "",
         expiresAt: opts.expiresAt
-          ? new Date(opts.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+          ? new Date(opts.expiresAt).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })
           : "",
       },
     });
-  } catch (e: any) {
-    return { ok: false, error: e?.message ?? "notify_failed" };
+  } catch (e: unknown) {
+    return { ok: false, error: e instanceof Error ? e.message : "notify_failed" };
   }
 }
 
-async function assertAdmin(ctx: { supabase: any; userId: string }) {
+async function assertAdmin(ctx: { supabase: SupabaseClient<Database>; userId: string }) {
   const { data, error } = await ctx.supabase
     .from("user_roles")
     .select("role")
@@ -102,9 +111,15 @@ export const adminOverview = createServerFn({ method: "GET" })
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [tickets, reports, sanctions, posts] = await Promise.all([
-      supabaseAdmin.from("support_tickets").select("status", { count: "exact", head: true }).neq("status", "resolved"),
+      supabaseAdmin
+        .from("support_tickets")
+        .select("status", { count: "exact", head: true })
+        .neq("status", "resolved"),
       supabaseAdmin.from("reports").select("id", { count: "exact", head: true }),
-      supabaseAdmin.from("user_sanctions").select("id", { count: "exact", head: true }).is("lifted_at", null),
+      supabaseAdmin
+        .from("user_sanctions")
+        .select("id", { count: "exact", head: true })
+        .is("lifted_at", null),
       supabaseAdmin.from("posts").select("id", { count: "exact", head: true }),
     ]);
     return {
@@ -149,11 +164,15 @@ export const adminGetTicket = createServerFn({ method: "GET" })
 
 export const adminReplyToTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    ticketId: z.string().uuid(),
-    body: z.string().trim().min(1).max(5000),
-    sendEmail: z.boolean().optional(),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        ticketId: z.string().uuid(),
+        body: z.string().trim().min(1).max(5000),
+        sendEmail: z.boolean().optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { error } = await context.supabase.from("support_ticket_replies").insert({
@@ -227,20 +246,29 @@ export const adminSendCustomEmail = createServerFn({ method: "POST" })
         senderName: "Pixelabs team",
       },
     });
-    await logAction(context.userId, "admin_email_sent", "email", null, `to:${data.recipientEmail}|subject:${data.subject}`);
+    await logAction(
+      context.userId,
+      "admin_email_sent",
+      "email",
+      null,
+      `to:${data.recipientEmail}|subject:${data.subject}`,
+    );
     if (!result.ok) {
       throw new Error(result.error ?? "Failed to send email");
     }
     return { ok: true };
   });
 
-
 export const adminSetTicketStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    ticketId: z.string().uuid(),
-    status: z.enum(["open", "awaiting_user", "resolved"]),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        ticketId: z.string().uuid(),
+        status: z.enum(["open", "awaiting_user", "resolved"]),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { error } = await context.supabase
@@ -267,10 +295,14 @@ export const listAllReports = createServerFn({ method: "GET" })
 
 export const adminResolveReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    reportId: z.string().uuid(),
-    status: z.string().min(1).max(50),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        reportId: z.string().uuid(),
+        status: z.string().min(1).max(50),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { error } = await context.supabase
@@ -315,17 +347,22 @@ export const listAllUsers = createServerFn({ method: "GET" })
 
 export const adminSanctionUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    userId: z.string().uuid(),
-    type: z.enum(["temp_ban", "perm_ban", "age_restrict", "warning"]),
-    reason: z.string().max(2000).optional(),
-    expiresInDays: z.number().int().positive().max(3650).optional(),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        type: z.enum(["temp_ban", "perm_ban", "age_restrict", "warning"]),
+        reason: z.string().max(2000).optional(),
+        expiresInDays: z.number().int().positive().max(3650).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const expires_at = data.type === "temp_ban" && data.expiresInDays
-      ? new Date(Date.now() + data.expiresInDays * 86400000).toISOString()
-      : null;
+    const expires_at =
+      data.type === "temp_ban" && data.expiresInDays
+        ? new Date(Date.now() + data.expiresInDays * 86400000).toISOString()
+        : null;
     const { error } = await context.supabase.from("user_sanctions").insert({
       user_id: data.userId,
       type: data.type,
@@ -341,7 +378,13 @@ export const adminSanctionUser = createServerFn({ method: "POST" })
         .update({ age_restricted: true })
         .eq("id", data.userId);
     }
-    await logAction(context.userId, `sanction_${data.type}`, "user", data.userId, data.reason ?? null);
+    await logAction(
+      context.userId,
+      `sanction_${data.type}`,
+      "user",
+      data.userId,
+      data.reason ?? null,
+    );
 
     const mail = await notifySanction(data.userId, "applied", {
       type: data.type,
@@ -396,10 +439,14 @@ export const listAllPostsForMod = createServerFn({ method: "GET" })
 
 export const adminDeletePost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    postId: z.string().uuid(),
-    reason: z.string().max(2000).optional(),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        postId: z.string().uuid(),
+        reason: z.string().max(2000).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { error } = await context.supabase.from("posts").delete().eq("id", data.postId);
@@ -419,11 +466,15 @@ export const adminDeletePost = createServerFn({ method: "POST" })
  */
 export const adminSetPostVisibility = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    postId: z.string().uuid(),
-    isPrivate: z.boolean(),
-    reason: z.string().max(2000).optional(),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        postId: z.string().uuid(),
+        isPrivate: z.boolean(),
+        reason: z.string().max(2000).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -457,10 +508,14 @@ export const listAllNotesForMod = createServerFn({ method: "GET" })
 
 export const adminDeleteNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    noteId: z.string().uuid(),
-    reason: z.string().max(2000).optional(),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        noteId: z.string().uuid(),
+        reason: z.string().max(2000).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { error } = await context.supabase.from("notes").delete().eq("id", data.noteId);

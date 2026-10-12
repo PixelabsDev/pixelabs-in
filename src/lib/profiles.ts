@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import type { ArticleItem, FeedAuthor, FeedItem, NoteItem } from "@/lib/feed";
 import { readingMinutes } from "@/lib/feed";
 import { pgLikePattern } from "@/lib/pg-filter";
@@ -20,8 +21,14 @@ export async function fetchProfileByUsername(username: string): Promise<PublicPr
 
 export async function fetchFollowCounts(userId: string) {
   const [followers, following] = await Promise.all([
-    supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", userId),
-    supabase.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", userId),
+    supabase
+      .from("follows")
+      .select("follower_id", { count: "exact", head: true })
+      .eq("following_id", userId),
+    supabase
+      .from("follows")
+      .select("following_id", { count: "exact", head: true })
+      .eq("follower_id", userId),
   ]);
   return { followers: followers.count ?? 0, following: following.count ?? 0 };
 }
@@ -75,7 +82,12 @@ async function decorateNotes(rows: NoteItem[]) {
   return rows;
 }
 
-function mapNote(r: Record<string, never> | any, author: FeedAuthor | null): NoteItem {
+type ProfileNoteRow = Pick<
+  Database["public"]["Tables"]["notes"]["Row"],
+  "id" | "created_at" | "author_id" | "body" | "image_urls" | "is_private"
+> & { category?: { name: string; slug: string } | null };
+
+function mapNote(r: ProfileNoteRow, author: FeedAuthor | null): NoteItem {
   return {
     kind: "note",
     id: r.id,
@@ -99,7 +111,9 @@ export async function fetchUserNotes(
 ): Promise<FeedItem[]> {
   let q = supabase
     .from("notes")
-    .select("id, body, image_urls, created_at, author_id, is_private, parent_id, category:categories(name, slug)")
+    .select(
+      "id, body, image_urls, created_at, author_id, is_private, parent_id, category:categories(name, slug)",
+    )
     .eq("author_id", userId)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -112,10 +126,15 @@ export async function fetchUserNotes(
   return decorateNotes(rows);
 }
 
-export async function fetchUserArticles(userId: string, viewerId: string | null): Promise<FeedItem[]> {
+export async function fetchUserArticles(
+  userId: string,
+  viewerId: string | null,
+): Promise<FeedItem[]> {
   let q = supabase
     .from("posts")
-    .select("id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)")
+    .select(
+      "id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)",
+    )
     .eq("author_id", userId)
     .eq("published", true)
     .order("published_at", { ascending: false })
@@ -155,7 +174,10 @@ export interface SearchResults {
   items: FeedItem[];
 }
 
-export async function searchEverything(term: string, viewerId: string | null): Promise<SearchResults> {
+export async function searchEverything(
+  term: string,
+  viewerId: string | null,
+): Promise<SearchResults> {
   const q = term.trim();
   if (!q) return { people: [], items: [] };
   const like = `%${q}%`;
@@ -169,7 +191,9 @@ export async function searchEverything(term: string, viewerId: string | null): P
       .limit(8),
     supabase
       .from("notes")
-      .select("id, body, image_urls, created_at, author_id, is_private, category:categories(name, slug)")
+      .select(
+        "id, body, image_urls, created_at, author_id, is_private, category:categories(name, slug)",
+      )
       .eq("is_private", false)
       .is("parent_id", null)
       .ilike("body", like)
@@ -177,7 +201,9 @@ export async function searchEverything(term: string, viewerId: string | null): P
       .limit(20),
     supabase
       .from("posts")
-      .select("id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)")
+      .select(
+        "id, slug, title, excerpt, content, cover_image_url, published_at, created_at, author_id, is_private, category:categories(name, slug)",
+      )
       .eq("published", true)
       .eq("is_private", false)
       .or(`title.ilike.${safeLike},excerpt.ilike.${safeLike}`)
@@ -241,7 +267,8 @@ export async function findPeople(term: string): Promise<FeedAuthor[]> {
   const rows = (data ?? []) as FeedAuthor[];
   const lower = raw.toLowerCase();
   return rows.sort((a, b) => {
-    const score = (p: FeedAuthor) => (p.username?.toLowerCase() === lower ? 0 : p.username?.toLowerCase().startsWith(lower) ? 1 : 2);
+    const score = (p: FeedAuthor) =>
+      p.username?.toLowerCase() === lower ? 0 : p.username?.toLowerCase().startsWith(lower) ? 1 : 2;
     return score(a) - score(b);
   });
 }
