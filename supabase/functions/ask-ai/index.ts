@@ -15,22 +15,25 @@ const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const HOURLY_LIMIT = 30;
 const ALLOWED_ORIGINS = new Set(["https://web.pixelabs.in", "https://pixelabs.in"]);
 
-// Request-scoped CORS headers (only allowed app origins are echoed).
-let CORS: Record<string, string> = {
-  "Access-Control-Allow-Origin": "https://web.pixelabs.in",
+// CORS headers are built per request. They must NOT sit in a module-level
+// object: one isolate serves concurrent requests, so a shared mutable value
+// lets one request's origin leak into another request's response headers.
+const CORS_BASE: Record<string, string> = {
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 };
 
-function resolveCors(req: Request) {
+function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
-  if (ALLOWED_ORIGINS.has(origin)) {
-    CORS = { ...CORS, "Access-Control-Allow-Origin": origin };
-  } else {
-    CORS = { ...CORS, "Access-Control-Allow-Origin": "https://web.pixelabs.in" };
-  }
+  return {
+    ...CORS_BASE,
+    // Only the app's own origins are ever echoed back.
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin)
+      ? origin
+      : "https://web.pixelabs.in",
+  };
 }
 
 // Verify a real signed-in user via their Supabase access token.
@@ -119,13 +122,15 @@ NOT CURRENTLY AVAILABLE (be honest if asked): group chats, voice/video calls, vo
 ANSWERING RULES:
 - Use the SITE KNOWLEDGE above to tell users exactly where things are and how to do them.
 - If you are NOT SURE whether the site has a feature, say you're not certain and suggest raising a ticket to confirm.
-- For anything needing team action (account problems, bugs, abuse, data deletion, feature requests), tell the user to tap the "Raise a ticket" button below the chat.`;
+- For anything needing team action (account problems, bugs, abuse, data deletion, feature requests), tell the user to tap the "Raise a ticket" button below the chat.
+
+CODE FORMATTING (very important): whenever your answer includes code of any kind - HTML, CSS, JavaScript, shell commands, config, SQL, anything technical - ALWAYS put it inside a fenced markdown code block with a language tag, for example three backticks followed by "html" (or "bash", "js", "css", "json" and so on) before the code, and three backticks after it. Never write code as plain text lines - users rely on the code block and its Copy button.`;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS,
+      ...corsHeaders(req),
       "Content-Type": "application/json; charset=utf-8",
       "Connection": "keep-alive",
     },
@@ -133,10 +138,9 @@ function json(body: unknown, status = 200) {
 }
 
 Deno.serve(async (req) => {
-  resolveCors(req);
   // Browser CORS preflight — must be answered with the CORS headers themselves.
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS });
+    return new Response("ok", { headers: corsHeaders(req) });
   }
 
   if (req.method !== "POST") {
