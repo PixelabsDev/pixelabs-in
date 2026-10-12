@@ -36,7 +36,7 @@ export function Header() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-9 lg:hidden"
+              className="h-9 w-9 md:hidden"
               aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
@@ -91,7 +91,7 @@ export function Header() {
         <div className="flex-1" />
 
         {/* Desktop auth buttons */}
-        <div className="hidden items-center gap-1 lg:flex">
+        <div className="hidden items-center gap-1 md:flex">
           {user ? (
             <>
               <Button variant="ghost" size="sm" asChild>
@@ -122,7 +122,7 @@ export function Header() {
         </div>
 
         {/* Mobile auth (compact) */}
-        <div className="flex items-center gap-1 lg:hidden">
+        <div className="flex items-center gap-1 md:hidden">
           {user ? (
             <>
               <Button variant="ghost" size="icon" className="h-9 w-9" asChild>
@@ -151,7 +151,7 @@ export function Header() {
         </div>
 
         {/* Desktop theme toggle */}
-        <div className="hidden lg:block">
+        <div className="hidden md:block">
           <ThemeToggle />
         </div>
       </div>

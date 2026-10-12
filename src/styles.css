@@ -132,8 +132,8 @@ body {
   }
 }
 
-/* Desktop: hide mobile bottom nav (belt-and-suspenders with lg:hidden) */
-@media (min-width: 1024px) {
+/* Tablet and desktop layouts use the side navigation instead of the mobile bar. */
+@media (min-width: 48rem) {
   nav[aria-label="Mobile navigation"] {
     display: none !important;
   }
