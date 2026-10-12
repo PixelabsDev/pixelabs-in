@@ -77,7 +77,7 @@ async function underRateLimit(user: string, fn: string): Promise<boolean> {
   }
 }
 
-function json(body: unknown, status = 200) {
+function json(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -93,25 +93,27 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsHeaders(req) });
   }
   if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, 405);
+    return json(req, { error: "Method not allowed" }, 405);
   }
 
   const user = await requireUser(req);
   if (!user) {
-    return json({ error: "Please sign in to use this feature." }, 401);
+    return json(req, { error: "Please sign in to use this feature." }, 401);
   }
   if (!(await underRateLimit(user, "sarvam-stt"))) {
     return json(
+      req,
       { error: "You have sent too many requests this hour. Please try again later." },
       429,
     );
   }
   const declaredBytes = Number(req.headers.get("content-length") ?? 0);
   if (declaredBytes > 15 * 1024 * 1024) {
-    return json({ error: "Audio file is too large (max 15 MB)." }, 413);
+    return json(req, { error: "Audio file is too large (max 15 MB)." }, 413);
   }
   if (!SARVAM_API_KEY) {
     return json(
+      req,
       {
         error:
           "Voice input is not configured yet (missing SARVAM_API_KEY secret). Please raise a ticket so the team knows.",
@@ -124,7 +126,7 @@ Deno.serve(async (req) => {
     const form = await req.formData();
     const file = form.get("file");
     if (!file || typeof file === "string") {
-      return json({ error: "No audio file provided" }, 400);
+      return json(req, { error: "No audio file provided" }, 400);
     }
 
     const forward = new FormData();
@@ -143,6 +145,7 @@ Deno.serve(async (req) => {
       const detail = JSON.stringify(data)?.slice(0, 300) ?? "";
       console.error(`sarvam-stt ${res.status}: ${detail}`);
       return json(
+        req,
         {
           error: `Speech-to-text failed (${res.status}). Please try again in a moment, or type your question.`,
         },
@@ -150,13 +153,14 @@ Deno.serve(async (req) => {
       );
     }
 
-    return json({
+    return json(req, {
       transcript: typeof data?.transcript === "string" ? data.transcript : "",
       language_code: data?.language_code ?? null,
     });
   } catch (err) {
     console.error("sarvam-stt error:", err);
     return json(
+      req,
       {
         error: `Speech-to-text error: ${err instanceof Error ? err.message : "network error"}`,
       },

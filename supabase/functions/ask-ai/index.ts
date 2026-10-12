@@ -120,7 +120,7 @@ ANSWERING RULES:
 
 CODE FORMATTING (very important): whenever your answer includes code of any kind - HTML, CSS, JavaScript, shell commands, config, SQL, anything technical - ALWAYS put it inside a fenced markdown code block with a language tag, for example three backticks followed by "html" (or "bash", "js", "css", "json" and so on) before the code, and three backticks after it. Never write code as plain text lines - users rely on the code block and its Copy button.`;
 
-function json(body: unknown, status = 200) {
+function json(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -138,21 +138,23 @@ Deno.serve(async (req) => {
   }
 
   if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, 405);
+    return json(req, { error: "Method not allowed" }, 405);
   }
 
   const user = await requireUser(req);
   if (!user) {
-    return json({ error: "Please sign in to use this feature." }, 401);
+    return json(req, { error: "Please sign in to use this feature." }, 401);
   }
   if (!(await underRateLimit(user, "ask-ai"))) {
     return json(
+      req,
       { error: "You have sent too many requests this hour. Please try again later." },
       429,
     );
   }
   if (!GROQ_API_KEY) {
     return json(
+      req,
       {
         error:
           "Ask AI is not configured yet (missing GROQ_API_KEY secret). Please raise a support ticket instead — the team will help you.",
@@ -165,7 +167,7 @@ Deno.serve(async (req) => {
   try {
     payload = await req.json();
   } catch {
-    return json({ error: "Invalid JSON body" }, 400);
+    return json(req, { error: "Invalid JSON body" }, 400);
   }
 
   const raw = Array.isArray(payload?.messages) ? payload!.messages : [];
@@ -179,7 +181,7 @@ Deno.serve(async (req) => {
     clean.push({ role, content });
   }
   if (clean.length === 0 || clean[clean.length - 1].role !== "user") {
-    return json({ error: "No user message provided" }, 400);
+    return json(req, { error: "No user message provided" }, 400);
   }
 
   let lastDetail = "unknown error";
@@ -215,6 +217,7 @@ Deno.serve(async (req) => {
           continue;
         }
         return json(
+          req,
           {
             error:
               `The AI service rejected the request (Groq: ${lastDetail}). ` +
@@ -227,9 +230,9 @@ Deno.serve(async (req) => {
       const data = await res.json();
       const answer = data?.choices?.[0]?.message?.content?.trim();
       if (!answer) {
-        return json({ error: "Empty response from AI. Please try again." }, 502);
+        return json(req, { error: "Empty response from AI. Please try again." }, 502);
       }
-      return json({ answer });
+      return json(req, { answer });
     } catch (err) {
       console.error(`ask-ai error (${model}):`, err);
       lastDetail = err instanceof Error ? err.message : "network error";
@@ -237,6 +240,7 @@ Deno.serve(async (req) => {
   }
 
   return json(
+    req,
     {
       error:
         `The AI service is having trouble right now (${lastDetail}). ` +

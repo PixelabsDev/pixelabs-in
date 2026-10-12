@@ -79,7 +79,7 @@ async function underRateLimit(user: string, fn: string): Promise<boolean> {
 
 const MAX_CHARS = 2400; // bulbul:v3 limit is 2500
 
-function json(body: unknown, status = 200) {
+function json(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -108,21 +108,23 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsHeaders(req) });
   }
   if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, 405);
+    return json(req, { error: "Method not allowed" }, 405);
   }
 
   const user = await requireUser(req);
   if (!user) {
-    return json({ error: "Please sign in to use this feature." }, 401);
+    return json(req, { error: "Please sign in to use this feature." }, 401);
   }
   if (!(await underRateLimit(user, "sarvam-tts"))) {
     return json(
+      req,
       { error: "You have sent too many requests this hour. Please try again later." },
       429,
     );
   }
   if (!SARVAM_API_KEY) {
     return json(
+      req,
       {
         error:
           "Voice replies are not configured yet (missing SARVAM_API_KEY secret). Please raise a ticket so the team knows.",
@@ -135,12 +137,12 @@ Deno.serve(async (req) => {
   try {
     payload = await req.json();
   } catch {
-    return json({ error: "Invalid JSON body" }, 400);
+    return json(req, { error: "Invalid JSON body" }, 400);
   }
 
   const text = typeof payload?.text === "string" ? payload.text.trim() : "";
   if (!text) {
-    return json({ error: "No text provided" }, 400);
+    return json(req, { error: "No text provided" }, 400);
   }
 
   const language =
@@ -169,6 +171,7 @@ Deno.serve(async (req) => {
       const detail = JSON.stringify(data)?.slice(0, 300) ?? "";
       console.error(`sarvam-tts ${res.status}: ${detail}`);
       return json(
+        req,
         {
           error: `Text-to-speech failed (${res.status}). You can still read the reply as text.`,
         },
@@ -176,10 +179,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    return json({ audio: data.audios[0], language_code: language });
+    return json(req, { audio: data.audios[0], language_code: language });
   } catch (err) {
     console.error("sarvam-tts error:", err);
     return json(
+      req,
       {
         error: `Text-to-speech error: ${err instanceof Error ? err.message : "network error"}`,
       },
