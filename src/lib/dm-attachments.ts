@@ -24,11 +24,12 @@ export function attachmentKind(mime: string, fileName: string): DMAttachment["ki
 export async function uploadEncryptedAttachment(
   file: File,
   partnerKey: PublicJwk,
-  recipientId: string,
+  accountId: string,
 ): Promise<DMAttachment> {
   if (file.size > MAX_DM_FILE_BYTES) throw new Error("File is too large (max 50 MB).");
 
   const { blob, iv } = await encryptBytesForPeer(
+    accountId,
     partnerKey as JsonWebKey,
     await file.arrayBuffer(),
   );
@@ -41,7 +42,7 @@ export async function uploadEncryptedAttachment(
   });
   const path = `storage:${id}`;
 
-  const sealedName = await encryptForPeer(partnerKey as JsonWebKey, file.name);
+  const sealedName = await encryptForPeer(accountId, partnerKey as JsonWebKey, file.name);
 
   return {
     path,
@@ -58,8 +59,9 @@ export async function uploadEncryptedAttachment(
  * Returns the decrypted Blob ready for display or download.
  */
 export async function downloadEncryptedAttachment(
+  accountId: string,
   attachment: DMAttachment,
-  partnerKey: PublicJwk,
+  partnerKey: PublicJwk | null,
 ): Promise<Blob> {
   const storagePath = attachment.path.startsWith("storage:")
     ? attachment.path.slice(8)
@@ -67,11 +69,13 @@ export async function downloadEncryptedAttachment(
 
   const encryptedBlob = await downloadMedia(storagePath);
   const decrypted = await decryptBytesFromPeer(
-    partnerKey as JsonWebKey,
+    accountId,
+    partnerKey as JsonWebKey | null,
     await encryptedBlob.arrayBuffer(),
     attachment.iv,
   );
-  if (!decrypted) throw new Error("Decryption failed — key mismatch");
+  if (!decrypted)
+    throw new Error("This attachment cannot be decrypted with the keys available on this device.");
   return new Blob([decrypted], { type: attachment.mime });
 }
 
@@ -79,9 +83,13 @@ export async function downloadEncryptedAttachment(
  * Decrypts the attachment filename (sealed with the peer's public key).
  */
 export async function decryptAttachmentName(
+  accountId: string,
   sealedName: string,
-  partnerKey: PublicJwk,
+  partnerKey: PublicJwk | null,
 ): Promise<string> {
   const [ciphertext, iv] = sealedName.split(".");
-  return (await decryptFromPeer(partnerKey as JsonWebKey, ciphertext, iv)) ?? "attachment";
+  return (
+    (await decryptFromPeer(accountId, partnerKey as JsonWebKey | null, ciphertext, iv)) ??
+    "attachment"
+  );
 }

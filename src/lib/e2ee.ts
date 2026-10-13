@@ -1,9 +1,9 @@
 /**
  * Browser-side end-to-end encryption for direct messages.
  *
- * Each device generates an ECDH P-256 keypair. The public key is published
- * to the server; the private key is a NON-EXTRACTABLE CryptoKey stored in
- * IndexedDB. The raw private key material is never persisted anywhere a
+ * Each account on this device generates an ECDH P-256 keypair. The public key
+ * is published to the server; the private key is a NON-EXTRACTABLE CryptoKey stored in
+ * IndexedDB under the account id. The raw private key material is never persisted anywhere a
  * script can read it: an XSS payload (or a rogue extension) can at most
  * USE the key in-place while the tab is alive — it cannot copy or exfiltrate
  * the key itself, so past and future conversations stay safe after cleanup.
@@ -14,15 +14,14 @@
  * localStorage copy is deleted. The public identity is unchanged, so
  * existing conversations remain readable on the device that migrated.
  *
- * Known limitation (unchanged from before): one active key per account.
- * Signing in on a new device registers a new key; messages sent after that
- * are encrypted to the newest key, and history stays readable only on the
- * device that holds the matching private key.
+ * Each account still has one active public key. New ciphertexts include both
+ * public-key snapshots so peer key rotation does not break existing messages.
+ * A lost local private key cannot be recovered from the server.
  */
 
 const LEGACY_STORAGE_KEY = "pixelabs.dm.identity.v1";
 const IDB_NAME = "pixelabs-dm";
-const IDB_VERSION = 1;
+const IDB_VERSION = 2;
 const IDB_STORE = "identity";
 const IDB_RECORD_KEY = "identity";
 
@@ -46,13 +45,13 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-async function idbGetIdentity(): Promise<StoredIdentity | null> {
+async function idbGetIdentity(key: string): Promise<StoredIdentity | null> {
   if (typeof indexedDB === "undefined") return null;
   const db = await openDb();
   try {
     return await new Promise<StoredIdentity | null>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, "readonly");
-      const req = tx.objectStore(IDB_STORE).get(IDB_RECORD_KEY);
+      const req = tx.objectStore(IDB_STORE).get(key);
       req.onsuccess = () => {
         const value = req.result as StoredIdentity | undefined;
         resolve(value && value.privateKey instanceof CryptoKey ? value : null);
@@ -66,12 +65,12 @@ async function idbGetIdentity(): Promise<StoredIdentity | null> {
   }
 }
 
-async function idbPutIdentity(identity: StoredIdentity): Promise<void> {
+async function idbPutIdentity(key: string, identity: StoredIdentity): Promise<void> {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, "readwrite");
-      tx.objectStore(IDB_STORE).put(identity, IDB_RECORD_KEY);
+      tx.objectStore(IDB_STORE).put(identity, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("IndexedDB write failed"));
       tx.onabort = () => reject(tx.error ?? new Error("IndexedDB write aborted"));
@@ -81,14 +80,14 @@ async function idbPutIdentity(identity: StoredIdentity): Promise<void> {
   }
 }
 
-async function idbClearIdentity(): Promise<void> {
+async function idbClearIdentity(key: string): Promise<void> {
   if (typeof indexedDB === "undefined") return;
   try {
     const db = await openDb();
     try {
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.objectStore(IDB_STORE).delete(IDB_RECORD_KEY);
+        tx.objectStore(IDB_STORE).delete(key);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error ?? new Error("IndexedDB delete failed"));
         tx.onabort = () => reject(tx.error ?? new Error("IndexedDB delete aborted"));
@@ -102,8 +101,33 @@ async function idbClearIdentity(): Promise<void> {
 }
 
 /** Imports the legacy localStorage JWK as a non-extractable key, then destroys the JWK. */
-async function migrateLegacyIdentity(): Promise<StoredIdentity | null> {
+function samePublicKey(a: JsonWebKey | null | undefined, b: JsonWebKey | null | undefined) {
+  return !!a && !!b && a.kty === b.kty && a.crv === b.crv && a.x === b.x && a.y === b.y;
+}
+
+export function publicKeysMatch(
+  a: JsonWebKey | null | undefined,
+  b: JsonWebKey | null | undefined,
+) {
+  return samePublicKey(a, b);
+}
+
+async function migrateLegacyIdentity(
+  accountId: string,
+  expectedPublicKey: JsonWebKey | null,
+): Promise<StoredIdentity | null> {
   if (typeof window === "undefined") return null;
+  const oldIndexedDb = await idbGetIdentity(IDB_RECORD_KEY);
+  if (oldIndexedDb && samePublicKey(oldIndexedDb.publicJwk, expectedPublicKey)) {
+    await idbPutIdentity(accountId, oldIndexedDb);
+    await idbClearIdentity(IDB_RECORD_KEY);
+    try {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // The migrated IndexedDB key remains usable if localStorage is blocked.
+    }
+    return oldIndexedDb;
+  }
   let raw: string | null = null;
   try {
     raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
@@ -113,7 +137,12 @@ async function migrateLegacyIdentity(): Promise<StoredIdentity | null> {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as { publicJwk?: JsonWebKey; privateJwk?: JsonWebKey };
-    if (!parsed?.publicJwk || !parsed?.privateJwk) return null;
+    if (
+      !parsed?.publicJwk ||
+      !parsed?.privateJwk ||
+      !samePublicKey(parsed.publicJwk, expectedPublicKey)
+    )
+      return null;
     const privateKey = await crypto.subtle.importKey(
       "jwk",
       parsed.privateJwk,
@@ -122,7 +151,7 @@ async function migrateLegacyIdentity(): Promise<StoredIdentity | null> {
       ["deriveKey"],
     );
     const identity: StoredIdentity = { publicJwk: parsed.publicJwk, privateKey };
-    await idbPutIdentity(identity);
+    await idbPutIdentity(accountId, identity);
     window.localStorage.removeItem(LEGACY_STORAGE_KEY); // raw key material destroyed
     return identity;
   } catch {
@@ -130,15 +159,26 @@ async function migrateLegacyIdentity(): Promise<StoredIdentity | null> {
   }
 }
 
-let identityPromise: Promise<StoredIdentity> | null = null;
+const identityPromises = new Map<string, Promise<StoredIdentity>>();
 
-export async function getOrCreateIdentity(): Promise<StoredIdentity> {
-  identityPromise ??= (async () => {
-    const stored = await idbGetIdentity();
+export async function getOrCreateIdentity(
+  accountId: string,
+  expectedPublicKey: JsonWebKey | null = null,
+): Promise<StoredIdentity> {
+  if (!accountId) throw new Error("Sign in to use encrypted messaging.");
+  const existing = identityPromises.get(accountId);
+  if (existing) return existing;
+  const pending = (async () => {
+    const stored = await idbGetIdentity(accountId);
     if (stored) return stored;
 
-    const migrated = await migrateLegacyIdentity();
+    const migrated = await migrateLegacyIdentity(accountId, expectedPublicKey);
     if (migrated) return migrated;
+    if (expectedPublicKey) {
+      throw new Error(
+        "This account's messaging key belongs to another device. Use the device where messaging was set up; secure key transfer is not currently supported.",
+      );
+    }
 
     // Fresh identity: generate extractable, export the public half, then
     // re-import the private half as a non-extractable CryptoKey. The
@@ -157,17 +197,23 @@ export async function getOrCreateIdentity(): Promise<StoredIdentity> {
       ["deriveKey"],
     );
     const identity: StoredIdentity = { publicJwk, privateKey };
-    await idbPutIdentity(identity);
+    await idbPutIdentity(accountId, identity);
     return identity;
   })();
-  return identityPromise;
+  identityPromises.set(accountId, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    identityPromises.delete(accountId);
+    throw error;
+  }
 }
 
 /** Destroys the device key — past messages become unreadable on this device. */
-export async function resetIdentity() {
-  identityPromise = null;
-  sharedKeys.clear();
-  await idbClearIdentity();
+export async function resetIdentity(accountId: string) {
+  identityPromises.delete(accountId);
+  for (const key of sharedKeys.keys()) if (key.startsWith(`${accountId}:`)) sharedKeys.delete(key);
+  await idbClearIdentity(accountId);
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(LEGACY_STORAGE_KEY);
@@ -177,18 +223,21 @@ export async function resetIdentity() {
   }
 }
 
-export async function exportPublicKey(): Promise<JsonWebKey> {
-  return (await getOrCreateIdentity()).publicJwk;
+export async function exportPublicKey(
+  accountId: string,
+  expectedPublicKey: JsonWebKey | null = null,
+): Promise<JsonWebKey> {
+  return (await getOrCreateIdentity(accountId, expectedPublicKey)).publicJwk;
 }
 
 const sharedKeys = new Map<string, CryptoKey>();
 
-async function conversationKey(theirPublicJwk: JsonWebKey): Promise<CryptoKey> {
-  const cacheKey = JSON.stringify(theirPublicJwk);
+async function conversationKey(accountId: string, theirPublicJwk: JsonWebKey): Promise<CryptoKey> {
+  const cacheKey = `${accountId}:${JSON.stringify(theirPublicJwk)}`;
   const cached = sharedKeys.get(cacheKey);
   if (cached) return cached;
 
-  const identity = await getOrCreateIdentity();
+  const identity = await getOrCreateIdentity(accountId);
   const publicKey = await crypto.subtle.importKey(
     "jwk",
     theirPublicJwk,
@@ -220,29 +269,68 @@ function base64ToBytes(value: string) {
   return out;
 }
 
-export async function encryptForPeer(theirPublicJwk: JsonWebKey, plaintext: string) {
-  const key = await conversationKey(theirPublicJwk);
+export async function encryptForPeer(
+  accountId: string,
+  theirPublicJwk: JsonWebKey,
+  plaintext: string,
+) {
+  const identity = await getOrCreateIdentity(accountId);
+  const key = await conversationKey(accountId, theirPublicJwk);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
     new TextEncoder().encode(plaintext),
   );
-  return { ciphertext: bytesToBase64(new Uint8Array(sealed)), iv: bytesToBase64(iv) };
+  const envelope = {
+    sender: identity.publicJwk,
+    recipient: theirPublicJwk,
+    ciphertext: bytesToBase64(new Uint8Array(sealed)),
+  };
+  return {
+    ciphertext: `dm2:${bytesToBase64(new TextEncoder().encode(JSON.stringify(envelope)))}`,
+    iv: bytesToBase64(iv),
+  };
+}
+
+function decodeEnvelope(ciphertext: string) {
+  if (!ciphertext.startsWith("dm2:")) return null;
+  try {
+    const value = JSON.parse(new TextDecoder().decode(base64ToBytes(ciphertext.slice(4)))) as {
+      sender?: JsonWebKey;
+      recipient?: JsonWebKey;
+      ciphertext?: string;
+    };
+    if (!value.sender || !value.recipient || typeof value.ciphertext !== "string") return null;
+    return value as { sender: JsonWebKey; recipient: JsonWebKey; ciphertext: string };
+  } catch {
+    return null;
+  }
 }
 
 export async function decryptFromPeer(
+  accountId: string,
   theirPublicJwk: JsonWebKey | null,
   ciphertext: string,
   iv: string,
 ) {
-  if (!theirPublicJwk) return null;
+  const envelope = decodeEnvelope(ciphertext);
+  if (!envelope && !theirPublicJwk) return null;
   try {
-    const key = await conversationKey(theirPublicJwk);
+    const identity = await getOrCreateIdentity(accountId);
+    const ownKey = envelope
+      ? samePublicKey(identity.publicJwk, envelope.sender)
+        ? envelope.recipient
+        : samePublicKey(identity.publicJwk, envelope.recipient)
+          ? envelope.sender
+          : null
+      : theirPublicJwk;
+    if (!ownKey) return null;
+    const key = await conversationKey(accountId, ownKey);
     const opened = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: base64ToBytes(iv) },
       key,
-      base64ToBytes(ciphertext),
+      base64ToBytes(envelope?.ciphertext ?? ciphertext),
     );
     return new TextDecoder().decode(opened);
   } catch {
@@ -251,23 +339,53 @@ export async function decryptFromPeer(
 }
 
 /** Encrypts arbitrary binary data (files) for a peer using the same conversation key. */
-export async function encryptBytesForPeer(theirPublicJwk: JsonWebKey, data: ArrayBuffer) {
-  const key = await conversationKey(theirPublicJwk);
+export async function encryptBytesForPeer(
+  accountId: string,
+  theirPublicJwk: JsonWebKey,
+  data: ArrayBuffer,
+) {
+  const identity = await getOrCreateIdentity(accountId);
+  const key = await conversationKey(accountId, theirPublicJwk);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
-  return { blob: new Blob([sealed], { type: "application/octet-stream" }), iv: bytesToBase64(iv) };
+  const ivEnvelope = {
+    iv: bytesToBase64(iv),
+    sender: identity.publicJwk,
+    recipient: theirPublicJwk,
+  };
+  return {
+    blob: new Blob([sealed], { type: "application/octet-stream" }),
+    iv: `dm2:${bytesToBase64(new TextEncoder().encode(JSON.stringify(ivEnvelope)))}`,
+  };
 }
 
 /** Decrypts binary data received from a peer. Returns null when the key does not match. */
 export async function decryptBytesFromPeer(
+  accountId: string,
   theirPublicJwk: JsonWebKey | null,
   data: ArrayBuffer,
   iv: string,
 ): Promise<ArrayBuffer | null> {
-  if (!theirPublicJwk) return null;
   try {
-    const key = await conversationKey(theirPublicJwk);
-    return await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(iv) }, key, data);
+    let peerKey: JsonWebKey | null = theirPublicJwk;
+    let actualIv = iv;
+    if (iv.startsWith("dm2:")) {
+      const envelope = JSON.parse(new TextDecoder().decode(base64ToBytes(iv.slice(4)))) as {
+        iv?: string;
+        sender?: JsonWebKey;
+        recipient?: JsonWebKey;
+      };
+      const identity = await getOrCreateIdentity(accountId);
+      peerKey = samePublicKey(identity.publicJwk, envelope.sender)
+        ? (envelope.recipient ?? null)
+        : samePublicKey(identity.publicJwk, envelope.recipient)
+          ? (envelope.sender ?? null)
+          : null;
+      actualIv = envelope.iv ?? "";
+    }
+    if (!peerKey || !actualIv) return null;
+    const key = await conversationKey(accountId, peerKey);
+    return await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(actualIv) }, key, data);
   } catch {
     return null;
   }

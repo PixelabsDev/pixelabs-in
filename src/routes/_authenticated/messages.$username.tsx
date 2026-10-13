@@ -116,15 +116,17 @@ function ChatPage() {
   const [sending, setSending] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [plain, setPlain] = useState<Record<string, string | null>>({});
-  useDmIdentity();
+  const dmIdentity = useDmIdentity(user?.id ?? null);
   const call = useCall();
+  const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const thread = useQuery({
-    queryKey: ["dm", "thread", username],
+    queryKey: ["dm", user?.id, "thread", username],
     queryFn: () => getConversation(username),
     refetchInterval: 30000,
+    enabled: !!user?.id,
   });
 
   // Supabase Realtime: instant refresh on new messages
@@ -141,8 +143,8 @@ function ChatPage() {
           filter: `recipient_id=eq.${user.id}`,
         },
         () => {
-          void queryClient.invalidateQueries({ queryKey: ["dm", "thread", username] });
-          void queryClient.invalidateQueries({ queryKey: ["dm", "conversations"] });
+          void queryClient.invalidateQueries({ queryKey: ["dm", user.id, "thread", username] });
+          void queryClient.invalidateQueries({ queryKey: ["dm", user.id, "conversations"] });
         },
       )
       .on(
@@ -154,8 +156,8 @@ function ChatPage() {
           filter: `sender_id=eq.${user.id}`,
         },
         () => {
-          void queryClient.invalidateQueries({ queryKey: ["dm", "thread", username] });
-          void queryClient.invalidateQueries({ queryKey: ["dm", "conversations"] });
+          void queryClient.invalidateQueries({ queryKey: ["dm", user.id, "thread", username] });
+          void queryClient.invalidateQueries({ queryKey: ["dm", user.id, "conversations"] });
         },
       )
       .subscribe();
@@ -166,7 +168,7 @@ function ChatPage() {
   }, [user, username, queryClient]);
 
   function refresh() {
-    void queryClient.invalidateQueries({ queryKey: ["dm"] });
+    void queryClient.invalidateQueries({ queryKey: ["dm", user?.id] });
   }
 
   // Auto-scroll to bottom on new messages
@@ -175,6 +177,10 @@ function ChatPage() {
   }, [thread.data?.messages.length, plain]);
 
   const partnerKey = thread.data?.partnerPublicKey ?? null;
+
+  useEffect(() => {
+    setPlain({});
+  }, [user?.id, username]);
 
   // Decrypt E2EE messages
   useEffect(() => {
@@ -185,7 +191,10 @@ function ChatPage() {
       const entries = await Promise.all(
         messages.map(async (m) => {
           if (!m.e2ee) return [m.id, m.body] as const;
-          return [m.id, await decryptFromPeer(partnerKey, m.ciphertext, m.iv)] as const;
+          return [
+            m.id,
+            user?.id ? await decryptFromPeer(user.id, partnerKey, m.ciphertext, m.iv) : null,
+          ] as const;
         }),
       );
       if (!canceled) setPlain(Object.fromEntries(entries));
@@ -193,31 +202,38 @@ function ChatPage() {
     return () => {
       canceled = true;
     };
-  }, [thread.data?.messages, partnerKey]);
+  }, [thread.data?.messages, partnerKey, user?.id]);
 
   async function send() {
+    if (sendingRef.current) return;
     const partner = thread.data?.partner;
     if (!partner || (!body.trim() && !file)) return;
+    if (!user?.id || !dmIdentity.ready) {
+      toast.error(
+        dmIdentity.error ?? "Your encrypted messaging key is still loading. Please try again.",
+      );
+      return;
+    }
     if (!partnerKey) {
       toast.error(
         "This person hasn't set up encrypted messaging yet. Ask them to open Messages once.",
       );
       return;
     }
+    sendingRef.current = true;
     setSending(true);
     try {
-      const attachment = file
-        ? await uploadEncryptedAttachment(file, partnerKey, partner.id)
-        : null;
-      const { ciphertext, iv } = await encryptForPeer(partnerKey, body.trim());
+      const attachment = file ? await uploadEncryptedAttachment(file, partnerKey, user.id) : null;
+      const { ciphertext, iv } = await encryptForPeer(user.id, partnerKey, body.trim());
       await sendDirectMessage({ recipientId: partner.id, ciphertext, iv, attachment });
       setBody("");
       setFile(null);
       if (fileRef.current) fileRef.current.value = "";
-      await queryClient.invalidateQueries({ queryKey: ["dm"] });
+      await queryClient.invalidateQueries({ queryKey: ["dm", user.id] });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not send the message.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -292,6 +308,14 @@ function ChatPage() {
 
       {/* Scrollable Messages */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
+        {dmIdentity.error && (
+          <p
+            role="status"
+            className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
+          >
+            {dmIdentity.error}
+          </p>
+        )}
         {/* Encryption notice */}
         <div className="mx-auto mb-4 flex max-w-sm items-center justify-center gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
           <Lock className="h-3 w-3 shrink-0 text-emerald-500" />
@@ -361,6 +385,7 @@ function ChatPage() {
                           messageId={m.id}
                           attachment={m.attachment}
                           partnerKey={partnerKey}
+                          accountId={user?.id ?? null}
                           mine={mine}
                         />
                       </div>
@@ -371,7 +396,7 @@ function ChatPage() {
                           ? "This message was deleted"
                           : (plain[m.id] ??
                             (m.e2ee
-                              ? "🔒 This message can only be read on the device it was sent to."
+                              ? "🔒 Can't decrypt on this device. Its key may be saved on another device or may have changed."
                               : m.body))}
                       </p>
                     )}

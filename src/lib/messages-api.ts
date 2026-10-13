@@ -73,11 +73,16 @@ async function getCurrentUserId(): Promise<string> {
   return user.id;
 }
 
-export async function publishDmPublicKey(publicKey: PublicJwk): Promise<{ ok: boolean }> {
+export async function publishDmPublicKey(
+  publicKey: PublicJwk,
+  expectedUserId?: string,
+): Promise<{ ok: boolean }> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
+  if (expectedUserId && user.id !== expectedUserId)
+    throw new Error("The signed-in account changed while setting up encrypted messaging.");
   const { error } = await supabase.from("dm_public_keys").upsert(
     {
       user_id: user.id,

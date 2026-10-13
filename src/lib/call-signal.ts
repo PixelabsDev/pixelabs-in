@@ -57,32 +57,41 @@ export async function purgeOldCallSignals() {
 }
 
 /** Subscribe to a user's own signalling mailbox. */
-export function subscribeInbox(userId: string, onSignal: (s: CallSignal) => void): RealtimeChannel {
+export function subscribeInbox(
+  userId: string,
+  onSignal: (s: CallSignal) => void | Promise<void>,
+): RealtimeChannel {
   let lastId = 0;
   let active = true;
+  let draining = false;
 
   const drain = async () => {
-    if (!active) return;
+    if (!active || draining) return;
+    draining = true;
     try {
       const { data, error } = await supabase
         .from("call_signals")
         .select("id, created_at, payload")
         .eq("recipient", userId)
+        .gte("created_at", new Date(Date.now() - STALE_AFTER_MS).toISOString())
         .gt("id", lastId)
         .order("id", { ascending: true })
         .limit(200);
       if (error || !data) return;
       for (const row of data) {
-        if (row.id > lastId) lastId = row.id;
-        if (Date.parse(row.created_at) < Date.now() - STALE_AFTER_MS) continue;
         const signal = row.payload as CallSignal | null;
-        if (signal && typeof signal.type === "string") onSignal(signal);
+        if (signal && typeof signal.type === "string") await onSignal(signal);
+        lastId = row.id;
       }
     } catch {
       /* transient network error — the next poll will retry */
+    } finally {
+      draining = false;
     }
   };
 
+  // Keep the mailbox bounded for this user; old calls can never be replayed.
+  void purgeOldCallSignals();
   void drain();
 
   const channel = supabase

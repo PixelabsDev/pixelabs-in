@@ -79,12 +79,20 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const shareRef = useRef<MediaStream | null>(null);
   // Mirror of `status` readable from the signal handler without re-subscribing.
   const statusRef = useRef<CallStatus>("idle");
+  const startingRef = useRef(false);
+  const acceptingRef = useRef(false);
+  const previousUserIdRef = useRef(myId);
   // SDP of the last successfully applied answer (dedupes retransmits).
   const appliedAnswerRef = useRef<string | null>(null);
 
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
+
+  const updateStatus = useCallback((next: CallStatus) => {
+    statusRef.current = next;
+    setStatus(next);
+  }, []);
 
   /** Dismiss any ringing notification still showing on this device. */
   const closeCallNotifications = useCallback(() => {
@@ -129,8 +137,15 @@ export function CallProvider({ children }: { children: ReactNode }) {
     setPeerSas("pending");
     peerNameRef.current = null;
     setPeer(null);
-    setStatus("idle");
-  }, [closeCallNotifications]);
+    startingRef.current = false;
+    acceptingRef.current = false;
+    updateStatus("idle");
+  }, [closeCallNotifications, updateStatus]);
+
+  useEffect(() => {
+    if (previousUserIdRef.current !== myId) cleanup();
+    previousUserIdRef.current = myId;
+  }, [cleanup, myId]);
 
   const getMedia = useCallback(async (wantVideo: boolean) => {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -149,21 +164,23 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const remote = new MediaStream();
       setRemoteStream(remote);
       pc.ontrack = (event) => {
+        if (pcRef.current !== pc) return;
         event.streams[0]?.getTracks().forEach((t) => remote.addTrack(t));
         setRemoteStream(new MediaStream(remote.getTracks()));
       };
       pc.onicecandidate = (event) => {
-        if (event.candidate && myId) {
+        if (pcRef.current === pc && event.candidate && myId) {
           void sendSignal(peerId, {
             type: "ice",
             from: myId,
             callId,
             candidate: event.candidate.toJSON(),
-          });
+          }).catch((error) => console.warn("Call ICE signal failed:", error));
         }
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") setStatus("active");
+        if (pcRef.current !== pc) return;
+        if (pc.connectionState === "connected") updateStatus("active");
         if (pc.connectionState === "failed") {
           toast.error("Call disconnected.");
           cleanup();
@@ -171,8 +188,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
       };
       // Some browsers never report connectionState "connected" — fall back to ICE.
       pc.oniceconnectionstatechange = () => {
+        if (pcRef.current !== pc) return;
         if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
-          setStatus("active");
+          updateStatus("active");
         }
         if (pc.iceConnectionState === "failed") {
           toast.error("Call disconnected.");
@@ -183,16 +201,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
       pcRef.current = pc;
       return pc;
     },
-    [cleanup, myId],
+    [cleanup, myId, updateStatus],
   );
 
   const startCall = useCallback(
     async (target: CallPeer, wantVideo: boolean) => {
       if (!myId) return;
-      if (pcRef.current) {
+      if (startingRef.current || pcRef.current || statusRef.current !== "idle") {
         toast.error("You're already on a call.");
         return;
       }
+      startingRef.current = true;
       const callId = crypto.randomUUID();
       // Housekeeping: drop call signalling rows older than an hour.
       void purgeOldCallSignals();
@@ -202,10 +221,20 @@ export function CallProvider({ children }: { children: ReactNode }) {
       peerNameRef.current = target.name;
       setPeer(target);
       setVideo(wantVideo);
-      setStatus("outgoing");
+      updateStatus("outgoing");
       try {
         const stream = await getMedia(wantVideo);
+        if (callIdRef.current !== callId) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         const pc = await createPeerConnection(target.id, callId, stream);
+        if (callIdRef.current !== callId) {
+          pc.close();
+          if (pcRef.current === pc) pcRef.current = null;
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await sendSignal(target.id, {
@@ -221,43 +250,66 @@ export function CallProvider({ children }: { children: ReactNode }) {
         void notifyIncomingCall({
           data: { recipientId: target.id, callId, video: wantVideo },
         }).catch(() => undefined);
-      } catch {
-        toast.error("Could not access your microphone or camera — check browser permissions.");
+      } catch (error) {
+        if (callIdRef.current !== callId) return;
+        const name = (error as DOMException)?.name;
+        toast.error(
+          name === "NotAllowedError" || name === "SecurityError"
+            ? "Allow microphone or camera access in your browser settings, then try again."
+            : name === "NotFoundError"
+              ? "No microphone or camera was found on this device."
+              : "The call could not start. Check your connection and try again.",
+        );
         cleanup();
+      } finally {
+        startingRef.current = false;
       }
     },
-    [cleanup, createPeerConnection, getMedia, myAvatar, myId, myName],
+    [cleanup, createPeerConnection, getMedia, myAvatar, myId, myName, updateStatus],
   );
 
   const acceptCall = useCallback(async () => {
+    if (acceptingRef.current || statusRef.current !== "incoming") return;
     const peerId = peerIdRef.current;
     const callId = callIdRef.current;
     if (!peerId || !callId || !myId) return;
-    setStatus("connecting");
-    // The offer can land a moment after the invite — wait briefly for it.
-    let offer = pendingOfferRef.current;
-    for (let i = 0; !offer && i < 50; i += 1) {
-      await new Promise((r) => setTimeout(r, 100));
-      offer = pendingOfferRef.current;
-    }
-    if (!offer) {
-      // The offer broadcast was lost (e.g. answered from a push notification
-      // after the app was closed). Ask the caller to resend it with a fresh
-      // ICE session, then wait once more.
-      await sendSignal(peerId, { type: "resync", from: myId, callId });
+    acceptingRef.current = true;
+    updateStatus("connecting");
+    let stream: MediaStream | null = null;
+    try {
+      // The offer can land a moment after the invite — wait briefly for it.
+      let offer = pendingOfferRef.current;
       for (let i = 0; !offer && i < 50; i += 1) {
         await new Promise((r) => setTimeout(r, 100));
         offer = pendingOfferRef.current;
       }
-    }
-    if (!offer) {
-      toast.error("Could not connect to the caller.");
-      cleanup();
-      return;
-    }
-    try {
-      const stream = await getMedia(video);
+      if (callIdRef.current !== callId) return;
+      if (!offer) {
+        // Ask the caller to resend with a fresh ICE session, then wait once more.
+        await sendSignal(peerId, { type: "resync", from: myId, callId });
+        for (let i = 0; !offer && i < 50; i += 1) {
+          await new Promise((r) => setTimeout(r, 100));
+          offer = pendingOfferRef.current;
+        }
+      }
+      if (callIdRef.current !== callId) return;
+      if (!offer) {
+        toast.error("Could not connect to the caller. Please try again.");
+        cleanup();
+        return;
+      }
+      stream = await getMedia(video);
+      if (callIdRef.current !== callId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const pc = await createPeerConnection(peerId, callId, stream);
+      if (callIdRef.current !== callId) {
+        pc.close();
+        if (pcRef.current === pc) pcRef.current = null;
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       await pc.setRemoteDescription(offer);
       for (const candidate of pendingIceRef.current) await pc.addIceCandidate(candidate);
       pendingIceRef.current = [];
@@ -270,16 +322,29 @@ export function CallProvider({ children }: { children: ReactNode }) {
       for (const delay of [1000, 3000, 7000]) {
         window.setTimeout(() => {
           if (pcRef.current === pc && statusRef.current !== "idle") {
-            void sendSignal(peerId, { type: "answer", from: myId, callId, sdp: answer });
+            void sendSignal(peerId, { type: "answer", from: myId, callId, sdp: answer }).catch(
+              (error) => console.warn("Call answer retry failed:", error),
+            );
           }
         }, delay);
       }
-    } catch {
-      toast.error("Could not access your microphone or camera — check browser permissions.");
-      void sendSignal(peerId, { type: "decline", from: myId, callId });
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      if (callIdRef.current !== callId) return;
+      const name = (error as DOMException)?.name;
+      toast.error(
+        name === "NotAllowedError" || name === "SecurityError"
+          ? "Allow microphone or camera access in your browser settings, then try again."
+          : name === "NotFoundError"
+            ? "No microphone or camera was found on this device."
+            : "The call could not connect. Check your connection and try again.",
+      );
+      void sendSignal(peerId, { type: "decline", from: myId, callId }).catch(() => undefined);
       cleanup();
+    } finally {
+      acceptingRef.current = false;
     }
-  }, [cleanup, createPeerConnection, getMedia, myId, video]);
+  }, [cleanup, createPeerConnection, getMedia, myId, updateStatus, video]);
 
   const hangup = useCallback(() => {
     const peerId = peerIdRef.current;
@@ -289,7 +354,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         type: status === "incoming" ? "decline" : "hangup",
         from: myId,
         callId,
-      });
+      }).catch((error) => console.warn("Call end signal failed:", error));
       if (isCallerRef.current) {
         void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(
           () => undefined,
@@ -332,7 +397,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
           const peerId = peerIdRef.current;
           const callId = callIdRef.current;
           if (peerId && callId && myId) {
-            void sendSignal(peerId, { type: "sas-code", from: myId, callId, code: mine });
+            void sendSignal(peerId, { type: "sas-code", from: myId, callId, code: mine }).catch(
+              (error) => console.warn("Safety code signal failed:", error),
+            );
           }
           settleSas();
         }
@@ -358,7 +425,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const callId = callIdRef.current;
       const code = myCodeRef.current;
       if (peerId && callId && code) {
-        void sendSignal(peerId, { type: "sas-code", from: myId, callId, code });
+        void sendSignal(peerId, { type: "sas-code", from: myId, callId, code }).catch((error) =>
+          console.warn("Safety code signal failed:", error),
+        );
       }
     };
     sendCode();
@@ -384,7 +453,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (status === "connecting") {
         const ice = pc.iceConnectionState;
         if (pc.connectionState === "connected" || ice === "connected" || ice === "completed") {
-          setStatus("active");
+          updateStatus("active");
         }
       }
       try {
@@ -413,7 +482,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [status]);
+  }, [status, updateStatus]);
 
   // Safety net: never let a call ring or connect forever. A state stuck on
   // "incoming" after a missed hangup used to auto-decline every later call.
@@ -426,7 +495,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
         const peerId = peerIdRef.current;
         const callId = callIdRef.current;
         if (peerId && callId && myId) {
-          void sendSignal(peerId, { type: "hangup", from: myId, callId });
+          void sendSignal(peerId, { type: "hangup", from: myId, callId }).catch((error) =>
+            console.warn("Call timeout signal failed:", error),
+          );
           void clearCallNotification({ data: { recipientId: peerId, callId } }).catch(
             () => undefined,
           );
@@ -451,8 +522,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!myId) return;
-    const channel = subscribeInbox(myId, (signal: CallSignal) => {
-      void (async () => {
+    const channel = subscribeInbox(myId, async (signal: CallSignal) => {
+      try {
         switch (signal.type) {
           case "invite": {
             const busy =
@@ -461,7 +532,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
               statusRef.current === "incoming" ||
               statusRef.current === "outgoing";
             if (busy) {
-              void sendSignal(signal.from, { type: "decline", from: myId, callId: signal.callId });
+              void sendSignal(signal.from, {
+                type: "decline",
+                from: myId,
+                callId: signal.callId,
+              }).catch((error) => console.warn("Busy-call decline failed:", error));
               return;
             }
             // Clear any stale state left by a previous call that ended while
@@ -472,7 +547,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             peerNameRef.current = signal.name;
             setPeer({ id: signal.from, name: signal.name, avatar: signal.avatar });
             setVideo(signal.video);
-            setStatus("incoming");
+            updateStatus("incoming");
             break;
           }
           case "offer": {
@@ -482,7 +557,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
               peerIdRef.current = signal.from;
               setPeer({ id: signal.from, name: "Incoming call", avatar: null });
               setVideo(/m=video/.test(signal.sdp.sdp ?? ""));
-              setStatus("incoming");
+              updateStatus("incoming");
             }
             if (signal.callId !== callIdRef.current) return;
             const existingPc = pcRef.current;
@@ -507,7 +582,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                         from: myId,
                         callId: signal.callId,
                         sdp: answer,
-                      });
+                      }).catch((error) => console.warn("Call answer retry failed:", error));
                     }
                   }, delay);
                 }
@@ -550,7 +625,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
               appliedAnswerRef.current = sdpKey;
               for (const candidate of pendingIceRef.current) await pc.addIceCandidate(candidate);
               pendingIceRef.current = [];
-              setStatus("connecting");
+              updateStatus("connecting");
             } catch {
               // Stale answer (a newer offer is out) — a fresh one will arrive.
             }
@@ -577,7 +652,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
             const peerId = peerIdRef.current;
             const callId = callIdRef.current;
             if (mine && peerId && callId) {
-              void sendSignal(peerId, { type: "sas-code", from: myId, callId, code: mine });
+              void sendSignal(peerId, { type: "sas-code", from: myId, callId, code: mine }).catch(
+                (error) => console.warn("Safety code response failed:", error),
+              );
             }
             settleSas();
             break;
@@ -598,12 +675,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
           default:
             break;
         }
-      })();
+      } catch (error) {
+        console.error("Call signaling handler failed:", error);
+        if (signal.callId === callIdRef.current) {
+          toast.error("A call signal could not be processed. Check your connection and try again.");
+        }
+      }
     });
     return () => {
       void channel.unsubscribe();
     };
-  }, [cleanup, myId, settleSas]);
+  }, [cleanup, myId, settleSas, updateStatus]);
 
   // Answer / Reject tapped inside the system notification.
   useEffect(() => {

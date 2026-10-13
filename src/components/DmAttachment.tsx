@@ -3,7 +3,6 @@ import { Download, FileText, Loader2, Paperclip, Play, Trash2 } from "lucide-rea
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { decryptFromPeer } from "@/lib/e2ee";
 import { downloadEncryptedAttachment, decryptAttachmentName } from "@/lib/dm-attachments";
 import { deleteMessageAttachment, type DMAttachment, type PublicJwk } from "@/lib/messages-api";
 
@@ -24,11 +23,13 @@ export function DmAttachment({
   messageId,
   attachment,
   partnerKey,
+  accountId,
   mine,
 }: {
   messageId: string;
   attachment: DMAttachment;
   partnerKey: PublicJwk | null;
+  accountId: string | null;
   mine: boolean;
 }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -43,15 +44,15 @@ export function DmAttachment({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [ct, iv] = attachment.name.split(".");
-      if (!ct || !iv) return;
-      const plain = await decryptFromPeer(partnerKey as JsonWebKey | null, ct, iv);
+      const plain = accountId
+        ? await decryptAttachmentName(accountId, attachment.name, partnerKey)
+        : null;
       if (!cancelled && plain) setName(plain);
     })();
     return () => {
       cancelled = true;
     };
-  }, [attachment.name, partnerKey]);
+  }, [accountId, attachment.name, partnerKey]);
 
   useEffect(
     () => () => {
@@ -64,7 +65,8 @@ export function DmAttachment({
     if (url || loading) return;
     setLoading(true);
     try {
-      const blob = await downloadEncryptedAttachment(attachment, partnerKey as PublicJwk);
+      if (!accountId) throw new Error("Sign in to open this attachment.");
+      const blob = await downloadEncryptedAttachment(accountId, attachment, partnerKey);
       const blobUrl = URL.createObjectURL(blob);
       urlRef.current = blobUrl;
       setUrl(blobUrl);
@@ -89,7 +91,7 @@ export function DmAttachment({
   useEffect(() => {
     if (autoLoad) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoLoad, attachment, partnerKey]);
+  }, [accountId, autoLoad, attachment, partnerKey]);
 
   const meta = `${attachment.kind.toUpperCase()} · ${prettySize(attachment.size)}`;
 

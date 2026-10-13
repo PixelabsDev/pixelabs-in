@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { listConversations, listMessageablePeople } from "@/lib/messages-api";
 import { decryptFromPeer } from "@/lib/e2ee";
+import { useAuth } from "@/lib/useAuth";
 import { useDmIdentity } from "@/lib/useDmIdentity";
 
 export const Route = createFileRoute("/_authenticated/messages/")({
@@ -28,12 +29,16 @@ export const Route = createFileRoute("/_authenticated/messages/")({
 });
 
 function MessagesPage() {
-  useDmIdentity();
+  const { user } = useAuth();
+  const dmIdentity = useDmIdentity(user?.id ?? null);
   const conversations = useQuery({
-    queryKey: ["dm", "conversations"],
+    queryKey: ["dm", user?.id, "conversations"],
     queryFn: () => listConversations(),
+    enabled: !!user?.id,
   });
   const [previews, setPreviews] = useState<Record<string, string | null>>({});
+
+  useEffect(() => setPreviews({}), [user?.id]);
 
   useEffect(() => {
     const list = conversations.data;
@@ -43,7 +48,9 @@ function MessagesPage() {
       const entries = await Promise.all(
         list.map(async (c) => {
           if (!c.last_e2ee) return [c.partner.id, c.last_message] as const;
-          const text = await decryptFromPeer(c.partner_public_key, c.last_ciphertext, c.last_iv);
+          const text = user?.id
+            ? await decryptFromPeer(user.id, c.partner_public_key, c.last_ciphertext, c.last_iv)
+            : null;
           return [c.partner.id, text] as const;
         }),
       );
@@ -52,8 +59,12 @@ function MessagesPage() {
     return () => {
       cancelled = true;
     };
-  }, [conversations.data]);
-  const people = useQuery({ queryKey: ["dm", "people"], queryFn: () => listMessageablePeople() });
+  }, [conversations.data, user?.id]);
+  const people = useQuery({
+    queryKey: ["dm", user?.id, "people"],
+    queryFn: () => listMessageablePeople(),
+    enabled: !!user?.id,
+  });
 
   return (
     <>
@@ -64,6 +75,15 @@ function MessagesPage() {
           you follow each other
         </p>
       </header>
+
+      {dmIdentity.error && (
+        <p
+          role="status"
+          className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
+        >
+          {dmIdentity.error}
+        </p>
+      )}
 
       <section className="space-y-2">
         {conversations.isPending && (
