@@ -3,7 +3,7 @@ import type {} from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-const BASE_URL = "https://www.pixelabs.in";
+const BASE_URL = "https://web.pixelabs.in";
 
 function xmlEscape(s: string): string {
   return s
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/feed.xml")({
             .select("title, slug, excerpt, published_at, created_at, author_id")
             .eq("published", true)
             .eq("is_private", false)
-            .order("published_at", { ascending: false })
+            .order("published_at", { ascending: false, nullsFirst: false })
             .limit(20);
 
           const authorIds = Array.from(
@@ -61,14 +61,15 @@ export const Route = createFileRoute("/feed.xml")({
 
           itemsXml = (posts ?? [])
             .map((p) => {
-              const url = `${BASE_URL}/post/${p.slug}`;
+              const url = new URL(`/post/${encodeURIComponent(p.slug)}`, BASE_URL).toString();
+              const escapedUrl = xmlEscape(url);
               const pub = new Date(p.published_at ?? p.created_at ?? Date.now());
               const authorName = names.get(p.author_id ?? "") || "Pixelabs writer";
               return [
                 "  <item>",
                 `    <title>${xmlEscape(p.title ?? "")}</title>`,
-                `    <link>${url}</link>`,
-                `    <guid isPermaLink="true">${url}</guid>`,
+                `    <link>${escapedUrl}</link>`,
+                `    <guid isPermaLink="true">${escapedUrl}</guid>`,
                 `    <pubDate>${pub.toUTCString()}</pubDate>`,
                 `    <description>${xmlEscape(p.excerpt ?? "")}</description>`,
                 `    <author>${xmlEscape(authorName)}</author>`,
