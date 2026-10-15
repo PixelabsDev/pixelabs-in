@@ -19,6 +19,7 @@ import { Route as PeopleRouteImport } from './routes/people'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
+import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as EnvcheckRouteImport } from './routes/envcheck'
 import { Route as DiagRouteImport } from './routes/diag'
@@ -103,6 +104,11 @@ const McpRoute = McpRouteImport.update({
 const GuidelinesRoute = GuidelinesRouteImport.update({
   id: '/guidelines',
   path: '/guidelines',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeedDotxmlRoute = FeedDotxmlRouteImport.update({
+  id: '/feed.xml',
+  path: '/feed.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreRoute = ExploreRouteImport.update({
@@ -297,6 +303,7 @@ export interface FileRoutesByFullPath {
   '/diag': typeof DiagRoute
   '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
+  '/feed.xml': typeof FeedDotxmlRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
@@ -343,6 +350,7 @@ export interface FileRoutesByTo {
   '/diag': typeof DiagRoute
   '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
+  '/feed.xml': typeof FeedDotxmlRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
@@ -390,6 +398,7 @@ export interface FileRoutesById {
   '/diag': typeof DiagRoute
   '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
+  '/feed.xml': typeof FeedDotxmlRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
@@ -438,6 +447,7 @@ export interface FileRouteTypes {
     | '/diag'
     | '/envcheck'
     | '/explore'
+    | '/feed.xml'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
     | '/diag'
     | '/envcheck'
     | '/explore'
+    | '/feed.xml'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/diag'
     | '/envcheck'
     | '/explore'
+    | '/feed.xml'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
@@ -578,6 +590,7 @@ export interface RootRouteChildren {
   DiagRoute: typeof DiagRoute
   EnvcheckRoute: typeof EnvcheckRoute
   ExploreRoute: typeof ExploreRoute
+  FeedDotxmlRoute: typeof FeedDotxmlRoute
   GuidelinesRoute: typeof GuidelinesRoute
   McpRoute: typeof McpRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -677,6 +690,13 @@ declare module '@tanstack/react-router' {
       path: '/guidelines'
       fullPath: '/guidelines'
       preLoaderRoute: typeof GuidelinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/feed.xml': {
+      id: '/feed.xml'
+      path: '/feed.xml'
+      fullPath: '/feed.xml'
+      preLoaderRoute: typeof FeedDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore': {
@@ -982,6 +1002,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiagRoute: DiagRoute,
   EnvcheckRoute: EnvcheckRoute,
   ExploreRoute: ExploreRoute,
+  FeedDotxmlRoute: FeedDotxmlRoute,
   GuidelinesRoute: GuidelinesRoute,
   McpRoute: McpRoute,
   NotificationsRoute: NotificationsRoute,
