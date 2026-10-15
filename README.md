@@ -15,11 +15,11 @@ articles, and engage through comments, likes, and more.
 
 ## Development
 
-You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+You need [Bun](https://bun.sh/docs/installation) and Node.js. Bun is the package manager used by CI.
 
 ```sh
 git clone <this-repository-url>
 cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev
 ```

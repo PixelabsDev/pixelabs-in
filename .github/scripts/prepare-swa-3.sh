@@ -47,15 +47,15 @@ node /tmp/patch-all-swa.mjs
 
 # Runtime env bootstrap. The recreated Static Web App has no application
 # settings, so server-side code (SSR Supabase queries, OTP verify,
-# Turnstile) has no runtime environment. Fix: bake the env values from the
-# build-time .env (written from GitHub Secrets by write-env.mjs) directly
-# into env-boot.mjs as an inline object — no dotfile shipped, nothing to
-# parse at runtime. prepare-swa-2.sh makes env-boot.mjs the first import
-# of index.mjs, so process.env is filled before any other module runs.
-# Existing app settings (if ever set in Azure) always take precedence.
+# Turnstile) has no runtime environment. On main pushes, bake the env values
+# from the build-time .env (written from GitHub Secrets by write-env.mjs)
+# into env-boot.mjs as an inline object. Pull request builds intentionally
+# have no secrets and get an empty env object. prepare-swa-2.sh makes
+# env-boot.mjs the first import of index.mjs. Existing app settings (if ever
+# set in Azure) always take precedence.
 cat > /tmp/gen-env-boot.mjs << 'GENENV'
 import fs from 'node:fs';
-const src = fs.readFileSync('.env', 'utf8');
+const src = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '';
 const env = {};
 for (const line of src.split('\n')) {
   const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
