@@ -148,7 +148,7 @@ function PrivacyPage() {
         email address with third parties for marketing purposes.
       </p>
 
-      <h2>7. Cookies and local storage</h2>
+      <h2 id="cookies">7. Cookies and local storage</h2>
       <p>
         We use cookies and your browser's local storage for the following
         purposes:
