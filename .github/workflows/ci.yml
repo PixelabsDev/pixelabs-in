@@ -20,10 +20,7 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - name: Audit dependencies
-        # Staging branch only: the known-good code still trips GHSA-qx66-fv34-fjm8, and this
-        # branch exists to prove the staging pipeline end to end before the upgrade lands.
-        # The upgrade removes the need for this line; main never carries it.
-        run: bun audit --ignore=GHSA-qx66-fv34-fjm8
+        run: bun audit
       - name: Write .env from GitHub Secrets
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         env:
