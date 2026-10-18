@@ -71,10 +71,11 @@ jobs:
           # branch deploy to a preview environment instead of production, so the
           # staging branch cannot overwrite the live site.
           production_branch: "main"
+          skip_app_build: true
 
-      # TEMPORARY (staging branch only): reproduce the SSR 500 locally in the runner so the
-      # real error is visible in the log. Azure SWA does not expose function logs, and the
-      # sandbox cannot build this project (2 GB RAM vs vite's WASM bundler). Remove once fixed.
+      # TEMPORARY (staging branch only): reproduce the SSR 500 in the runner so the real error
+      # is visible. Azure SWA does not expose function logs, and the sandbox cannot build this
+      # project (2 GB RAM vs vite's WASM bundler). Remove once the failure is understood.
       - name: Debug SSR failure (staging only)
         if: github.ref == 'refs/heads/staging'
         run: |
@@ -83,11 +84,9 @@ jobs:
           set -a; [ -f .env ] && . ./.env; set +a
           node .output/server/index.mjs > /tmp/ssr.log 2>&1 &
           sleep 10
-          echo "=== HTTP status + body ==="
-          curl -sS -o /tmp/body.html -w "status=%{http_code} bytes=%{size_download}
-" http://localhost:3000/ || true
-          head -c 400 /tmp/body.html || true
+          echo "=== HTTP status ==="
+          curl -sS -o /tmp/body.html -w 'status=%{http_code} bytes=%{size_download}\n' http://localhost:3000/ || true
+          head -c 300 /tmp/body.html || true
           echo
-          echo "=== server stderr/stdout (last 80 lines) ==="
+          echo "=== server log (last 80 lines) ==="
           tail -80 /tmp/ssr.log
-          skip_app_build: true
