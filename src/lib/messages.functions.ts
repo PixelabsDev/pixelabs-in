@@ -84,7 +84,7 @@ const PROFILE_COLUMNS = "id, username, display_name, avatar_url, verified";
 /** Publishes this device's public key so others can encrypt messages to me. */
 export const publishDmPublicKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { publicKey: PublicJwk }) => {
+  .validator((data: { publicKey: PublicJwk }) => {
     if (!data?.publicKey || typeof data.publicKey !== "object")
       throw new Error("A public key is required.");
     return { publicKey: data.publicKey };
@@ -185,7 +185,7 @@ export const listConversations = createServerFn({ method: "GET" })
 
 export const getConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { username: string }) => {
+  .validator((data: { username: string }) => {
     if (!data?.username) throw new Error("Username is required.");
     return { username: data.username };
   })
@@ -270,7 +270,7 @@ const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
  */
 export const createDmUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { recipientId: string; size: number }) => {
+  .validator((data: { recipientId: string; size: number }) => {
     if (!data?.recipientId) throw new Error("Recipient is required.");
     if (!Number.isFinite(data.size) || data.size <= 0) throw new Error("File is empty.");
     if (data.size > MAX_ATTACHMENT_BYTES) throw new Error("File is too large (max 50 MB).");
@@ -290,7 +290,7 @@ export const createDmUpload = createServerFn({ method: "POST" })
 /** Returns a short-lived signed URL for downloading an encrypted attachment. */
 export const getDmAttachmentUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { messageId: string }) => {
+  .validator((data: { messageId: string }) => {
     if (!data?.messageId) throw new Error("Message is required.");
     return { messageId: data.messageId };
   })
@@ -328,7 +328,7 @@ export const getDmAttachmentUrl = createServerFn({ method: "POST" })
  */
 export const sendDirectMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (data: {
       recipientId: string;
       ciphertext: string;
@@ -404,7 +404,7 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
  */
 export const deleteDirectMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { messageId: string; scope: "me" | "everyone" }) => {
+  .validator((data: { messageId: string; scope: "me" | "everyone" }) => {
     if (!data?.messageId) throw new Error("Message is required.");
     if (data.scope !== "me" && data.scope !== "everyone") throw new Error("Invalid delete option.");
     return { messageId: data.messageId, scope: data.scope };

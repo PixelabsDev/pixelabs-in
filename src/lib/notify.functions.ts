@@ -6,7 +6,7 @@ import { actorName } from "./notify-helpers";
 /** Ring the callee's devices so they can answer or reject from the notification. */
 export const notifyIncomingCall = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         recipientId: z.string().uuid(),
@@ -37,7 +37,7 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
 /** Clear the ringing notification once the call is answered, cancelled or missed. */
 export const clearCallNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ recipientId: z.string().uuid(), callId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -52,7 +52,7 @@ export const clearCallNotification = createServerFn({ method: "POST" })
 /** Tell someone they gained a new follower. */
 export const notifyFollow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ targetUserId: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ targetUserId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.targetUserId === context.userId) return { sent: 0, failed: 0 };
     const me = await actorName(context.supabase, context.userId);
@@ -69,7 +69,7 @@ export const notifyFollow = createServerFn({ method: "POST" })
 /** Tell an author that someone liked their post. */
 export const notifyNoteLike = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ noteId: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ noteId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: note } = await context.supabase
       .from("notes")
@@ -92,7 +92,7 @@ export const notifyNoteLike = createServerFn({ method: "POST" })
 /** Tell an author that someone commented on their article. */
 export const notifyComment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ postId: z.string().uuid(), preview: z.string().max(300) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -116,7 +116,7 @@ export const notifyComment = createServerFn({ method: "POST" })
 /** Tell an author that someone replied to their post. */
 export const notifyNoteReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ parentNoteId: z.string().uuid(), preview: z.string().max(300) }).parse(d),
   )
   .handler(async ({ data, context }) => {

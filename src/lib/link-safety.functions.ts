@@ -10,7 +10,7 @@ export interface LinkSafetyResult {
 // Server-side so the API key never reaches the browser, and per-IP limited so
 // the endpoint cannot be used to burn the Safe Browsing quota.
 export const checkLinkSafety = createServerFn({ method: "GET" })
-  .inputValidator((data: { url: string }) => {
+  .validator((data: { url: string }) => {
     const parsed = new URL(data.url);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
       throw new Error("Unsupported URL");

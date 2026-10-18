@@ -41,7 +41,7 @@ function adminClient() {
 }
 
 export const checkAuthRateLimit = createServerFn({ method: "POST" })
-  .inputValidator((data) => schema.parse(data))
+  .validator((data) => schema.parse(data))
   .handler(async ({ data }) => {
     // Turnstile verification is handled by Supabase Auth (captchaToken option).
     // Do NOT verify the token here — Cloudflare tokens can only be verified once,

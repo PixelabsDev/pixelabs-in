@@ -42,7 +42,7 @@ export const listMyTickets = createServerFn({ method: "GET" })
 
 // Ticket detail — returns ticket + replies (RLS-enforced)
 export const getTicket = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const supabase = publicClient();
     const { data: ticket } = await supabase
@@ -56,7 +56,7 @@ export const getTicket = createServerFn({ method: "GET" })
 // Authenticated ticket fetch (works for author / admin on private tickets too)
 export const getMyTicket = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: ticket } = await context.supabase
       .from("support_tickets")
@@ -74,7 +74,7 @@ export const getMyTicket = createServerFn({ method: "GET" })
 
 // Public ticket replies (anon-readable)
 export const getPublicTicketReplies = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const supabase = publicClient();
     const { data: replies } = await supabase
@@ -95,7 +95,7 @@ const newTicketSchema = z.object({
 
 export const createTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => newTicketSchema.parse(d))
+  .validator((d) => newTicketSchema.parse(d))
   .handler(async ({ data, context }) => {
     await verifyTurnstile(data.turnstileToken);
     // pulse + data_deletion are always private
@@ -118,7 +118,7 @@ export const createTicket = createServerFn({ method: "POST" })
 
 export const replyToTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         ticketId: z.string().uuid(),
@@ -145,7 +145,7 @@ export const replyToTicket = createServerFn({ method: "POST" })
 
 export const setTicketPublic = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         ticketId: z.string().uuid(),

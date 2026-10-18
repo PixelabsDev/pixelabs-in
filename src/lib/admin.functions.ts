@@ -145,7 +145,7 @@ export const listAllTickets = createServerFn({ method: "GET" })
 
 export const adminGetTicket = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { data: ticket } = await context.supabase
@@ -164,7 +164,7 @@ export const adminGetTicket = createServerFn({ method: "GET" })
 
 export const adminReplyToTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         ticketId: z.string().uuid(),
@@ -232,7 +232,7 @@ const adminEmailSchema = z.object({
 
 export const adminSendCustomEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => adminEmailSchema.parse(d))
+  .validator((d) => adminEmailSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const result = await sendEmailViaInternalRoute({
@@ -261,7 +261,7 @@ export const adminSendCustomEmail = createServerFn({ method: "POST" })
 
 export const adminSetTicketStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         ticketId: z.string().uuid(),
@@ -295,7 +295,7 @@ export const listAllReports = createServerFn({ method: "GET" })
 
 export const adminResolveReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         reportId: z.string().uuid(),
@@ -316,7 +316,7 @@ export const adminResolveReport = createServerFn({ method: "POST" })
 
 export const listAllUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ search: z.string().max(100).optional() }).parse(d ?? {}))
+  .validator((d) => z.object({ search: z.string().max(100).optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     let q = context.supabase
@@ -347,7 +347,7 @@ export const listAllUsers = createServerFn({ method: "GET" })
 
 export const adminSanctionUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -396,7 +396,7 @@ export const adminSanctionUser = createServerFn({ method: "POST" })
 
 export const adminLiftSanction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ sanctionId: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ sanctionId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { data: sanction } = await context.supabase
@@ -439,7 +439,7 @@ export const listAllPostsForMod = createServerFn({ method: "GET" })
 
 export const adminDeletePost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         postId: z.string().uuid(),
@@ -466,7 +466,7 @@ export const adminDeletePost = createServerFn({ method: "POST" })
  */
 export const adminSetPostVisibility = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         postId: z.string().uuid(),
@@ -508,7 +508,7 @@ export const listAllNotesForMod = createServerFn({ method: "GET" })
 
 export const adminDeleteNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         noteId: z.string().uuid(),
