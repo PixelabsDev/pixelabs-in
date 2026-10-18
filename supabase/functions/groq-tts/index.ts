@@ -161,8 +161,26 @@ Deno.serve(async (req) => {
         }),
       });
       if (!res.ok) {
-        const detail = (await res.text()).slice(0, 300);
+        const responseText = await res.text();
+        const detail = responseText.slice(0, 300);
         console.error(`groq-tts ${res.status}: ${detail}`);
+        let errorCode = "";
+        try {
+          errorCode = JSON.parse(responseText)?.error?.code ?? "";
+        } catch {
+          // Keep the generic provider error when Groq does not return JSON.
+        }
+        if (errorCode === "model_terms_required") {
+          return json(
+            req,
+            {
+              error:
+                "The Groq organization admin must accept the Orpheus voice model terms first: " +
+                "https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english",
+            },
+            403,
+          );
+        }
         return json(req, { error: `Text-to-speech failed (${res.status}). You can still read the reply as text.` }, 502);
       }
       const bytes = new Uint8Array(await res.arrayBuffer());
