@@ -1,7 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-// Text-to-speech proxy: reply text -> Groq Orpheus -> base64 WAV audio chunks.
-const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
+// Text-to-speech proxy: reply text -> Sarvam Bulbul v3 -> base64 WAV audio.
+// The SARVAM_API_KEY secret must be set in the Supabase dashboard
+// (Edge Functions -> Secrets -> SARVAM_API_KEY).
+const SARVAM_API_KEY = Deno.env.get("SARVAM_API_KEY");
 
 // --- Security hardening: user auth, per-user rate limit, CORS allowlist ---
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -75,8 +77,7 @@ async function underRateLimit(user: string, fn: string): Promise<boolean> {
   }
 }
 
-const MAX_CHARS = 2000;
-const CHUNK_CHARS = 200; // Orpheus currently accepts at most 200 characters per request.
+const MAX_CHARS = 2400; // bulbul:v3 limit is 2500
 
 function json(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -89,17 +90,17 @@ function json(req: Request, body: unknown, status = 200) {
   });
 }
 
-function splitText(text: string): string[] {
-  const chunks: string[] = [];
-  let remaining = text;
-  while (remaining.length > CHUNK_CHARS) {
-    let end = remaining.lastIndexOf(" ", CHUNK_CHARS);
-    if (end < CHUNK_CHARS / 2) end = CHUNK_CHARS;
-    chunks.push(remaining.slice(0, end).trim());
-    remaining = remaining.slice(end).trim();
-  }
-  if (remaining) chunks.push(remaining);
-  return chunks;
+// Pick a Bulbul language from the script of the reply text (default en-IN).
+function detectLanguage(text: string): string {
+  if (/[\u0900-\u097F]/.test(text)) return "hi-IN"; // Devanagari
+  if (/[\u0980-\u09FF]/.test(text)) return "bn-IN"; // Bengali
+  if (/[\u0A00-\u0A7F]/.test(text)) return "pa-IN"; // Gurmukhi
+  if (/[\u0A80-\u0AFF]/.test(text)) return "gu-IN"; // Gujarati
+  if (/[\u0B80-\u0BFF]/.test(text)) return "ta-IN"; // Tamil
+  if (/[\u0C00-\u0C7F]/.test(text)) return "te-IN"; // Telugu
+  if (/[\u0C80-\u0CFF]/.test(text)) return "kn-IN"; // Kannada
+  if (/[\u0D00-\u0D7F]/.test(text)) return "ml-IN"; // Malayalam
+  return "en-IN";
 }
 
 Deno.serve(async (req) => {
@@ -114,25 +115,25 @@ Deno.serve(async (req) => {
   if (!user) {
     return json(req, { error: "Please sign in to use this feature." }, 401);
   }
-  if (!(await underRateLimit(user, "groq-tts"))) {
+  if (!(await underRateLimit(user, "sarvam-tts"))) {
     return json(
       req,
       { error: "You have sent too many requests this hour. Please try again later." },
       429,
     );
   }
-  if (!GROQ_API_KEY) {
+  if (!SARVAM_API_KEY) {
     return json(
       req,
       {
         error:
-          "Voice replies are not configured yet (missing GROQ_API_KEY secret). Please raise a ticket so the team knows.",
+          "Voice replies are not configured yet (missing SARVAM_API_KEY secret). Please raise a ticket so the team knows.",
       },
       503,
     );
   }
 
-  let payload: { text?: unknown };
+  let payload: { text?: unknown; language_code?: unknown };
   try {
     payload = await req.json();
   } catch {
@@ -144,37 +145,43 @@ Deno.serve(async (req) => {
     return json(req, { error: "No text provided" }, 400);
   }
 
+  const language =
+    typeof payload?.language_code === "string" && payload.language_code
+      ? payload.language_code
+      : detectLanguage(text);
+
   try {
-    const audios: string[] = [];
-    for (const chunk of splitText(text.slice(0, MAX_CHARS))) {
-      const res = await fetch("https://api.groq.com/openai/v1/audio/speech", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${GROQ_API_KEY}`,
-          "Content-Type": "application/json",
+    const res = await fetch("https://api.sarvam.ai/text-to-speech", {
+      method: "POST",
+      headers: {
+        "api-subscription-key": SARVAM_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        text: text.slice(0, MAX_CHARS),
+        target_language_code: language,
+        speaker: "shubh",
+        model: "bulbul:v3",
+        pace: 1.0,
+      }),
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !Array.isArray(data?.audios) || !data.audios[0]) {
+      const detail = JSON.stringify(data)?.slice(0, 300) ?? "";
+      console.error(`sarvam-tts ${res.status}: ${detail}`);
+      return json(
+        req,
+        {
+          error: `Text-to-speech failed (${res.status}). You can still read the reply as text.`,
         },
-        body: JSON.stringify({
-          model: "canopylabs/orpheus-v1-english",
-          input: chunk,
-          voice: "austin",
-          response_format: "wav",
-        }),
-      });
-      if (!res.ok) {
-        const detail = (await res.text()).slice(0, 300);
-        console.error(`groq-tts ${res.status}: ${detail}`);
-        return json(req, { error: `Text-to-speech failed (${res.status}). You can still read the reply as text.` }, 502);
-      }
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      let binary = "";
-      for (let i = 0; i < bytes.length; i += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      }
-      audios.push(btoa(binary));
+        502,
+      );
     }
-    return json(req, { audios, format: "wav" });
+
+    return json(req, { audio: data.audios[0], language_code: language });
   } catch (err) {
-    console.error("groq-tts error:", err);
+    console.error("sarvam-tts error:", err);
     return json(
       req,
       {

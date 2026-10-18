@@ -199,11 +199,10 @@ function PrivacyPage() {
           https://groq.com/privacy.
         </li>
         <li>
-          <strong>Groq (groq.com):</strong> Processes speech-to-text and
+          <strong>Sarvam AI (sarvam.ai):</strong> Provides speech-to-text and
           text-to-speech for voice input and spoken replies on the Ask AI page.
-          Audio and text are processed on Groq's servers under their Services
-          Agreement and Data Processing Addendum. Groq's Privacy Policy is
-          available at https://groq.com/privacy.
+          Audio is processed on Sarvam's servers. Sarvam's Privacy Policy is
+          available at https://sarvam.ai/privacy.
         </li>
         <li>
           <strong>Cloudflare R2 (cloudflare.com):</strong> Provides object

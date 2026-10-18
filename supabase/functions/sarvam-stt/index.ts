@@ -1,7 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-// Speech-to-text proxy: browser audio -> Groq Whisper -> transcript.
-const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
+// Speech-to-text proxy: browser audio -> Sarvam Saaras STT -> transcript.
+// The SARVAM_API_KEY secret must be set in the Supabase dashboard
+// (Edge Functions -> Secrets -> SARVAM_API_KEY).
+const SARVAM_API_KEY = Deno.env.get("SARVAM_API_KEY");
 
 // --- Security hardening: user auth, per-user rate limit, CORS allowlist ---
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -98,7 +100,7 @@ Deno.serve(async (req) => {
   if (!user) {
     return json(req, { error: "Please sign in to use this feature." }, 401);
   }
-  if (!(await underRateLimit(user, "groq-stt"))) {
+  if (!(await underRateLimit(user, "sarvam-stt"))) {
     return json(
       req,
       { error: "You have sent too many requests this hour. Please try again later." },
@@ -109,12 +111,12 @@ Deno.serve(async (req) => {
   if (declaredBytes > 15 * 1024 * 1024) {
     return json(req, { error: "Audio file is too large (max 15 MB)." }, 413);
   }
-  if (!GROQ_API_KEY) {
+  if (!SARVAM_API_KEY) {
     return json(
       req,
       {
         error:
-          "Voice input is not configured yet (missing GROQ_API_KEY secret). Please raise a ticket so the team knows.",
+          "Voice input is not configured yet (missing SARVAM_API_KEY secret). Please raise a ticket so the team knows.",
       },
       503,
     );
@@ -129,19 +131,19 @@ Deno.serve(async (req) => {
 
     const forward = new FormData();
     forward.append("file", file, (file as File).name || "speech.webm");
-    forward.append("model", "whisper-large-v3-turbo");
-    forward.append("response_format", "json");
+    forward.append("model", "saaras:v3");
+    forward.append("language_code", "unknown");
 
-    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+    const res = await fetch("https://api.sarvam.ai/speech-to-text", {
       method: "POST",
-      headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
+      headers: { "api-subscription-key": SARVAM_API_KEY },
       body: forward,
     });
 
     const data = await res.json().catch(() => null);
     if (!res.ok) {
       const detail = JSON.stringify(data)?.slice(0, 300) ?? "";
-      console.error(`groq-stt ${res.status}: ${detail}`);
+      console.error(`sarvam-stt ${res.status}: ${detail}`);
       return json(
         req,
         {
@@ -152,10 +154,11 @@ Deno.serve(async (req) => {
     }
 
     return json(req, {
-      transcript: typeof data?.text === "string" ? data.text : "",
+      transcript: typeof data?.transcript === "string" ? data.transcript : "",
+      language_code: data?.language_code ?? null,
     });
   } catch (err) {
-    console.error("groq-stt error:", err);
+    console.error("sarvam-stt error:", err);
     return json(
       req,
       {
