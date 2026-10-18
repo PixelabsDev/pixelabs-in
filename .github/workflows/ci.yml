@@ -20,12 +20,7 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - name: Audit dependencies
-        # TEMPORARY: GHSA-qx66-fv34-fjm8 (critical, reflected XSS in TanStack Start
-        # server-function responses) is ignored here because the upgrade to the fixed
-        # version (react-start >=1.168.60) broke SSR in production and had to be rolled
-        # back. Removing this ignore is the whole point of the follow-up upgrade — do not
-        # let it sit here. Everything else is still checked.
-        run: bun audit --ignore=GHSA-qx66-fv34-fjm8
+        run: bun audit
       - name: Write .env from GitHub Secrets
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
