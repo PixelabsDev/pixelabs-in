@@ -63,11 +63,32 @@ export const Route = createFileRoute("/")({
     const typedSearch = search as { tab?: FeedTab; topic?: string };
     return { tab: typedSearch.tab ?? "for-you", topic: typedSearch.topic };
   },
-  loader: (): { lcpImage: null } => {
-    // Keep the first HTML response independent of Supabase latency. Feed and
-    // category queries render their existing skeletons while the client loads
-    // data, instead of leaving a blank document while SSR waits on the API.
-    return { lcpImage: null };
+  loader: async ({ context, deps }): Promise<{ lcpImage: string | null }> => {
+    const { tab, topic } = deps as { tab: FeedTab; topic?: string };
+    // Prime the cache on the server so the first paint already contains the feed
+    // (big LCP win vs. fetching only after hydration). "following" is per-user,
+    // so it stays client-side.
+    if (tab === "following") return { lcpImage: null };
+    const categories = await context.queryClient.ensureQueryData({
+      queryKey: ["categories"],
+      queryFn: fetchCategories,
+    });
+    const categoryId = categories.find((c) => c.slug === topic)?.id ?? null;
+    await context.queryClient.ensureQueryData({
+      queryKey: ["feed", tab, categoryId, null],
+      queryFn: () => fetchFeed(tab, categoryId, null),
+    });
+    // The first cover image is the Largest Contentful Paint element on mobile.
+    // Returning its URL lets head() emit <link rel="preload" as="image"> so the
+    // download starts with the document instead of waiting for the parser to
+    // reach the feed card (Lighthouse: "resource load delay").
+    const primed = context.queryClient.getQueryData<FeedItem[]>(["feed", tab, categoryId, null]);
+    const withCover = (primed ?? []).find(
+      (it) => typeof (it as { cover_image_url?: unknown }).cover_image_url === "string",
+    );
+    return {
+      lcpImage: (withCover as { cover_image_url?: string } | undefined)?.cover_image_url ?? null,
+    };
   },
   component: Index,
 });
