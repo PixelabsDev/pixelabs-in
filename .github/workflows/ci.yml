@@ -79,10 +79,13 @@ jobs:
       - name: Debug SSR failure (staging only)
         if: github.ref == 'refs/heads/staging'
         run: |
-          export NITRO_PRESET=node
-          bun run build > /tmp/build-node.log 2>&1 || tail -30 /tmp/build-node.log
+          # Build into a separate directory: the SWA deploy action runs as root, so .output is
+          # no longer writable by the runner user at this point.
+          export NITRO_PRESET=node NITRO_OUTPUT_DIR=/tmp/nodebuild
+          bun run build > /tmp/build-node.log 2>&1 || tail -40 /tmp/build-node.log
+          ls -la /tmp/nodebuild/server/index.mjs || { echo 'NO SERVER ENTRY'; tail -25 /tmp/build-node.log; }
           set -a; [ -f .env ] && . ./.env; set +a
-          node .output/server/index.mjs > /tmp/ssr.log 2>&1 &
+          node /tmp/nodebuild/server/index.mjs > /tmp/ssr.log 2>&1 &
           sleep 10
           echo "=== HTTP status ==="
           curl -sS -o /tmp/body.html -w 'status=%{http_code} bytes=%{size_download}\n' http://localhost:3000/ || true
