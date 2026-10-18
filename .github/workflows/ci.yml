@@ -42,6 +42,26 @@ jobs:
           TURN_TOKEN_ID: ${{ secrets.TURN_TOKEN_ID }}
           TURN_API_TOKEN: ${{ secrets.TURN_API_TOKEN }}
         run: node .github/scripts/inject-turn.mjs
+      # TEMPORARY (staging branch only): reproduce the SSR 500 in the runner so the real error
+      # is visible. Azure SWA does not expose function logs, and the sandbox cannot build this
+      # project (2 GB RAM vs vite's WASM bundler). Remove once the failure is understood.
+      - name: Debug SSR failure (staging only)
+        if: github.ref == 'refs/heads/staging'
+        run: |
+          sudo rm -rf .output
+          export NITRO_PRESET=node
+          bun run build > /tmp/build-node.log 2>&1 || tail -40 /tmp/build-node.log
+          ls -la .output/server/index.mjs || { echo 'NO SERVER ENTRY'; tail -25 /tmp/build-node.log; }
+          set -a; [ -f .env ] && . ./.env; set +a
+          node .output/server/index.mjs > /tmp/ssr.log 2>&1 &
+          sleep 10
+          echo "=== HTTP status ==="
+          curl -sS -o /tmp/body.html -w 'status=%{http_code} bytes=%{size_download}\n' http://localhost:3000/ || true
+          head -c 300 /tmp/body.html || true
+          echo
+          echo "=== server log (last 80 lines) ==="
+          tail -80 /tmp/ssr.log
+
       - name: Build with Azure SWA nitro preset
         env:
           NITRO_PRESET: azure-swa
@@ -72,24 +92,3 @@ jobs:
           # staging branch cannot overwrite the live site.
           production_branch: "main"
           skip_app_build: true
-
-      # TEMPORARY (staging branch only): reproduce the SSR 500 in the runner so the real error
-      # is visible. Azure SWA does not expose function logs, and the sandbox cannot build this
-      # project (2 GB RAM vs vite's WASM bundler). Remove once the failure is understood.
-      - name: Debug SSR failure (staging only)
-        if: github.ref == 'refs/heads/staging'
-        run: |
-          # Build into a separate directory: the SWA deploy action runs as root, so .output is
-          # no longer writable by the runner user at this point.
-          export NITRO_PRESET=node NITRO_OUTPUT_DIR=/tmp/nodebuild
-          bun run build > /tmp/build-node.log 2>&1 || tail -40 /tmp/build-node.log
-          ls -la /tmp/nodebuild/server/index.mjs || { echo 'NO SERVER ENTRY'; tail -25 /tmp/build-node.log; }
-          set -a; [ -f .env ] && . ./.env; set +a
-          node /tmp/nodebuild/server/index.mjs > /tmp/ssr.log 2>&1 &
-          sleep 10
-          echo "=== HTTP status ==="
-          curl -sS -o /tmp/body.html -w 'status=%{http_code} bytes=%{size_download}\n' http://localhost:3000/ || true
-          head -c 300 /tmp/body.html || true
-          echo
-          echo "=== server log (last 80 lines) ==="
-          tail -80 /tmp/ssr.log
