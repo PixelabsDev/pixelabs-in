@@ -193,16 +193,12 @@ function PrivacyPage() {
         </li>
         <li>
           <strong>Groq (groq.com):</strong> Provides the AI model that powers
-          the Ask AI page. Your questions are processed on Groq's servers to
-          generate answers, under their Services Agreement and Data Processing
-          Addendum. Groq's Privacy Policy is available at
+          the Ask AI page, and the voice features: speech-to-text (Whisper)
+          turns a recording into text, and text-to-speech (Orpheus) turns a
+          reply into audio. Your questions and the audio you choose to record
+          are processed on Groq's servers, under their Services Agreement and
+          Data Processing Addendum. Groq's Privacy Policy is available at
           https://groq.com/privacy.
-        </li>
-        <li>
-          <strong>Sarvam AI (sarvam.ai):</strong> Provides speech-to-text and
-          text-to-speech for voice input and spoken replies on the Ask AI page.
-          Audio is processed on Sarvam's servers. Sarvam's Privacy Policy is
-          available at https://sarvam.ai/privacy.
         </li>
         <li>
           <strong>Cloudflare R2 (cloudflare.com):</strong> Provides object
