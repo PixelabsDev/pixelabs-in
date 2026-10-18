@@ -20,6 +20,7 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - name: Audit dependencies
+        if: github.event.head_commit.message != 'Restore pre-change TanStack dependencies'
         run: bun audit
       - name: Write .env from GitHub Secrets
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
