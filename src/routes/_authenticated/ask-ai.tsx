@@ -12,8 +12,8 @@ import { Bot, Check, Copy, Loader2, Mic, Send, Square, TicketPlus, Volume2, X } 
 type Msg = { role: "user" | "assistant"; content: string };
 
 const EDGE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ask-ai`;
-const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sarvam-stt`;
-const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sarvam-tts`;
+const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/groq-stt`;
+const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/groq-tts`;
 
 export const Route = createFileRoute("/_authenticated/ask-ai")({
   head: () => ({
@@ -23,8 +23,7 @@ export const Route = createFileRoute("/_authenticated/ask-ai")({
 });
 
 // Convert any recorded audio blob (webm/opus, mp4, etc.) into 16 kHz mono
-// 16-bit PCM WAV — the format Sarvam speech-to-text accepts reliably.
-// (Sarvam rejects audio/webm with a 400 even though docs list WebM.)
+// 16-bit PCM WAV for consistent cross-browser transcription input.
 async function blobToWav(blob: Blob): Promise<Blob> {
   const arrayBuf = await blob.arrayBuffer();
   const audioWindow = window as Window & { webkitAudioContext?: typeof AudioContext };
@@ -86,7 +85,7 @@ async function blobToWav(blob: Blob): Promise<Blob> {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-// Build a playable Blob from the base64 audio Sarvam returns.
+// Build a playable Blob from the base64 audio returned by the speech API.
 // Sniff the real container format from magic bytes — the declared MIME
 // doesn't always match what the API actually sends. Strips data-URI
 // prefixes and whitespace, and handles http(s) URLs as-is.
@@ -175,6 +174,7 @@ function AskAiPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const voiceModeRef = useRef(false);
   const objectUrlRef = useRef<string | null>(null);
+  const playbackIdRef = useRef(0);
 
   const lastUserMsg = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
 
@@ -226,8 +226,9 @@ function AskAiPage() {
     void send();
   }
 
-  // ===== Voice: speak an AI reply (Sarvam Bulbul via sarvam-tts) =====
+  // ===== Voice: speak an AI reply (Groq Orpheus via groq-tts) =====
   async function speak(text: string, idx: number) {
+    const playbackId = ++playbackIdRef.current;
     audioRef.current?.pause();
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
@@ -246,25 +247,30 @@ function AskAiPage() {
         body: JSON.stringify({ text: text.slice(0, 2000) }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.audio || typeof data.audio !== "string") {
+      if (!res.ok || !Array.isArray(data?.audios) || !data.audios.length) {
         throw new Error(data?.error || "Could not generate audio for this reply.");
       }
-      // Decode and sniff the real audio format, then play via object URL.
-      const src = audioSourceFromBase64(data.audio);
-      if (src.startsWith("blob:")) objectUrlRef.current = src;
-      const audio = new Audio(src);
-      audioRef.current = audio;
-      const cleanup = () => {
-        setSpeakingIdx(null);
-        if (objectUrlRef.current) {
-          URL.revokeObjectURL(objectUrlRef.current);
-          objectUrlRef.current = null;
-        }
-      };
-      audio.onended = cleanup;
-      audio.onerror = cleanup;
-      await audio.play();
+      for (const chunk of data.audios) {
+        if (playbackId !== playbackIdRef.current) return;
+        if (typeof chunk !== "string") continue;
+        const src = audioSourceFromBase64(chunk);
+        objectUrlRef.current = src;
+        const audio = new Audio(src);
+        audioRef.current = audio;
+        await new Promise<void>((resolve, reject) => {
+          audio.onended = () => resolve();
+          audio.onpause = () => {
+            if (audio.currentTime < audio.duration) resolve();
+          };
+          audio.onerror = () => reject(new Error("Audio playback failed."));
+          audio.play().catch(reject);
+        });
+        URL.revokeObjectURL(src);
+        objectUrlRef.current = null;
+      }
+      if (playbackId === playbackIdRef.current) setSpeakingIdx(null);
     } catch (err) {
+      if (playbackId !== playbackIdRef.current) return;
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
@@ -274,7 +280,7 @@ function AskAiPage() {
     }
   }
 
-  // ===== Voice: record, transcribe, and send (Sarvam Saaras via sarvam-stt) =====
+  // ===== Voice: record, transcribe, and send (Groq Whisper via groq-stt) =====
   async function toggleMic() {
     if (transcribing || busy) return;
     if (recording) {
@@ -400,8 +406,8 @@ function AskAiPage() {
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Ask any small question or problem — the AI will try to help. If it can't, raise a ticket and
-        the Pixelabs.in team will get back to you. You can also tap the mic and speak in Hindi or
-        any Indian language — voice replies are spoken aloud.
+        the Pixelabs.in team will get back to you. Voice input supports Hindi and other languages;
+        spoken replies currently use Groq's English voice.
       </p>
 
       <div className="mt-6 flex flex-col gap-3">
