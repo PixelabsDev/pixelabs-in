@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import type { FeedAuthor } from "@/lib/feed";
 import { Poll } from "@/components/Poll";
-import { LinkPreview, firstUrl } from "@/components/LinkPreview";
+import { LinkPreview } from "@/components/LinkPreview";
+import { firstUrl } from "@/lib/text";
 import { FollowButton } from "@/components/FollowButton";
 import { PostImages } from "@/components/ImageLightbox";
 

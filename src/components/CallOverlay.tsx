@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SasVerification } from "@/lib/call-sas";
 import type { CallQuality, QualityLevel } from "@/lib/call-quality";
-import type { CallPeer, CallStatus } from "@/components/CallProvider";
+import type { CallPeer, CallStatus } from "@/lib/call-context";
 
 interface Props {
   status: CallStatus;

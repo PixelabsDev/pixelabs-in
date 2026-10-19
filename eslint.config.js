@@ -36,5 +36,12 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
+  {
+    // These are component libraries and server-rendered email templates, not
+    // Fast Refresh entrypoints. Their public API intentionally includes hooks,
+    // style factories, contexts, or template metadata alongside components.
+    files: ["src/components/ui/**/*.tsx", "src/lib/email-templates/**/*.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
   eslintPluginPrettier,
 );
