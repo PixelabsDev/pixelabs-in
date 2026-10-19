@@ -43,9 +43,7 @@ export const Route = createFileRoute("/feed.xml")({
 
           const authorIds = Array.from(
             new Set(
-              (posts ?? [])
-                .map((p) => p.author_id)
-                .filter((id): id is string => Boolean(id)),
+              (posts ?? []).map((p) => p.author_id).filter((id): id is string => Boolean(id)),
             ),
           );
 

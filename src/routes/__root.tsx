@@ -19,7 +19,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { CallProvider } from "@/components/CallProvider";
 import { supabase } from "@/integrations/supabase/client";
-import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
+import { ThemeProvider } from "@/lib/theme";
+import { THEME_INIT_SCRIPT } from "@/lib/theme-init-script";
 import { registerServiceWorker } from "@/lib/pwa";
 
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,

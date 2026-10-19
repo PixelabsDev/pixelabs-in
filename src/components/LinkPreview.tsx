@@ -2,8 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
 import { fetchLinkPreview } from "@/lib/link-preview.functions";
 
-export { firstUrl } from "@/lib/text";
-
 export function LinkPreview({ url }: { url: string }) {
   const { data } = useQuery({
     queryKey: ["link-preview", url],

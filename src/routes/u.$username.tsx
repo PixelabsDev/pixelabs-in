@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Avatar } from "@/components/Avatar";
 import { FeedCard } from "@/components/FeedCard";
 import { FollowButton } from "@/components/FollowButton";
-import { BlockButton, useIsBlocked } from "@/components/BlockButton";
+import { BlockButton } from "@/components/BlockButton";
+import { useIsBlocked } from "@/lib/useIsBlocked";
 
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { Button } from "@/components/ui/button";

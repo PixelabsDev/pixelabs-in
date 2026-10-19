@@ -1,13 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   loadIceServers,
@@ -23,25 +14,12 @@ import { createQualitySampler, type CallQuality } from "@/lib/call-quality";
 import { notifyIncomingCall, clearCallNotification } from "@/lib/notify.functions";
 import { useAuth } from "@/lib/useAuth";
 import { CallOverlay } from "@/components/CallOverlay";
-
-export interface CallPeer {
-  id: string;
-  name: string;
-  avatar: string | null;
-}
-
-export type CallStatus = "idle" | "outgoing" | "incoming" | "connecting" | "active" | "ended";
-
-interface CallContextValue {
-  status: CallStatus;
-  startCall: (peer: CallPeer, video: boolean) => void;
-}
-
-const CallContext = createContext<CallContextValue>({ status: "idle", startCall: () => {} });
-
-export function useCall() {
-  return useContext(CallContext);
-}
+import {
+  CallContext,
+  type CallContextValue,
+  type CallPeer,
+  type CallStatus,
+} from "@/lib/call-context";
 
 export function CallProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();

@@ -32,7 +32,7 @@ import { decryptFromPeer, encryptForPeer } from "@/lib/e2ee";
 import { uploadEncryptedAttachment } from "@/lib/dm-attachments";
 import { DmAttachment } from "@/components/DmAttachment";
 import { useDmIdentity } from "@/lib/useDmIdentity";
-import { useCall, type CallPeer } from "@/components/CallProvider";
+import { useCall, type CallPeer } from "@/lib/call-context";
 import { supabase } from "@/integrations/supabase/client";
 import type { DMPartner } from "@/lib/messages-api";
 
@@ -60,7 +60,11 @@ function MessageMenu({
       await deleteDirectMessage({ messageId, scope });
       onDone();
       toast.success(
-        deleted ? "Removed from your chat" : scope === "everyone" ? "Deleted for everyone" : "Deleted for you",
+        deleted
+          ? "Removed from your chat"
+          : scope === "everyone"
+            ? "Deleted for everyone"
+            : "Deleted for you",
       );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete the message.");
@@ -240,7 +244,8 @@ function ChatPage() {
       toast.error(
         dmIdentity.needsDeviceSetup
           ? "Messaging is set up on another device — use \u201cSet up on this device\u201d below to message from here."
-          : (dmIdentity.error ?? "Your encrypted messaging key is still loading. Please try again."),
+          : (dmIdentity.error ??
+              "Your encrypted messaging key is still loading. Please try again."),
       );
       return;
     }
@@ -389,7 +394,12 @@ function ChatPage() {
                   )}
                 >
                   {!mine && !m.deleted && (
-                    <MessageMenu messageId={m.id} mine={false} deleted={m.deleted} onDone={refresh} />
+                    <MessageMenu
+                      messageId={m.id}
+                      mine={false}
+                      deleted={m.deleted}
+                      onDone={refresh}
+                    />
                   )}
                   <div
                     className={cn(
@@ -433,7 +443,12 @@ function ChatPage() {
                     </div>
                   </div>
                   {(mine || m.deleted) && (
-                    <MessageMenu messageId={m.id} mine={mine} deleted={m.deleted} onDone={refresh} />
+                    <MessageMenu
+                      messageId={m.id}
+                      mine={mine}
+                      deleted={m.deleted}
+                      onDone={refresh}
+                    />
                   )}
                 </div>
               );
