@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const notifyPublishedContent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) =>
+  .validator((data) =>
     z.object({ kind: z.enum(["note", "post"]), id: z.string().uuid() }).parse(data),
   )
   .handler(async ({ data, context }) => {

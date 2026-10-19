@@ -1,7 +1,7 @@
 name: Azure Static Web Apps CI/CD
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
       - name: Audit dependencies
         run: bun audit
       - name: Write .env from GitHub Secrets
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         env:
           SUPABASE_JWKS_URL: ${{ secrets.SUPABASE_JWKS_URL }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
@@ -37,11 +37,31 @@ jobs:
           SAFE_BROWSING_API_KEY: ${{ secrets.SAFE_BROWSING_API_KEY }}
         run: node .github/scripts/write-env.mjs
       - name: Inject TURN secrets for server bundle
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         env:
           TURN_TOKEN_ID: ${{ secrets.TURN_TOKEN_ID }}
           TURN_API_TOKEN: ${{ secrets.TURN_API_TOKEN }}
         run: node .github/scripts/inject-turn.mjs
+      # TEMPORARY (staging branch only): reproduce the SSR 500 in the runner so the real error
+      # is visible. Azure SWA does not expose function logs, and the sandbox cannot build this
+      # project (2 GB RAM vs vite's WASM bundler). Remove once the failure is understood.
+      - name: Debug SSR failure (staging only)
+        if: github.ref == 'refs/heads/staging'
+        run: |
+          sudo rm -rf .output
+          export NITRO_PRESET=node
+          bun run build > /tmp/build-node.log 2>&1 || tail -40 /tmp/build-node.log
+          ls -la .output/server/index.mjs || { echo 'NO SERVER ENTRY'; tail -25 /tmp/build-node.log; }
+          set -a; [ -f .env ] && . ./.env; set +a
+          node .output/server/index.mjs > /tmp/ssr.log 2>&1 &
+          sleep 10
+          echo "=== HTTP status ==="
+          curl -sS -o /tmp/body.html -w 'status=%{http_code} bytes=%{size_download}\n' http://localhost:3000/ || true
+          head -c 300 /tmp/body.html || true
+          echo
+          echo "=== server log (last 80 lines) ==="
+          tail -80 /tmp/ssr.log
+
       - name: Build with Azure SWA nitro preset
         env:
           NITRO_PRESET: azure-swa
@@ -57,7 +77,7 @@ jobs:
           printf '%s' "${{ github.sha }}" > .output/public/version.txt
       - name: Build And Deploy
         # Pull requests validate the build without uploading a preview to Azure.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
         with:
@@ -67,4 +87,8 @@ jobs:
           app_location: ".output/public"
           api_location: ".output/server"
           output_location: ""
+          # production_branch is the safety switch: with it set, pushes to any OTHER
+          # branch deploy to a preview environment instead of production, so the
+          # staging branch cannot overwrite the live site.
+          production_branch: "main"
           skip_app_build: true

@@ -28,7 +28,7 @@ function decode(s: string) {
 
 /** Fetches Open Graph metadata for a public URL so feed cards can show a preview. */
 export const fetchLinkPreview = createServerFn({ method: "GET" })
-  .inputValidator((data: { url: string }) => {
+  .validator((data: { url: string }) => {
     const parsed = new URL(data.url);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
       throw new Error("Unsupported URL");

@@ -54,7 +54,7 @@ function createAdminClient() {
 }
 
 export const verifyEmailOtp = createServerFn({ method: "POST" })
-  .inputValidator((data) => verifySchema.parse(data))
+  .validator((data) => verifySchema.parse(data))
   .handler(async ({ data }) => {
     const supabase = createAdminClient();
     const normalizedEmail = data.email.trim().toLowerCase();

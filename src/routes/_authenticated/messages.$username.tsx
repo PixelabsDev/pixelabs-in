@@ -43,10 +43,13 @@ function callPeer(p: DMPartner): CallPeer {
 function MessageMenu({
   messageId,
   mine,
+  deleted = false,
   onDone,
 }: {
   messageId: string;
   mine: boolean;
+  /** A tombstone ("This message was deleted") can be cleared from your own view. */
+  deleted?: boolean;
   onDone: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -56,7 +59,9 @@ function MessageMenu({
     try {
       await deleteDirectMessage({ messageId, scope });
       onDone();
-      toast.success(scope === "everyone" ? "Deleted for everyone" : "Deleted for you");
+      toast.success(
+        deleted ? "Removed from your chat" : scope === "everyone" ? "Deleted for everyone" : "Deleted for you",
+      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete the message.");
     } finally {
@@ -77,16 +82,24 @@ function MessageMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={mine ? "start" : "end"}>
-        <DropdownMenuItem className="cursor-pointer" onSelect={() => void remove("me")}>
-          Delete for me
-        </DropdownMenuItem>
-        {mine && (
-          <DropdownMenuItem
-            className="cursor-pointer text-destructive"
-            onSelect={() => void remove("everyone")}
-          >
-            Delete for everyone
+        {deleted ? (
+          <DropdownMenuItem className="cursor-pointer" onSelect={() => void remove("me")}>
+            Remove from chat
           </DropdownMenuItem>
+        ) : (
+          <>
+            <DropdownMenuItem className="cursor-pointer" onSelect={() => void remove("me")}>
+              Delete for me
+            </DropdownMenuItem>
+            {mine && (
+              <DropdownMenuItem
+                className="cursor-pointer text-destructive"
+                onSelect={() => void remove("everyone")}
+              >
+                Delete for everyone
+              </DropdownMenuItem>
+            )}
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -204,13 +217,30 @@ function ChatPage() {
     };
   }, [thread.data?.messages, partnerKey, user?.id]);
 
+  async function setUpHere() {
+    const ok = window.confirm(
+      "Set up encrypted messaging on this device?\n\n" +
+        "Messages that were encrypted to your other device's key cannot be read here, and your " +
+        "other device will not receive new messages until it is set up again.",
+    );
+    if (!ok) return;
+    try {
+      await dmIdentity.setUpOnThisDevice();
+      toast.success("Encrypted messaging is set up on this device.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not set up messaging here.");
+    }
+  }
+
   async function send() {
     if (sendingRef.current) return;
     const partner = thread.data?.partner;
     if (!partner || (!body.trim() && !file)) return;
     if (!user?.id || !dmIdentity.ready) {
       toast.error(
-        dmIdentity.error ?? "Your encrypted messaging key is still loading. Please try again.",
+        dmIdentity.needsDeviceSetup
+          ? "Messaging is set up on another device — use \u201cSet up on this device\u201d below to message from here."
+          : (dmIdentity.error ?? "Your encrypted messaging key is still loading. Please try again."),
       );
       return;
     }
@@ -308,14 +338,6 @@ function ChatPage() {
 
       {/* Scrollable Messages */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
-        {dmIdentity.error && (
-          <p
-            role="status"
-            className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
-          >
-            {dmIdentity.error}
-          </p>
-        )}
         {/* Encryption notice */}
         <div className="mx-auto mb-4 flex max-w-sm items-center justify-center gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-center text-[0.7rem] leading-snug text-muted-foreground">
           <Lock className="h-3 w-3 shrink-0 text-emerald-500" />
@@ -367,7 +389,7 @@ function ChatPage() {
                   )}
                 >
                   {!mine && !m.deleted && (
-                    <MessageMenu messageId={m.id} mine={false} onDone={refresh} />
+                    <MessageMenu messageId={m.id} mine={false} deleted={m.deleted} onDone={refresh} />
                   )}
                   <div
                     className={cn(
@@ -410,7 +432,9 @@ function ChatPage() {
                       {mine && !m.deleted && <CheckCheck className="h-3 w-3" />}
                     </div>
                   </div>
-                  {mine && !m.deleted && <MessageMenu messageId={m.id} mine onDone={refresh} />}
+                  {(mine || m.deleted) && (
+                    <MessageMenu messageId={m.id} mine={mine} deleted={m.deleted} onDone={refresh} />
+                  )}
                 </div>
               );
             })}
@@ -424,6 +448,18 @@ function ChatPage() {
         {!canMessage && partner && (
           <p className="mb-1.5 text-center text-[0.7rem] text-muted-foreground">
             You can message each other only when you both follow one another.
+          </p>
+        )}
+        {dmIdentity.needsDeviceSetup && (
+          <p className="mb-1.5 text-center text-[0.7rem] text-muted-foreground">
+            Messaging was set up on another device.{" "}
+            <button
+              type="button"
+              className="underline underline-offset-2 hover:text-foreground"
+              onClick={() => void setUpHere()}
+            >
+              Set up on this device
+            </button>
           </p>
         )}
         {file && (

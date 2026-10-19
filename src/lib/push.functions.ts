@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const savePushSubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         endpoint: z.string().url().max(1000),
@@ -32,7 +32,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
 
 export const removePushSubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ endpoint: z.string().url().max(1000) }).parse(d))
+  .validator((d) => z.object({ endpoint: z.string().url().max(1000) }).parse(d))
   .handler(async ({ data, context }) => {
     await context.supabase
       .from("push_subscriptions")
@@ -45,7 +45,7 @@ export const removePushSubscription = createServerFn({ method: "POST" })
 /** Sends a test notification to the caller's own registered devices. */
 export const sendTestPush = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         title: z.string().max(120).optional(),
