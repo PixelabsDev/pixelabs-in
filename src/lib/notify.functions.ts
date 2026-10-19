@@ -92,9 +92,7 @@ export const notifyNoteLike = createServerFn({ method: "POST" })
 /** Tell an author that someone commented on their article. */
 export const notifyComment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d) =>
-    z.object({ postId: z.string().uuid(), preview: z.string().max(300) }).parse(d),
-  )
+  .validator((d) => z.object({ postId: z.string().uuid(), preview: z.string().max(300) }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: post } = await context.supabase
       .from("posts")

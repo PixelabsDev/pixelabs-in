@@ -19,6 +19,8 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+      - name: Lint
+        run: bun run lint
       - name: Audit dependencies
         run: bun audit
       - name: Write .env from GitHub Secrets
