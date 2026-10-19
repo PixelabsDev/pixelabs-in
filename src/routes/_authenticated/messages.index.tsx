@@ -30,7 +30,8 @@ export const Route = createFileRoute("/_authenticated/messages/")({
 
 function MessagesPage() {
   const { user } = useAuth();
-  const dmIdentity = useDmIdentity(user?.id ?? null);
+  // Keeps this device's messaging key published while the list is open.
+  useDmIdentity(user?.id ?? null);
   const conversations = useQuery({
     queryKey: ["dm", user?.id, "conversations"],
     queryFn: () => listConversations(),
@@ -75,15 +76,6 @@ function MessagesPage() {
           you follow each other
         </p>
       </header>
-
-      {dmIdentity.error && (
-        <p
-          role="status"
-          className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
-        >
-          {dmIdentity.error}
-        </p>
-      )}
 
       <section className="space-y-2">
         {conversations.isPending && (
