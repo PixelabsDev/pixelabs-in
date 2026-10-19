@@ -12,8 +12,8 @@ import { Bot, Check, Copy, Loader2, Mic, Send, Square, TicketPlus, Volume2, X } 
 type Msg = { role: "user" | "assistant"; content: string };
 
 const EDGE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ask-ai`;
-const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sarvam-stt`;
-const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sarvam-tts`;
+const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/groq-stt`;
+const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/groq-tts`;
 
 export const Route = createFileRoute("/_authenticated/ask-ai")({
   head: () => ({
@@ -23,8 +23,8 @@ export const Route = createFileRoute("/_authenticated/ask-ai")({
 });
 
 // Convert any recorded audio blob (webm/opus, mp4, etc.) into 16 kHz mono
-// 16-bit PCM WAV — the format Sarvam speech-to-text accepts reliably.
-// (Sarvam rejects audio/webm with a 400 even though docs list WebM.)
+// 16-bit PCM WAV — the format the speech-to-text service accepts reliably
+// (WebM recordings are rejected by some providers, so we always convert).
 async function blobToWav(blob: Blob): Promise<Blob> {
   const arrayBuf = await blob.arrayBuffer();
   const audioWindow = window as Window & { webkitAudioContext?: typeof AudioContext };
@@ -86,7 +86,7 @@ async function blobToWav(blob: Blob): Promise<Blob> {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-// Build a playable Blob from the base64 audio Sarvam returns.
+// Build a playable Blob from the base64 audio the voice service returns.
 // Sniff the real container format from magic bytes — the declared MIME
 // doesn't always match what the API actually sends. Strips data-URI
 // prefixes and whitespace, and handles http(s) URLs as-is.
@@ -175,6 +175,8 @@ function AskAiPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const voiceModeRef = useRef(false);
   const objectUrlRef = useRef<string | null>(null);
+  // A spoken reply can arrive as several audio chunks; each blob URL needs revoking.
+  const chunkUrlsRef = useRef<string[]>([]);
 
   const lastUserMsg = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
 
@@ -226,13 +228,15 @@ function AskAiPage() {
     void send();
   }
 
-  // ===== Voice: speak an AI reply (Sarvam Bulbul via sarvam-tts) =====
+  // ===== Voice: speak an AI reply (Groq Orpheus via groq-tts) =====
   async function speak(text: string, idx: number) {
     audioRef.current?.pause();
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
+    for (const u of chunkUrlsRef.current) URL.revokeObjectURL(u);
+    chunkUrlsRef.current = [];
     try {
       setSpeakingIdx(idx);
       const { data: sessionData } = await supabase.auth.getSession();
@@ -246,24 +250,41 @@ function AskAiPage() {
         body: JSON.stringify({ text: text.slice(0, 2000) }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.audio || typeof data.audio !== "string") {
+      // groq-tts answers with { audios: string[] }: Orpheus caps a request at
+      // roughly 200 characters, so a long reply comes back as several WAV
+      // chunks. The older single-audio shape is still accepted, so the two
+      // services can be swapped without a flag day.
+      const raw: string[] = Array.isArray(data?.audios)
+        ? (data.audios as unknown[]).filter((a): a is string => typeof a === "string")
+        : typeof data?.audio === "string"
+          ? [data.audio as string]
+          : [];
+      if (!res.ok || raw.length === 0) {
         throw new Error(data?.error || "Could not generate audio for this reply.");
       }
-      // Decode and sniff the real audio format, then play via object URL.
-      const src = audioSourceFromBase64(data.audio);
-      if (src.startsWith("blob:")) objectUrlRef.current = src;
-      const audio = new Audio(src);
-      audioRef.current = audio;
+      // Decode and sniff the real audio format, then play via object URLs.
+      const srcs = raw.map(audioSourceFromBase64);
+      chunkUrlsRef.current = srcs.filter((u) => u.startsWith("blob:"));
+      objectUrlRef.current = chunkUrlsRef.current[0] ?? null;
       const cleanup = () => {
         setSpeakingIdx(null);
-        if (objectUrlRef.current) {
-          URL.revokeObjectURL(objectUrlRef.current);
-          objectUrlRef.current = null;
-        }
+        for (const u of chunkUrlsRef.current) URL.revokeObjectURL(u);
+        chunkUrlsRef.current = [];
+        objectUrlRef.current = null;
       };
-      audio.onended = cleanup;
-      audio.onerror = cleanup;
-      await audio.play();
+      // Play the chunks back to back so the reply sounds continuous.
+      const playFrom = (i: number) => {
+        if (i >= srcs.length) {
+          cleanup();
+          return;
+        }
+        const audio = new Audio(srcs[i]);
+        audioRef.current = audio;
+        audio.onended = () => playFrom(i + 1);
+        audio.onerror = cleanup;
+        void audio.play().catch(cleanup);
+      };
+      playFrom(0);
     } catch (err) {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
@@ -274,7 +295,7 @@ function AskAiPage() {
     }
   }
 
-  // ===== Voice: record, transcribe, and send (Sarvam Saaras via sarvam-stt) =====
+  // ===== Voice: record, transcribe, and send (Groq Whisper via groq-stt) =====
   async function toggleMic() {
     if (transcribing || busy) return;
     if (recording) {
