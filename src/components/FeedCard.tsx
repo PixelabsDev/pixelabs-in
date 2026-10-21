@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, memo } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { Lock, Clock } from "lucide-react";
@@ -59,7 +59,17 @@ function Meta({ item }: { item: FeedItem }) {
   );
 }
 
-export function FeedCard({ item, priority = false }: { item: FeedItem; priority?: boolean }) {
+// ⚡ Bolt Optimization:
+// Wrapped FeedCard in React.memo() to prevent unnecessary re-renders during feed scroll
+// or when parent component state (like isFetching) changes.
+// Expected Impact: Significantly smoother scrolling and reduced CPU usage on large feeds.
+export const FeedCard = memo(function FeedCard({
+  item,
+  priority = false,
+}: {
+  item: FeedItem;
+  priority?: boolean;
+}) {
   if (item.kind === "note") {
     return (
       <article className="rounded-2xl border border-border bg-card p-4 transition-colors hover:border-foreground/15">
@@ -161,4 +171,4 @@ export function FeedCard({ item, priority = false }: { item: FeedItem; priority?
       </div>
     </article>
   );
-}
+});
