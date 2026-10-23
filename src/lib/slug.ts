@@ -1,3 +1,7 @@
+import { customAlphabet } from "nanoid";
+
+const generateStamp = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 5);
+
 export function slugify(input: string): string {
   return input
     .toLowerCase()
@@ -9,6 +13,8 @@ export function slugify(input: string): string {
 }
 
 export function uniqueSlug(base: string): string {
-  const stamp = Math.random().toString(36).slice(2, 7);
+  // Use cryptographically secure random values instead of Math.random
+  // which can be predictable
+  const stamp = generateStamp();
   return `${slugify(base) || "post"}-${stamp}`;
 }
