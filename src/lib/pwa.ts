@@ -10,7 +10,7 @@
 export const OFFLINE_SW_URL = "/sw.js";
 export const PUSH_SW_URL = "/push-sw.js";
 
-function isPreviewHost(hostname: string): boolean {
+export function isPreviewHost(hostname: string): boolean {
   return (
     hostname.startsWith("id-preview--") ||
     hostname.startsWith("preview--") ||
