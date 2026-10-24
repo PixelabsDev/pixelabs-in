@@ -368,30 +368,75 @@ export default {
         }
         await ensureSchema(env);
         const all = [];
-        let from = 0;
-        for (;;) {
-          const res = await fetch(
-            `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=${from}`,
-            {
-              headers: {
-                apikey: SUPABASE_SERVICE_KEY,
-                Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
-              },
+        // Fetch first page and get total exact count
+        const firstRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=0`,
+          {
+            headers: {
+              apikey: SUPABASE_SERVICE_KEY,
+              Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+              Prefer: "count=exact",
             },
-          );
-          const rows = await res.json();
-          if (!Array.isArray(rows) || rows.length === 0) {
-            if (!Array.isArray(rows) && rows.message) {
-              return json(
-                { error: "supabase query failed", detail: rows.message, status: res.status },
-                { status: 502 },
+          },
+        );
+        const firstRows = await firstRes.json();
+        if (!Array.isArray(firstRows)) {
+          if (firstRows && firstRows.message) {
+            return json(
+              {
+                error: "supabase query failed",
+                detail: firstRows.message,
+                status: firstRes.status,
+              },
+              { status: 502 },
+            );
+          }
+        } else {
+          all.push(...firstRows);
+
+          let totalCount = firstRows.length;
+          const range = firstRes.headers.get("content-range");
+          if (range) {
+            const m = range.match(/\/(\d+)/);
+            if (m) totalCount = parseInt(m[1], 10);
+          }
+
+          if (totalCount > 500) {
+            const promises = [];
+            for (let from = 500; from < totalCount; from += 500) {
+              promises.push(
+                fetch(
+                  `${SUPABASE_URL}/rest/v1/posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&published=eq.true&is_private=eq.false&order=created_at.asc&limit=500&offset=${from}`,
+                  {
+                    headers: {
+                      apikey: SUPABASE_SERVICE_KEY,
+                      Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+                    },
+                  },
+                ).then(async (res) => {
+                  const data = await res.json();
+                  return { status: res.status, data };
+                }),
               );
             }
-            break;
+            const results = await Promise.all(promises);
+            for (const { status, data: rows } of results) {
+              if (!Array.isArray(rows)) {
+                if (rows && rows.message) {
+                  return json(
+                    {
+                      error: "supabase query failed on parallel fetch",
+                      detail: rows.message,
+                      status,
+                    },
+                    { status: 502 },
+                  );
+                }
+              } else {
+                all.push(...rows);
+              }
+            }
           }
-          all.push(...rows);
-          if (rows.length < 500) break;
-          from += 500;
         }
         const mapped = all.map((p) => {
           const cat = p.category ?? null;
