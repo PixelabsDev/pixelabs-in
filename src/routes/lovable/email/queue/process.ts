@@ -198,6 +198,13 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             }
           }
 
+          const successfulEmailLogs: {
+            message_id: string | null | undefined;
+            template_name: string;
+            recipient_email: string;
+            status: string;
+          }[] = [];
+
           for (let i = 0; i < messages.length; i++) {
             const msg = messages[i];
             const payload = parseQueuedEmail(msg.message);
@@ -294,8 +301,8 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                 { apiKey, sendUrl: process.env.LOVABLE_SEND_URL },
               );
 
-              // Log success
-              await supabase.from("email_send_log").insert({
+              // Log success (deferred for bulk insert)
+              successfulEmailLogs.push({
                 message_id: payload.message_id,
                 template_name: payload.label || queue,
                 recipient_email: payload.to,
@@ -344,6 +351,17 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                   .eq("id", 1);
 
                 // Stop processing — remaining messages stay in queue (VT expires, retried next cycle)
+                if (successfulEmailLogs.length > 0) {
+                  const { error: insertError } = await supabase
+                    .from("email_send_log")
+                    .insert(successfulEmailLogs);
+                  if (insertError) {
+                    console.error("Failed to bulk insert successful email logs before stopping", {
+                      queue,
+                      error: insertError,
+                    });
+                  }
+                }
                 return Response.json({ processed: totalProcessed, stopped: "rate_limited" });
               }
 
@@ -351,6 +369,17 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               // message, so move straight to DLQ and stop processing the rest of the batch.
               if (isForbidden(error)) {
                 await moveToDlq(supabase, queue, msg, errorMsg.slice(0, 1000));
+                if (successfulEmailLogs.length > 0) {
+                  const { error: insertError } = await supabase
+                    .from("email_send_log")
+                    .insert(successfulEmailLogs);
+                  if (insertError) {
+                    console.error("Failed to bulk insert successful email logs before stopping", {
+                      queue,
+                      error: insertError,
+                    });
+                  }
+                }
                 return Response.json({ processed: totalProcessed, stopped: "forbidden" });
               }
 
@@ -372,6 +401,18 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             // Small delay between sends to smooth bursts
             if (i < messages.length - 1) {
               await new Promise((r) => setTimeout(r, sendDelayMs));
+            }
+          }
+
+          if (successfulEmailLogs.length > 0) {
+            const { error: insertError } = await supabase
+              .from("email_send_log")
+              .insert(successfulEmailLogs);
+            if (insertError) {
+              console.error("Failed to bulk insert successful email logs", {
+                queue,
+                error: insertError,
+              });
             }
           }
         }
