@@ -32,11 +32,79 @@ interface CommentRow {
 // browser no longer has to reach the model itself (which used to fail open and
 // let a comment through before the sweep caught it).
 
+import type { User } from "@supabase/supabase-js";
+
+// ⚡ Bolt Optimization:
+// Extracted CommentComposer to isolate the text input state.
+// Previously, typing in the textarea caused the entire Comments component
+// (and the full list of comments) to re-render on every keystroke.
+// This prevents O(N) re-renders, significantly reducing input lag.
+function CommentComposer({
+  postId,
+  user,
+  onPosted,
+}: {
+  postId: string;
+  user: User;
+  onPosted: () => void;
+}) {
+  const [content, setContent] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    const text = content.trim();
+    if (!text) return;
+    if (text.length > 2000) return toast.error("Comment too long");
+    setSubmitting(true);
+    const { data, error } = await supabase
+      .from("comments")
+      .insert({ post_id: postId, author_id: user.id, content: text })
+      .select("id, is_hidden, moderation_state, moderation_score")
+      .single();
+    setSubmitting(false);
+    if (error) return toast.error(error.message);
+    setContent("");
+    const row = data as { is_hidden: boolean | null } | null;
+    if (row?.is_hidden) {
+      toast.error(
+        "Your comment was hidden by auto-moderation — it was flagged as toxic or abusive. Only you can see it.",
+      );
+    } else {
+      toast.success("Comment posted");
+    }
+    onPosted();
+  }
+
+  return (
+    <form onSubmit={submit} className="mb-6 space-y-2">
+      <Textarea
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        placeholder="Share your thoughts…"
+        rows={3}
+        maxLength={2000}
+        className="resize-none"
+      />
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-muted-foreground">
+          By posting you agree to our{" "}
+          <Link to="/guidelines" className="underline hover:text-foreground">
+            Community Guidelines.
+          </Link>
+        </p>
+        <Button type="submit" size="sm" disabled={submitting || !content.trim()}>
+          {submitting ? "Posting…" : "Post comment"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export function Comments({ postId }: { postId: string }) {
   const { user } = useAuth();
   const [comments, setComments] = useState<CommentRow[]>([]);
-  const [content, setContent] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -76,32 +144,6 @@ export function Comments({ postId }: { postId: string }) {
     load(); /* eslint-disable-next-line */
   }, [postId]);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user) return;
-    const text = content.trim();
-    if (!text) return;
-    if (text.length > 2000) return toast.error("Comment too long");
-    setSubmitting(true);
-    const { data, error } = await supabase
-      .from("comments")
-      .insert({ post_id: postId, author_id: user.id, content: text })
-      .select("id, is_hidden, moderation_state, moderation_score")
-      .single();
-    setSubmitting(false);
-    if (error) return toast.error(error.message);
-    setContent("");
-    const row = data as { is_hidden: boolean | null } | null;
-    if (row?.is_hidden) {
-      toast.error(
-        "Your comment was hidden by auto-moderation — it was flagged as toxic or abusive. Only you can see it.",
-      );
-    } else {
-      toast.success("Comment posted");
-    }
-    load();
-  }
-
   async function deleteComment(commentId: string) {
     setDeletingId(commentId);
     const { error } = await supabase
@@ -125,27 +167,7 @@ export function Comments({ postId }: { postId: string }) {
       </h2>
 
       {user ? (
-        <form onSubmit={submit} className="mb-6 space-y-2">
-          <Textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Share your thoughts…"
-            rows={3}
-            maxLength={2000}
-            className="resize-none"
-          />
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">
-              By posting you agree to our{" "}
-              <Link to="/guidelines" className="underline hover:text-foreground">
-                Community Guidelines.
-              </Link>
-            </p>
-            <Button type="submit" size="sm" disabled={submitting || !content.trim()}>
-              {submitting ? "Posting…" : "Post comment"}
-            </Button>
-          </div>
-        </form>
+        <CommentComposer postId={postId} user={user} onPosted={load} />
       ) : (
         <p className="mb-6 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           <Link to="/auth" className="underline">
