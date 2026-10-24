@@ -198,6 +198,30 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             }
           }
 
+          const successfulEmailLogs: {
+            message_id: string | null | undefined;
+            template_name: string;
+            recipient_email: string;
+            status: string;
+          }[] = [];
+          const successfulMessageIds: number[] = [];
+
+          const flushDeletes = async () => {
+            if (successfulMessageIds.length > 0) {
+              const { error: delError } = await supabase.rpc("delete_email_batch", {
+                queue_name: queue,
+                message_ids: successfulMessageIds,
+              });
+              if (delError) {
+                console.error("Failed to delete batch of sent messages from queue", {
+                  queue,
+                  error: delError,
+                });
+              }
+              successfulMessageIds.length = 0; // Clear the array
+            }
+          };
+
           for (let i = 0; i < messages.length; i++) {
             const msg = messages[i];
             const payload = parseQueuedEmail(msg.message);
@@ -260,17 +284,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                   msg_id: msg.msg_id,
                   message_id: payload.message_id,
                 });
-                const { error: dupDelError } = await supabase.rpc("delete_email", {
-                  queue_name: queue,
-                  message_id: msg.msg_id,
-                });
-                if (dupDelError) {
-                  console.error("Failed to delete duplicate message from queue", {
-                    queue,
-                    msg_id: msg.msg_id,
-                    error: dupDelError,
-                  });
-                }
+                successfulMessageIds.push(msg.msg_id);
                 continue;
               }
             }
@@ -294,26 +308,15 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                 { apiKey, sendUrl: process.env.LOVABLE_SEND_URL },
               );
 
-              // Log success
-              await supabase.from("email_send_log").insert({
+              // Log success (deferred for bulk insert)
+              successfulEmailLogs.push({
                 message_id: payload.message_id,
                 template_name: payload.label || queue,
                 recipient_email: payload.to,
                 status: "sent",
               });
 
-              // Delete from queue
-              const { error: delError } = await supabase.rpc("delete_email", {
-                queue_name: queue,
-                message_id: msg.msg_id,
-              });
-              if (delError) {
-                console.error("Failed to delete sent message from queue", {
-                  queue,
-                  msg_id: msg.msg_id,
-                  error: delError,
-                });
-              }
+              successfulMessageIds.push(msg.msg_id);
               totalProcessed++;
             } catch (error) {
               const errorMsg = error instanceof Error ? error.message : String(error);
@@ -344,6 +347,18 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                   .eq("id", 1);
 
                 // Stop processing — remaining messages stay in queue (VT expires, retried next cycle)
+                if (successfulEmailLogs.length > 0) {
+                  const { error: insertError } = await supabase
+                    .from("email_send_log")
+                    .insert(successfulEmailLogs);
+                  if (insertError) {
+                    console.error("Failed to bulk insert successful email logs before stopping", {
+                      queue,
+                      error: insertError,
+                    });
+                  }
+                }
+                await flushDeletes();
                 return Response.json({ processed: totalProcessed, stopped: "rate_limited" });
               }
 
@@ -351,6 +366,18 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               // message, so move straight to DLQ and stop processing the rest of the batch.
               if (isForbidden(error)) {
                 await moveToDlq(supabase, queue, msg, errorMsg.slice(0, 1000));
+                if (successfulEmailLogs.length > 0) {
+                  const { error: insertError } = await supabase
+                    .from("email_send_log")
+                    .insert(successfulEmailLogs);
+                  if (insertError) {
+                    console.error("Failed to bulk insert successful email logs before stopping", {
+                      queue,
+                      error: insertError,
+                    });
+                  }
+                }
+                await flushDeletes();
                 return Response.json({ processed: totalProcessed, stopped: "forbidden" });
               }
 
@@ -374,6 +401,20 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               await new Promise((r) => setTimeout(r, sendDelayMs));
             }
           }
+
+          if (successfulEmailLogs.length > 0) {
+            const { error: insertError } = await supabase
+              .from("email_send_log")
+              .insert(successfulEmailLogs);
+            if (insertError) {
+              console.error("Failed to bulk insert successful email logs", {
+                queue,
+                error: insertError,
+              });
+            }
+          }
+          // Delete all successfully processed messages in one batch at the end of the queue
+          await flushDeletes();
         }
 
         return Response.json({ processed: totalProcessed });
