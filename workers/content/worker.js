@@ -65,9 +65,11 @@ async function supabaseGet(env, restPath) {
 // and return null. Used by /sync-slug AND the cache-miss read path, so the
 // cache heals in BOTH directions (private → removed, public → restored).
 async function syncOne(env, slug) {
+  // Use JSON.stringify to safely quote and escape the string for PostgREST
+  const safeSlug = encodeURIComponent(JSON.stringify(slug));
   const rows = await supabaseGet(
     env,
-    `posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&slug=eq.${encodeURIComponent(slug)}&limit=1`,
+    `posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&slug=eq.${safeSlug}&limit=1`,
   );
   const p = Array.isArray(rows) && rows[0];
   if (!p || p.published === false || p.is_private === true) {
@@ -200,9 +202,11 @@ export default {
         // v3: verify live privacy state; purge the stale row if it changed.
         // Fails CLOSED (404) when the live state can't be verified.
         const slug = decodeURIComponent(one[1]);
+        // Use JSON.stringify to safely quote and escape the string for PostgREST
+        const safeSlug = encodeURIComponent(JSON.stringify(slug));
         const live = await supabaseGet(
           env,
-          `posts?select=id,published,is_private&slug=eq.${encodeURIComponent(slug)}`,
+          `posts?select=id,published,is_private&slug=eq.${safeSlug}`,
         );
         const liveRow = Array.isArray(live) && live[0];
         if (!liveRow) return json({ error: "not_found" }, { status: 404 });
