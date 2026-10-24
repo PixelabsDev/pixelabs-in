@@ -1585,6 +1585,10 @@ export type Database = {
         Args: { message_id: number; queue_name: string };
         Returns: boolean;
       };
+      delete_email_batch: {
+        Args: { message_ids: number[]; queue_name: string };
+        Returns: boolean;
+      };
       enqueue_email: {
         Args: { payload: Json; queue_name: string };
         Returns: number;
