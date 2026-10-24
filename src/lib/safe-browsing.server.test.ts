@@ -39,8 +39,9 @@ describe("isUrlFlagged error paths and timeouts", () => {
       return 1 as unknown as ReturnType<typeof setTimeout>;
     }) as typeof setTimeout;
 
-    global.fetch = vi.fn().mockImplementation(
-      async (_url: string | URL | globalThis.Request, init?: RequestInit) => {
+    global.fetch = vi
+      .fn()
+      .mockImplementation(async (_url: string | URL | globalThis.Request, init?: RequestInit) => {
         if (init?.signal?.aborted) {
           throw new Error("AbortError");
         }
@@ -49,8 +50,7 @@ describe("isUrlFlagged error paths and timeouts", () => {
             reject(new Error("AbortError"));
           });
         });
-      },
-    );
+      });
 
     const result = await isUrlFlagged("https://example.com/timeout");
 
