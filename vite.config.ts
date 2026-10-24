@@ -16,8 +16,6 @@ import type { Plugin } from "vite";
 
 // Load all env vars (no prefix) into process.env for server-side code only.
 // Do NOT add these to envDefine — that would leak secrets to the client.
-const serverEnv = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
-Object.assign(process.env, serverEnv);
 
 // Nitro builds multiple Vite environments with a shared config. vite-plugin-pwa
 // otherwise regenerates sw.js from both client and SSR closeBundle hooks, which
