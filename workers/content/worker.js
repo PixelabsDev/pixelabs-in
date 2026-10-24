@@ -51,11 +51,15 @@ function json(data, init = {}) {
 const COLS =
   "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, author_id, category_id, category_name, category_slug, published, is_private, reading_minutes, published_at, created_at, updated_at";
 
-// v3: query Supabase REST with the service key (server-side only).
-async function supabaseGet(env, restPath) {
-  const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = env;
+// v3: query Supabase REST with the anon key by default to enforce RLS (defense-in-depth).
+async function supabaseGet(env, restPath, useServiceKey = false) {
+  const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY } = env;
+  const key = useServiceKey ? SUPABASE_SERVICE_KEY : SUPABASE_ANON_KEY;
+  if (!key) {
+    throw new Error(`Missing ${useServiceKey ? "SUPABASE_SERVICE_KEY" : "SUPABASE_ANON_KEY"}`);
+  }
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${restPath}`, {
-    headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` },
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
   return res.json();
 }
@@ -65,9 +69,12 @@ async function supabaseGet(env, restPath) {
 // and return null. Used by /sync-slug AND the cache-miss read path, so the
 // cache heals in BOTH directions (private → removed, public → restored).
 async function syncOne(env, slug) {
+  // Use service key to read the row regardless of its public/private state,
+  // so we can properly purge it if it became private.
   const rows = await supabaseGet(
     env,
     `posts?select=id,slug,title,excerpt,content,cover_image_url,cover_image_ai,author_id,published,is_private,published_at,created_at,updated_at,category:categories(id,name,slug)&slug=eq.${encodeURIComponent(slug)}&limit=1`,
+    true,
   );
   const p = Array.isArray(rows) && rows[0];
   if (!p || p.published === false || p.is_private === true) {
@@ -199,6 +206,7 @@ export default {
         }
         // v3: verify live privacy state; purge the stale row if it changed.
         // Fails CLOSED (404) when the live state can't be verified.
+        // Use anon key, if it returns nothing, it's either deleted or private.
         const slug = decodeURIComponent(one[1]);
         const live = await supabaseGet(
           env,

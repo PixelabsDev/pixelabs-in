@@ -10,7 +10,8 @@ Serves the text of published public articles from Cloudflare's edge.
 4. Worker → Settings → Variables and Secrets:
    - `SYNC_TOKEN` — any long random string (same value as the Supabase secret CONTENT_SYNC_TOKEN)
    - `SUPABASE_URL` — the project URL
-   - `SUPABASE_SERVICE_KEY` — service role key (only used by /__backfill)
+   - `SUPABASE_ANON_KEY` — anon key used to enforce RLS for public queries
+   - `SUPABASE_SERVICE_KEY` — service role key (only used by /__backfill and admin paths)
 5. Visit `https://<worker>.workers.dev/__backfill?token=<SYNC_TOKEN>` once to load existing posts.
 6. Supabase → Edge Functions → sync-post → Secrets:
    - `CONTENT_API_URL` = https://<worker>.workers.dev
