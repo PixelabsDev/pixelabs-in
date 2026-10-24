@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 
@@ -19,7 +20,11 @@ export interface PostCardData {
   comment_count?: number;
 }
 
-export function PostCard({ post }: { post: PostCardData }) {
+// ⚡ Bolt Optimization:
+// Wrapped PostCard in React.memo() to prevent unnecessary re-renders when
+// mapped in lists or when parent component state changes.
+// Expected Impact: Smoother scrolling and reduced CPU usage on pages with many posts.
+export const PostCard = memo(function PostCard({ post }: { post: PostCardData }) {
   const date = post.published_at ?? post.created_at;
   return (
     <article className="group border-b border-border py-7 last:border-b-0">
@@ -66,4 +71,4 @@ export function PostCard({ post }: { post: PostCardData }) {
       </Link>
     </article>
   );
-}
+});
