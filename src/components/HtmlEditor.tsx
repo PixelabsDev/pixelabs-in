@@ -9,8 +9,10 @@ import { markdownSchema } from "@/lib/markdown-sanitize";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/integrations/supabase/client";
+import { uploadPublicImage } from "@/lib/media-upload";
 import { toast } from "sonner";
-import { useImageUpload } from "@/hooks/useImageUpload";
+import { compressImage } from "@/lib/image-compress";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { collapseReferencesSection } from "@/lib/citations";
 import { citationClassFor } from "@/lib/citations";
@@ -54,6 +56,8 @@ interface Props {
 
 export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<"write" | "preview">("write");
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -168,17 +172,77 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
     );
   }
 
-  const { uploading, fileInputRef, triggerUpload, onFilePicked, onPasteImage } = useImageUpload({
-    onUploadSuccess: (url, alt) => {
-      insertLine(`<img src="${url}" alt="${alt}" loading="lazy" />`);
-    },
-  });
-
   function insertImage() {
     const url = window.prompt("Image URL (https://…)");
     if (!url) return;
     const alt = window.prompt("Short description (alt text)") ?? "";
     insertLine(`<img src="${url}" alt="${alt}" loading="lazy" />`);
+  }
+
+  async function uploadImageFile(file: File) {
+    const okTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/avif",
+      "image/svg+xml",
+    ];
+    if (!okTypes.includes(file.type)) {
+      toast.error("Unsupported file. Use JPG, PNG, WEBP, GIF, AVIF, or SVG.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Image too large — max 8 MB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) {
+        toast.error("Sign in to upload images.");
+        return;
+      }
+      const optimized = await compressImage(file);
+      let url: string;
+      try {
+        url = await uploadPublicImage(optimized, optimized.name);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Upload failed");
+        return;
+      }
+      const alt = file.name.replace(/\.[^.]+$/, "");
+      insertLine(`<img src="${url}" alt="${alt}" loading="lazy" />`);
+      toast.success("Image uploaded");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function triggerUpload() {
+    fileInputRef.current?.click();
+  }
+
+  async function onFilePicked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) await uploadImageFile(file);
+  }
+
+  // Paste a screenshot straight from the clipboard into the article.
+  async function onPasteImage(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          await uploadImageFile(file);
+        }
+        return;
+      }
+    }
   }
 
   function insertLink() {
