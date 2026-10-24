@@ -31,7 +31,7 @@ describe("deleteAttachmentStorage", () => {
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ action: "delete", key: "test/path.jpg" }),
-      })
+      }),
     );
 
     // Check Supabase storage was called
@@ -53,7 +53,7 @@ describe("deleteAttachmentStorage", () => {
     const mockRemove = vi.fn().mockRejectedValue(new Error("Supabase Error"));
     vi.mocked(supabase.storage.from).mockReturnValue({
       remove: mockRemove,
-    } as any);
+    } as never);
 
     // Should not throw
     await deleteAttachmentStorage("test/path.jpg");
