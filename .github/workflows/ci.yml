@@ -21,6 +21,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Lint
         run: bun run lint
+      # bun's built-in runner — no test dependencies, so nothing extra reaches the deploy
+      - name: Run tests
+        run: bun test
       - name: Audit dependencies
         run: bun audit
       - name: Write .env from GitHub Secrets

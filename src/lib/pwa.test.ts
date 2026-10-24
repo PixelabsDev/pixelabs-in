@@ -1,4 +1,4 @@
-import { expect, test, describe } from "vitest";
+import { expect, test, describe } from "bun:test";
 import { isPreviewHost } from "./pwa";
 
 describe("isPreviewHost", () => {

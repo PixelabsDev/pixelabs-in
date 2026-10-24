@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeEach, afterEach, vi } from "vitest";
+import { describe, expect, test, mock, beforeEach, afterEach, spyOn } from "bun:test";
 import { isUrlFlagged } from "./safe-browsing.server";
 
 describe("isUrlFlagged error paths and timeouts", () => {
@@ -17,9 +17,9 @@ describe("isUrlFlagged error paths and timeouts", () => {
   });
 
   test("returns null and logs warning on fetch error", async () => {
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const consoleWarnSpy = spyOn(console, "warn").mockImplementation(() => {});
 
-    global.fetch = vi.fn().mockRejectedValue(new Error("Network Error"));
+    global.fetch = mock().mockRejectedValue(new Error("Network Error"));
 
     const result = await isUrlFlagged("https://example.com/error");
 
@@ -30,7 +30,7 @@ describe("isUrlFlagged error paths and timeouts", () => {
   });
 
   test("returns null and logs warning on fetch timeout", async () => {
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const consoleWarnSpy = spyOn(console, "warn").mockImplementation(() => {});
 
     const originalSetTimeout = global.setTimeout;
     // mock setTimeout to immediately call the callback (the abort controller)
@@ -39,9 +39,8 @@ describe("isUrlFlagged error paths and timeouts", () => {
       return 1 as unknown as ReturnType<typeof setTimeout>;
     }) as typeof setTimeout;
 
-    global.fetch = vi
-      .fn()
-      .mockImplementation(async (_url: string | URL | globalThis.Request, init?: RequestInit) => {
+    global.fetch = mock().mockImplementation(
+      async (_url: string | URL | globalThis.Request, init?: RequestInit) => {
         if (init?.signal?.aborted) {
           throw new Error("AbortError");
         }
@@ -50,7 +49,8 @@ describe("isUrlFlagged error paths and timeouts", () => {
             reject(new Error("AbortError"));
           });
         });
-      });
+      },
+    );
 
     const result = await isUrlFlagged("https://example.com/timeout");
 
