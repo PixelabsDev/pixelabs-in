@@ -41,15 +41,29 @@ async function moveToDlq(
   queue: string,
   msg: { msg_id: number; message: Json },
   reason: string,
+  pendingEmailLogs?: {
+    message_id: string | null | undefined;
+    template_name: string;
+    recipient_email: string;
+    status: string;
+    error_message?: string;
+  }[],
 ): Promise<void> {
   const payload = parseQueuedEmail(msg.message);
-  await supabase.from("email_send_log").insert({
+  const logEntry = {
     message_id: payload?.message_id ?? null,
     template_name: payload?.label ?? queue,
     recipient_email: payload?.to ?? "unknown",
     status: "dlq",
     error_message: reason,
-  });
+  };
+
+  if (pendingEmailLogs) {
+    pendingEmailLogs.push(logEntry);
+  } else {
+    await supabase.from("email_send_log").insert(logEntry);
+  }
+
   const { error } = await supabase.rpc("move_to_dlq", {
     source_queue: queue,
     dlq_name: `${queue}_dlq`,
@@ -198,7 +212,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             }
           }
 
-          const successfulEmailLogs: {
+          const pendingEmailLogs: {
             message_id: string | null | undefined;
             template_name: string;
             recipient_email: string;
@@ -226,7 +240,13 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             const msg = messages[i];
             const payload = parseQueuedEmail(msg.message);
             if (!payload) {
-              await moveToDlq(supabase, queue, msg, "Invalid queued email payload");
+              await moveToDlq(
+                supabase,
+                queue,
+                msg,
+                "Invalid queued email payload",
+                pendingEmailLogs,
+              );
               continue;
             }
             const failedAttempts =
@@ -253,6 +273,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                   queue,
                   msg,
                   `TTL exceeded (${ttlMinutes[queue]} minutes)`,
+                  pendingEmailLogs,
                 );
                 continue;
               }
@@ -265,6 +286,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                 queue,
                 msg,
                 `Max retries (${MAX_RETRIES}) exceeded (attempted ${failedAttempts} times)`,
+                pendingEmailLogs,
               );
               continue;
             }
@@ -309,7 +331,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               );
 
               // Log success (deferred for bulk insert)
-              successfulEmailLogs.push({
+              pendingEmailLogs.push({
                 message_id: payload.message_id,
                 template_name: payload.label || queue,
                 recipient_email: payload.to,
@@ -329,7 +351,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               });
 
               if (isRateLimited(error)) {
-                await supabase.from("email_send_log").insert({
+                pendingEmailLogs.push({
                   message_id: payload.message_id,
                   template_name: payload.label || queue,
                   recipient_email: payload.to,
@@ -347,10 +369,10 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                   .eq("id", 1);
 
                 // Stop processing — remaining messages stay in queue (VT expires, retried next cycle)
-                if (successfulEmailLogs.length > 0) {
+                if (pendingEmailLogs.length > 0) {
                   const { error: insertError } = await supabase
                     .from("email_send_log")
-                    .insert(successfulEmailLogs);
+                    .insert(pendingEmailLogs);
                   if (insertError) {
                     console.error("Failed to bulk insert successful email logs before stopping", {
                       queue,
@@ -365,11 +387,11 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               // 403s are permanent configuration or authorization failures for this
               // message, so move straight to DLQ and stop processing the rest of the batch.
               if (isForbidden(error)) {
-                await moveToDlq(supabase, queue, msg, errorMsg.slice(0, 1000));
-                if (successfulEmailLogs.length > 0) {
+                await moveToDlq(supabase, queue, msg, errorMsg.slice(0, 1000), pendingEmailLogs);
+                if (pendingEmailLogs.length > 0) {
                   const { error: insertError } = await supabase
                     .from("email_send_log")
-                    .insert(successfulEmailLogs);
+                    .insert(pendingEmailLogs);
                   if (insertError) {
                     console.error("Failed to bulk insert successful email logs before stopping", {
                       queue,
@@ -382,7 +404,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               }
 
               // Log non-429 failures to track real retry attempts.
-              await supabase.from("email_send_log").insert({
+              pendingEmailLogs.push({
                 message_id: payload.message_id,
                 template_name: payload.label || queue,
                 recipient_email: payload.to,
@@ -402,10 +424,10 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             }
           }
 
-          if (successfulEmailLogs.length > 0) {
+          if (pendingEmailLogs.length > 0) {
             const { error: insertError } = await supabase
               .from("email_send_log")
-              .insert(successfulEmailLogs);
+              .insert(pendingEmailLogs);
             if (insertError) {
               console.error("Failed to bulk insert successful email logs", {
                 queue,
