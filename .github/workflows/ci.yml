@@ -25,7 +25,10 @@ jobs:
       - name: Run tests
         run: bun test
       - name: Audit dependencies
-        run: bun audit
+        # GHSA-gcqx-w48m-w2h4 (deepmerge prototype poisoning, low) has no fixed release:
+        # 4.3.1 is both the latest version and inside the advisory's range. Ignored by ID so
+        # every other advisory still fails the build.
+        run: bun audit --ignore=GHSA-gcqx-w48m-w2h4
       - name: Write .env from GitHub Secrets
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         env:
