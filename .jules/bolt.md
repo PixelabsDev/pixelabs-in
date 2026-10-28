@@ -9,3 +9,8 @@
 
 **Learning:** Using `N` individual `.insert()` queries inside a loop creates an N+1 performance issue and blocks I/O unnecessarily over the network.
 **Action:** Always collect objects in an array when looping, and then perform a single bulk `.insert()` operation (e.g. `supabase.from('...').insert(array)`). This takes O(1) network roundtrips instead of O(N).
+
+## 2024-10-25 - React.memo on Extracted List Items
+
+**Learning:** When a list is mapped inline (e.g. `comments.map(c => <div>...</div>)`), state changes in the parent component (like tracking `deletingId` or `loading`) cause the entire list to re-render.
+**Action:** Extract the inline item into its own component (e.g. `CommentItem`) and wrap it in `React.memo()`. Also ensure callback props passed to it (like `onDelete` or `load`) are stabilized using `useCallback` to prevent breaking the memoization and avoiding stale closures.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { Trash2 } from "lucide-react";
@@ -108,7 +108,7 @@ export function Comments({ postId }: { postId: string }) {
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     const { data, error } = await supabase
       .from("comments")
@@ -138,27 +138,30 @@ export function Comments({ postId }: { postId: string }) {
     }
     setComments(rows);
     setLoading(false);
-  }
-
-  useEffect(() => {
-    load(); /* eslint-disable-next-line */
   }, [postId]);
 
-  async function deleteComment(commentId: string) {
-    setDeletingId(commentId);
-    const { error } = await supabase
-      .from("comments")
-      .delete()
-      .eq("id", commentId)
-      .eq("author_id", user!.id);
-    setDeletingId(null);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    toast.success("Comment deleted");
+  useEffect(() => {
     load();
-  }
+  }, [load]);
+
+  const deleteComment = useCallback(
+    async (commentId: string) => {
+      setDeletingId(commentId);
+      const { error } = await supabase
+        .from("comments")
+        .delete()
+        .eq("id", commentId)
+        .eq("author_id", user!.id);
+      setDeletingId(null);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      toast.success("Comment deleted");
+      load();
+    },
+    [user, load],
+  );
 
   return (
     <div>
@@ -184,74 +187,99 @@ export function Comments({ postId }: { postId: string }) {
         </p>
       )}
       {comments.map((c) => (
-        <div
+        <CommentItem
           key={c.id}
-          className={`mb-4 rounded-xl border bg-card p-4 ${
-            c.is_hidden ? "border-destructive/40" : "border-border"
-          }`}
-        >
-          {c.is_hidden && (
-            <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
-              <div className="font-medium text-destructive">
-                Hidden from other readers — auto-moderation flagged this comment.
-              </div>
-              <div className="mt-1 text-muted-foreground">
-                Reason: toxic or abusive language
-                {typeof c.moderation_score === "number"
-                  ? ` (score ${c.moderation_score.toFixed(2)}, threshold 0.90)`
-                  : ""}
-                . It is visible only to you. If you think this is a mistake, email{" "}
-                <strong>hello@pixelabs.in</strong> — see our{" "}
-                <Link to="/guidelines" className="underline hover:text-foreground">
-                  Community Guidelines
-                </Link>
-                .
-              </div>
-            </div>
-          )}
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 text-sm">
-              {c.author?.username ? (
-                <Link
-                  to="/u/$username"
-                  params={{ username: c.author.username }}
-                  search={{ tab: undefined }}
-                  className="truncate font-medium hover:underline"
-                >
-                  {c.author?.display_name ?? c.author?.username ?? "Anonymous"}
-                </Link>
-              ) : (
-                <span className="truncate font-medium">
-                  {c.author?.display_name ?? "Anonymous"}
-                </span>
-              )}
-              <span className="shrink-0 text-muted-foreground">·</span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {user && user.id !== c.author_id && (
-                <ReportDialog targetType="comment" targetId={c.id} />
-              )}
-              {user?.id === c.author_id && (
-                <button
-                  type="button"
-                  onClick={() => deleteComment(c.id)}
-                  disabled={deletingId === c.id}
-                  aria-label="Delete comment"
-                  title="Delete comment"
-                  className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">{c.content}</p>
-          <ReactionButtons commentId={c.id} />
-        </div>
+          comment={c}
+          currentUserId={user?.id}
+          isDeleting={deletingId === c.id}
+          onDelete={deleteComment}
+        />
       ))}
     </div>
   );
 }
+
+// ⚡ Bolt Optimization:
+// Extracted CommentItem and wrapped it in React.memo().
+// Previously, mapping over comments directly in the render function caused all
+// comments to re-render whenever the parent Comments component re-rendered
+// (e.g. when state like `deletingId` changed).
+// Expected Impact: Prevents O(N) re-renders for large comment threads, reducing CPU usage.
+const CommentItem = React.memo(function CommentItem({
+  comment: c,
+  currentUserId,
+  isDeleting,
+  onDelete,
+}: {
+  comment: CommentRow;
+  currentUserId: string | undefined;
+  isDeleting: boolean;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <div
+      className={`mb-4 rounded-xl border bg-card p-4 ${
+        c.is_hidden ? "border-destructive/40" : "border-border"
+      }`}
+    >
+      {c.is_hidden && (
+        <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
+          <div className="font-medium text-destructive">
+            Hidden from other readers — auto-moderation flagged this comment.
+          </div>
+          <div className="mt-1 text-muted-foreground">
+            Reason: toxic or abusive language
+            {typeof c.moderation_score === "number"
+              ? ` (score ${c.moderation_score.toFixed(2)}, threshold 0.90)`
+              : ""}
+            . It is visible only to you. If you think this is a mistake, email{" "}
+            <strong>hello@pixelabs.in</strong> — see our{" "}
+            <Link to="/guidelines" className="underline hover:text-foreground">
+              Community Guidelines
+            </Link>
+            .
+          </div>
+        </div>
+      )}
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-sm">
+          {c.author?.username ? (
+            <Link
+              to="/u/$username"
+              params={{ username: c.author.username }}
+              search={{ tab: undefined }}
+              className="truncate font-medium hover:underline"
+            >
+              {c.author?.display_name ?? c.author?.username ?? "Anonymous"}
+            </Link>
+          ) : (
+            <span className="truncate font-medium">{c.author?.display_name ?? "Anonymous"}</span>
+          )}
+          <span className="shrink-0 text-muted-foreground">·</span>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {currentUserId && currentUserId !== c.author_id && (
+            <ReportDialog targetType="comment" targetId={c.id} />
+          )}
+          {currentUserId === c.author_id && (
+            <button
+              type="button"
+              onClick={() => onDelete(c.id)}
+              disabled={isDeleting}
+              aria-label="Delete comment"
+              title="Delete comment"
+              className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="whitespace-pre-wrap text-sm leading-relaxed">{c.content}</p>
+      <ReactionButtons commentId={c.id} />
+    </div>
+  );
+});
