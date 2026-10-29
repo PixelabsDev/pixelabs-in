@@ -15,6 +15,9 @@ export type ErrorCopy = {
   /** True when waiting and retrying is the sensible advice. */
   autoRetry: boolean;
   retryLabel: string;
+  /** Shown where the retry countdown would be, for causes that do not retry.
+   *  Without it that reserved space renders empty and looks like a mistake. */
+  note?: string;
 };
 
 export const ERROR_COPY: Record<ErrorCause, ErrorCopy> = {
@@ -35,12 +38,14 @@ export const ERROR_COPY: Record<ErrorCause, ErrorCopy> = {
     body: "The site was updated while this tab was open, so the old files no longer exist. Reloading picks up the current version.",
     autoRetry: false,
     retryLabel: "Reload",
+    note: "We don't reload on our own — that could interrupt what you're typing.",
   },
   session: {
     title: "Your session expired",
     body: "You've been signed out, usually because the session was refreshed elsewhere. Signing in again picks up where you left off.",
     autoRetry: false,
     retryLabel: "Sign in again",
+    note: "Nothing retries automatically — signing in is your call.",
   },
   unknown: {
     title: "This page didn't load",

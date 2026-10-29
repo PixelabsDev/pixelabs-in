@@ -286,6 +286,8 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
                 </p>
               </>
             )
+          ) : copy.note ? (
+            <p className="text-xs text-muted-foreground">{copy.note}</p>
           ) : null}
         </div>
 
