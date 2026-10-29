@@ -141,6 +141,10 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
   const retry = useCallback(() => {
     setBusy(true);
+    // If the retry does not resolve the error the boundary stays mounted, and a
+    // permanently disabled button with a spinner leaves the user stuck. Release
+    // it after a few seconds so they can try again.
+    window.setTimeout(() => setBusy(false), 8000);
     router.invalidate();
     reset();
   }, [router, reset]);
@@ -291,17 +295,24 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           ) : null}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border pt-4 text-[11px] text-muted-foreground">
-          <span className="font-mono">Reference {reference}</span>
-          <button
-            onClick={copyDetails}
-            className="min-w-[5.5rem] text-center underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
-          >
-            {copied ? "Copied" : "Copy details"}
-          </button>
-          <Link to="/support" className="underline underline-offset-2 hover:text-foreground">
-            Support
-          </Link>
+        {/* Two deliberate rows on a narrow phone (reference above, actions below)
+            rather than a flex-wrap that drops "Support" onto its own line by
+            accident. One row from sm upwards. Widths stay fixed either way. */}
+        <div className="mt-5 border-t border-border pt-4 text-[11px] text-muted-foreground">
+          <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:justify-center sm:gap-3">
+            <span className="font-mono">Reference {reference}</span>
+            <span className="flex items-center gap-3">
+              <button
+                onClick={copyDetails}
+                className="min-w-[5.5rem] text-center underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+              >
+                {copied ? "Copied" : "Copy details"}
+              </button>
+              <Link to="/support" className="underline underline-offset-2 hover:text-foreground">
+                Support
+              </Link>
+            </span>
+          </div>
         </div>
       </div>
     </div>
