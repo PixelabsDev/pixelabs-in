@@ -22,7 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider } from "@/lib/theme";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-init-script";
 import { registerServiceWorker } from "@/lib/pwa";
-import { classifyError, ERROR_COPY, makeReference } from "@/lib/error-cause";
+import { classifyError, ERROR_COPY, makeReference, type ErrorCause } from "@/lib/error-cause";
 
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,
  *  so SSR pages like articles, Terms and Privacy remain readable below it. */
@@ -66,6 +66,61 @@ function NotFoundComponent() {
   );
 }
 
+function ErrorIcon({ cause }: { cause: ErrorCause }) {
+  const common = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.75,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (cause === "offline")
+    return (
+      <svg {...common}>
+        <path d="M2 2l20 20" />
+        <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+        <path d="M5 12.9a10 10 0 0 1 3.5-2.3" />
+        <path d="M15.5 10.6A10 10 0 0 1 19 12.9" />
+        <path d="M2 8.8a15 15 0 0 1 4.3-2.6" />
+        <path d="M17.7 6.2A15 15 0 0 1 22 8.8" />
+        <path d="M12 20h.01" />
+      </svg>
+    );
+  if (cause === "server")
+    return (
+      <svg {...common}>
+        <rect x="3" y="4" width="18" height="7" rx="2" />
+        <rect x="3" y="13" width="18" height="7" rx="2" />
+        <path d="M7 7.5h.01M7 16.5h.01" />
+      </svg>
+    );
+  if (cause === "stale-build")
+    return (
+      <svg {...common}>
+        <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+        <path d="M21 3v6h-6" />
+      </svg>
+    );
+  if (cause === "session")
+    return (
+      <svg {...common}>
+        <rect x="4" y="10" width="16" height="10" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+      <path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+    </svg>
+  );
+}
+
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   const cause = classifyError(error);
@@ -74,48 +129,47 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const [attempt, setAttempt] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const statusLine = !copy.autoRetry
-    ? ""
-    : attempt >= 3
-      ? "Still not loading. Try again in a minute, or quote the reference below."
-      : secondsLeft !== null
-        ? `Retrying in ${secondsLeft}s (attempt ${attempt + 1} of 3)`
-        : "";
+  const WAITS = [5000, 15000, 40000];
 
   const retry = useCallback(() => {
+    setBusy(true);
     router.invalidate();
     reset();
   }, [router, reset]);
 
   useEffect(() => {
-    // The reference is logged with the error so "quote the reference" is
-    // actionable rather than decorative.
     console.error(`[${reference}] ${cause}`, error);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error, cause, reference]);
 
-  // A backend restart is fixed by waiting, so retry on our own instead of
-  // asking the user to keep tapping. Backs off, then stops and says so.
   useEffect(() => {
     if (!copy.autoRetry) return;
-    const waits = [5000, 15000, 40000];
-    if (attempt >= waits.length) return;
+    if (attempt >= WAITS.length) return;
 
-    setSecondsLeft(Math.round(waits[attempt] / 1000));
+    setSecondsLeft(Math.round(WAITS[attempt] / 1000));
     const tick = window.setInterval(() => {
       setSecondsLeft((s) => (s === null ? null : Math.max(0, s - 1)));
     }, 1000);
     const fire = window.setTimeout(() => {
       setAttempt((a) => a + 1);
       retry();
-    }, waits[attempt]);
+    }, WAITS[attempt]);
 
     return () => {
       window.clearInterval(tick);
       window.clearTimeout(fire);
     };
   }, [attempt, copy.autoRetry, retry]);
+
+  // Coming back online should not need a tap.
+  useEffect(() => {
+    if (cause !== "offline") return;
+    const onOnline = () => window.location.reload();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [cause]);
 
   async function copyDetails() {
     const details = [
@@ -133,20 +187,28 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     }
   }
 
+  const total = copy.autoRetry && attempt < WAITS.length ? Math.round(WAITS[attempt] / 1000) : 0;
+  const progress = total > 0 && secondsLeft !== null ? ((total - secondsLeft) / total) * 100 : 0;
+  const exhausted = copy.autoRetry && attempt >= WAITS.length;
+
   const primaryClass =
-    "inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90";
+    "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:opacity-70";
   const secondaryClass =
-    "inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent";
+    "inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-input bg-background px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center">
-        <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">
+    <div className="grid min-h-screen place-items-center bg-background px-4 py-10">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-7 text-center shadow-sm">
+        <div className="mx-auto flex size-11 items-center justify-center rounded-full border border-border text-muted-foreground">
+          <ErrorIcon cause={cause} />
+        </div>
+
+        <h1 className="mt-4 font-display text-lg font-semibold tracking-tight text-foreground">
           {copy.title}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{copy.body}</p>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <div className="mt-6 flex gap-2">
           {cause === "stale-build" ? (
             <button onClick={() => window.location.reload()} className={primaryClass}>
               {copy.retryLabel}
@@ -156,7 +218,30 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
               {copy.retryLabel}
             </Link>
           ) : (
-            <button onClick={retry} className={primaryClass}>
+            <button onClick={retry} disabled={busy} className={primaryClass}>
+              {busy && (
+                <svg
+                  className="size-4 animate-spin"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    stroke="currentColor"
+                    strokeOpacity="0.3"
+                    strokeWidth="3"
+                  />
+                  <path
+                    d="M21 12a9 9 0 0 0-9-9"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
               {copy.retryLabel}
             </button>
           )}
@@ -165,18 +250,46 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           </a>
         </div>
 
-        <p aria-live="polite" className="mt-4 min-h-[1.25rem] text-xs text-muted-foreground">
-          {statusLine}
-        </p>
+        {copy.autoRetry && (
+          <div className="mt-5" aria-live="polite">
+            {exhausted ? (
+              <p className="text-xs text-muted-foreground">
+                Still not loading. Try again in a minute, or{" "}
+                <Link to="/support" className="underline underline-offset-2 hover:text-foreground">
+                  contact support
+                </Link>
+                .
+              </p>
+            ) : (
+              <>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-foreground/60 transition-[width] duration-1000 ease-linear"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {secondsLeft !== null && secondsLeft > 0
+                    ? `Retrying in ${secondsLeft}s`
+                    : "Retrying now"}
+                  <span className="text-muted-foreground/60"> · attempt {attempt + 1} of 3</span>
+                </p>
+              </>
+            )}
+          </div>
+        )}
 
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border pt-4 text-[11px] text-muted-foreground">
           <span className="font-mono">Reference {reference}</span>
           <button
             onClick={copyDetails}
-            className="underline underline-offset-2 hover:text-foreground"
+            className="underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             {copied ? "Copied" : "Copy details"}
           </button>
+          <Link to="/support" className="underline underline-offset-2 hover:text-foreground">
+            Support
+          </Link>
         </div>
       </div>
     </div>

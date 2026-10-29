@@ -4,13 +4,12 @@ import { makeReference } from "./error-cause";
  * Last-resort page, served when SSR itself throws so the app shell can never
  * render. It has to stand alone: no React, no imports at runtime, no network.
  *
- * What changed from the previous version, and why:
- *  - it no longer claims "something went wrong on our end" when the device is
- *    simply offline; the script checks that first and rewrites the heading
- *  - it retries on its own (5s, 15s, 40s) with a visible countdown, because a
- *    backend restart is exactly the case where waiting fixes it and asking the
- *    user to keep tapping is pointless
- *  - it follows the OS theme, so a dark-mode phone does not get a white flash
+ * Design notes (it should feel like the rest of the product, not a bare fallback):
+ *  - the icon, spacing and card mirror the in-app error boundary
+ *  - a thin progress bar shows the automatic retry instead of a bare number
+ *  - it follows prefers-color-scheme, so dark-mode phones get no white flash
+ *  - offline is detected first and rewrites the heading, because a dead
+ *    connection is not the server's fault and the old copy implied it was
  *  - it carries a short reference that is also written to the server log
  */
 export function renderErrorPage(options: { reference?: string } = {}): string {
@@ -28,140 +27,243 @@ export function renderErrorPage(options: { reference?: string } = {}): string {
         color-scheme: light dark;
         --bg: #fafafa;
         --fg: #111111;
-        --muted: #4b5563;
-        --line: #d1d5db;
+        --muted: #52525b;
+        --faint: #a1a1aa;
+        --line: #e4e4e7;
         --card: #ffffff;
         --primary: #111111;
         --primary-fg: #ffffff;
+        --track: #e4e4e7;
+        --fill: #3f3f46;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #0b0b0c;
-          --fg: #f4f4f5;
+          --bg: #09090b;
+          --fg: #fafafa;
           --muted: #a1a1aa;
+          --faint: #71717a;
           --line: #27272a;
-          --card: #131316;
-          --primary: #f4f4f5;
+          --card: #111113;
+          --primary: #fafafa;
           --primary-fg: #111111;
+          --track: #27272a;
+          --fill: #d4d4d8;
         }
       }
       * { box-sizing: border-box; }
+      html, body { height: 100%; }
       body {
-        font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 2.5rem 1rem;
         background: var(--bg);
         color: var(--fg);
+        font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         display: grid;
         place-items: center;
-        min-height: 100vh;
-        margin: 0;
-        padding: 1.5rem;
         -webkit-text-size-adjust: 100%;
       }
       .card {
-        max-width: 27rem;
         width: 100%;
+        max-width: 24rem;
+        padding: 1.75rem;
         text-align: center;
-        padding: 2rem 1.5rem;
+        background: var(--card);
         border: 1px solid var(--line);
         border-radius: 1rem;
-        background: var(--card);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
       }
-      .mark {
-        width: 2.25rem; height: 2.25rem; margin: 0 auto 1rem;
-        border-radius: 999px; border: 1px solid var(--line);
-        display: grid; place-items: center; color: var(--muted); font-size: 1rem;
+      .icon {
+        width: 2.75rem;
+        height: 2.75rem;
+        margin: 0 auto;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--muted);
       }
-      h1 { font-size: 1.125rem; margin: 0 0 0.5rem; letter-spacing: -0.01em; }
-      p { color: var(--muted); margin: 0 0 1.25rem; font-size: 0.9375rem; }
-      .actions { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
-      a, button {
-        padding: 0.55rem 1rem; border-radius: 0.5rem; font: inherit;
-        cursor: pointer; text-decoration: none; border: 1px solid transparent;
-        min-height: 2.5rem;
+      .icon svg { width: 1.375rem; height: 1.375rem; }
+      h1 {
+        margin: 1rem 0 0;
+        font-size: 1.0625rem;
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      p { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.875rem; }
+      .actions { display: flex; gap: 0.5rem; margin-top: 1.5rem; }
+      .btn {
+        flex: 1 1 0;
+        min-height: 2.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.625rem 1rem;
+        border-radius: 0.5rem;
+        border: 1px solid transparent;
+        font: inherit;
+        font-weight: 500;
+        font-size: 0.875rem;
+        cursor: pointer;
+        text-decoration: none;
       }
       .primary { background: var(--primary); color: var(--primary-fg); }
       .secondary { background: transparent; color: var(--fg); border-color: var(--line); }
-      .status {
-        margin: 1.25rem 0 0; font-size: 0.8125rem; color: var(--muted);
-        min-height: 1.25rem;
+      .btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+      .spinner {
+        width: 1rem; height: 1rem; border-radius: 999px;
+        border: 2px solid currentColor; border-right-color: transparent;
+        animation: spin 0.7s linear infinite;
       }
-      .ref {
-        margin: 0.75rem 0 0; font-size: 0.75rem; color: var(--muted);
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner { animation: none; }
+        .bar > i { transition: none; }
       }
-      button:focus-visible, a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+      .retry { margin-top: 1.25rem; }
+      .track {
+        height: 0.25rem;
+        border-radius: 999px;
+        background: var(--track);
+        overflow: hidden;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: var(--fill);
+        border-radius: 999px;
+        transition: width 1s linear;
+      }
+      .status { margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); min-height: 1.125rem; }
+      .status span { color: var(--faint); }
+      .foot {
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.25rem 0.75rem;
+        font-size: 0.6875rem;
+        color: var(--muted);
+      }
+      .foot code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .foot a, .foot button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
     </style>
   </head>
   <body>
     <main class="card" role="alert" aria-live="polite">
-      <div class="mark" aria-hidden="true">!</div>
+      <div class="icon" id="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 9v4" /><path d="M12 17h.01" />
+          <path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+        </svg>
+      </div>
       <h1 id="title">This page didn't load</h1>
       <p id="body">Something went wrong while rendering this page. Retrying usually clears it.</p>
+
       <div class="actions">
-        <button class="primary" id="retry" type="button">Try again</button>
-        <a class="secondary" href="/">Go home</a>
+        <button class="btn primary" id="retry" type="button">Try again</button>
+        <a class="btn secondary" href="/">Go home</a>
       </div>
-      <p class="status" id="status"></p>
-      <p class="ref">Reference ${reference}</p>
+
+      <div class="retry" id="retrybox">
+        <div class="track bar"><i id="fill"></i></div>
+        <p class="status" id="status" aria-live="polite"></p>
+      </div>
+
+      <div class="foot">
+        <code>Reference ${reference}</code>
+        <a href="/support">Support</a>
+      </div>
     </main>
+
     <script>
       (function () {
         var title = document.getElementById("title");
         var body = document.getElementById("body");
         var status = document.getElementById("status");
+        var fill = document.getElementById("fill");
         var retry = document.getElementById("retry");
+        var retrybox = document.getElementById("retrybox");
+        var icon = document.getElementById("icon");
+
         var waits = [5000, 15000, 40000];
         var attempt = 0;
         var timer = null;
 
         function reload() {
+          retry.disabled = true;
+          retry.innerHTML = '<span class="spinner"></span>Retrying';
           window.location.reload();
         }
 
         retry.addEventListener("click", reload);
 
-        function countdown(ms, next) {
-          var left = Math.round(ms / 1000);
-          status.textContent = "Retrying in " + left + "s (" + (attempt + 1) + " of " + waits.length + ")";
+        function setStatus(seconds, total) {
+          var pct = total > 0 ? ((total - seconds) / total) * 100 : 0;
+          fill.style.width = pct + "%";
+          status.innerHTML =
+            "Retrying in " + seconds + "s<span> · attempt " + (attempt + 1) + " of " + waits.length + "</span>";
+        }
+
+        function schedule() {
+          if (attempt >= waits.length) {
+            fill.style.width = "100%";
+            status.innerHTML = 'Still not loading. Try again in a minute, or <a href="/support" style="color:inherit;text-decoration:underline">contact support</a>.';
+            return;
+          }
+          var total = Math.round(waits[attempt] / 1000);
+          var left = total;
+          setStatus(left, total);
           timer = window.setInterval(function () {
             left -= 1;
-            if (left > 0) {
-              status.textContent = "Retrying in " + left + "s (" + (attempt + 1) + " of " + waits.length + ")";
+            if (left <= 0) {
+              window.clearInterval(timer);
+              timer = null;
+              attempt += 1;
+              reload();
               return;
             }
-            window.clearInterval(timer);
-            timer = null;
-            next();
+            setStatus(left, total);
           }, 1000);
         }
 
-        function scheduleRetry() {
-          if (attempt >= waits.length) {
-            status.textContent = "Still not loading. Try again in a minute, or quote the reference below.";
-            return;
-          }
-          countdown(waits[attempt], function () {
-            attempt += 1;
-            reload();
-          });
-        }
-
-        function applyOffline() {
+        function showOffline() {
+          if (timer) { window.clearInterval(timer); timer = null; }
+          retrybox.style.display = "none";
           title.textContent = "You're offline";
-          body.textContent = "Your device has lost its connection, so nothing could load. Your account is fine. We'll reconnect the moment the network is back.";
+          body.textContent =
+            "Your device has lost its connection, so nothing could load. Your account is fine. We'll reconnect the moment the network is back.";
           retry.textContent = "Retry now";
+          icon.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M2 2l20 20" /><path d="M8.5 16.5a5 5 0 0 1 7 0" />' +
+            '<path d="M5 12.9a10 10 0 0 1 3.5-2.3" /><path d="M15.5 10.6A10 10 0 0 1 19 12.9" />' +
+            '<path d="M2 8.8a15 15 0 0 1 4.3-2.6" /><path d="M17.7 6.2A15 15 0 0 1 22 8.8" />' +
+            '<path d="M12 20h.01" /></svg>';
         }
 
         if (navigator.onLine === false) {
-          applyOffline();
+          showOffline();
           window.addEventListener("online", reload);
         } else {
-          scheduleRetry();
+          schedule();
         }
 
-        window.addEventListener("offline", function () {
-          if (timer) { window.clearInterval(timer); timer = null; }
-          applyOffline();
+        window.addEventListener("offline", showOffline);
+        window.addEventListener("online", function () {
+          if (!timer) reload();
         });
       })();
     </script>
