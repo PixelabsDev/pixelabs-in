@@ -3,6 +3,7 @@ import { toMarkdownResponse, wantsMarkdown } from "./lib/html-to-markdown";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { makeReference } from "./lib/error-cause";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -31,10 +32,17 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
     return response;
   }
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  return new Response(renderErrorPage(), {
+  const reference = makeReference();
+  console.error(
+    `[${reference}] h3 swallowed SSR error`,
+    consumeLastCapturedError() ?? new Error(body),
+  );
+  return new Response(renderErrorPage({ reference }), {
     status: 500,
-    headers: { "content-type": "text/html; charset=utf-8" },
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
 }
 

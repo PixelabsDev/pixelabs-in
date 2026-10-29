@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import appCSS from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider } from "@/lib/theme";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-init-script";
 import { registerServiceWorker } from "@/lib/pwa";
+import { classifyError, ERROR_COPY, makeReference } from "@/lib/error-cause";
 
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,
  *  so SSR pages like articles, Terms and Privacy remain readable below it. */
@@ -66,37 +67,116 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
   const router = useRouter();
+  const cause = classifyError(error);
+  const copy = ERROR_COPY[cause];
+  const [reference] = useState(() => makeReference());
+  const [attempt, setAttempt] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const statusLine = !copy.autoRetry
+    ? ""
+    : attempt >= 3
+      ? "Still not loading. Try again in a minute, or quote the reference below."
+      : secondsLeft !== null
+        ? `Retrying in ${secondsLeft}s (attempt ${attempt + 1} of 3)`
+        : "";
+
+  const retry = useCallback(() => {
+    router.invalidate();
+    reset();
+  }, [router, reset]);
+
   useEffect(() => {
+    // The reference is logged with the error so "quote the reference" is
+    // actionable rather than decorative.
+    console.error(`[${reference}] ${cause}`, error);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  }, [error, cause, reference]);
+
+  // A backend restart is fixed by waiting, so retry on our own instead of
+  // asking the user to keep tapping. Backs off, then stops and says so.
+  useEffect(() => {
+    if (!copy.autoRetry) return;
+    const waits = [5000, 15000, 40000];
+    if (attempt >= waits.length) return;
+
+    setSecondsLeft(Math.round(waits[attempt] / 1000));
+    const tick = window.setInterval(() => {
+      setSecondsLeft((s) => (s === null ? null : Math.max(0, s - 1)));
+    }, 1000);
+    const fire = window.setTimeout(() => {
+      setAttempt((a) => a + 1);
+      retry();
+    }, waits[attempt]);
+
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(fire);
+    };
+  }, [attempt, copy.autoRetry, retry]);
+
+  async function copyDetails() {
+    const details = [
+      `reference: ${reference}`,
+      `cause: ${cause}`,
+      `url: ${typeof window === "undefined" ? "" : window.location.href}`,
+      `error: ${error?.name ?? "Error"}: ${error?.message ?? String(error)}`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(details);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard can be blocked; the reference is on screen anyway
+    }
+  }
+
+  const primaryClass =
+    "inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90";
+  const secondaryClass =
+    "inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center">
         <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {copy.title}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. Try again or head back home.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{copy.body}</p>
+
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
+          {cause === "stale-build" ? (
+            <button onClick={() => window.location.reload()} className={primaryClass}>
+              {copy.retryLabel}
+            </button>
+          ) : cause === "session" ? (
+            <Link to="/auth" className={primaryClass}>
+              {copy.retryLabel}
+            </Link>
+          ) : (
+            <button onClick={retry} className={primaryClass}>
+              {copy.retryLabel}
+            </button>
+          )}
+          <a href="/" className={secondaryClass}>
             Go home
           </a>
+        </div>
+
+        <p aria-live="polite" className="mt-4 min-h-[1.25rem] text-xs text-muted-foreground">
+          {statusLine}
+        </p>
+
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
+          <span className="font-mono">Reference {reference}</span>
+          <button
+            onClick={copyDetails}
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {copied ? "Copied" : "Copy details"}
+          </button>
         </div>
       </div>
     </div>
