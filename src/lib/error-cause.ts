@@ -58,18 +58,44 @@ const SERVER =
   /failed to fetch|networkerror|network request failed|load failed|econnrefused|econnreset|bad gateway|service unavailable|gateway timeout|\b50[0234]\b|timed? ?out/i;
 
 /**
+ * Errors do not always arrive as real Error instances. TanStack's boundary can
+ * hand over a plain object (serialised for SSR), or one whose message lives on
+ * `cause`. The first version only read `instanceof Error`, so a genuine
+ * "TypeError: Failed to fetch" arrived as an empty string and was classified
+ * "unknown" — the user hit exactly that on staging.
+ */
+function messageOf(error: unknown, depth = 0): string {
+  if (depth > 3) return "";
+  if (typeof error === "string") return error;
+  if (typeof error === "number" || typeof error === "boolean") return String(error);
+  if (!error || typeof error !== "object") return "";
+
+  const e = error as { name?: unknown; message?: unknown; cause?: unknown; error?: unknown };
+  const parts: string[] = [];
+  if (typeof e.name === "string") parts.push(e.name);
+  if (typeof e.message === "string") parts.push(e.message);
+  if (typeof e.error === "string") parts.push(e.error);
+  if (e.cause) parts.push(messageOf(e.cause, depth + 1));
+
+  // Last resort: a plain object with no message field still deserves a look.
+  if (parts.length === 0) {
+    try {
+      parts.push(String(error));
+    } catch {
+      return "";
+    }
+  }
+  return parts.join(" ");
+}
+
+/**
  * Order matters: an offline device produces "Failed to fetch" too, so the
  * offline check has to win before we blame the server.
  */
 export function classifyError(error: unknown): ErrorCause {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
 
-  const message =
-    error instanceof Error
-      ? `${error.name} ${error.message}`
-      : typeof error === "string"
-        ? error
-        : "";
+  const message = messageOf(error);
 
   if (STALE_BUILD.test(message)) return "stale-build";
   if (SESSION.test(message)) return "session";
