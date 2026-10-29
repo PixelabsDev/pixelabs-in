@@ -127,6 +127,8 @@ function ErrorIcon({ cause }: { cause: ErrorCause }) {
   );
 }
 
+const WAITS = [5000, 15000, 40000];
+
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   const cause = classifyError(error);
@@ -136,8 +138,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const WAITS = [5000, 15000, 40000];
 
   const retry = useCallback(() => {
     setBusy(true);
