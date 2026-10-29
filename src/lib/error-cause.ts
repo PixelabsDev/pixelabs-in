@@ -108,14 +108,33 @@ export function classifyError(error: unknown): ErrorCause {
   return "unknown";
 }
 
+function extractMeaningfulMessage(raw: string): string {
+  if (!/<!doctype html|<html/i.test(raw)) return raw;
+  const title = (raw.match(/<title[^>]*>([^<]+)<\/title>/i) || [])[1];
+  const h1 = (raw.match(/<h1[^>]*>([^<]+)<\/h1>/i) || [])[1];
+  if (title && h1 && !title.toLowerCase().includes(h1.toLowerCase())) {
+    return `${title.trim()} — ${h1.trim()}`;
+  }
+  if (title) return title.trim();
+  if (h1) return h1.trim();
+  const textOnly = raw
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return textOnly || "HTML error response";
+}
+
 /**
  * A single short line for display and clipboard. Some failures carry an entire
  * HTML error page as the message — Supabase behind Cloudflare returns one when
- * the origin is down — and pasting 2 KB of markup into "Copy details" is
- * useless. Collapse whitespace and cap the length.
+ * the origin is down — and pasting raw markup or boilerplate comments into
+ * "Copy details" is useless. Extract meaningful title/heading, collapse whitespace
+ * and cap the length.
  */
 export function describeError(error: unknown, maxLength = 240): string {
-  const raw = messageOf(error).replace(/\s+/g, " ").trim();
+  const extracted = extractMeaningfulMessage(messageOf(error));
+  const raw = extracted.replace(/\s+/g, " ").trim();
   if (!raw) return "unknown error";
   if (raw.length <= maxLength) return raw;
   return `${raw.slice(0, maxLength - 1)}…`;
