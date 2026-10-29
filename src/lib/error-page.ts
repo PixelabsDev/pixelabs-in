@@ -120,7 +120,7 @@ export function renderErrorPage(options: { reference?: string } = {}): string {
         .spinner { animation: none; }
         .bar > i { transition: none; }
       }
-      .retry { margin-top: 1.25rem; }
+      .retry { margin-top: 1.25rem; min-height: 3.25rem; }
       .track {
         height: 0.25rem;
         border-radius: 999px;
@@ -241,7 +241,8 @@ export function renderErrorPage(options: { reference?: string } = {}): string {
 
         function showOffline() {
           if (timer) { window.clearInterval(timer); timer = null; }
-          retrybox.style.display = "none";
+          fill.style.width = "0%";
+          status.textContent = "We'll reconnect automatically when the network is back.";
           title.textContent = "You're offline";
           body.textContent =
             "Your device has lost its connection, so nothing could load. Your account is fine. We'll reconnect the moment the network is back.";

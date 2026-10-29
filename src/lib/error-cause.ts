@@ -55,7 +55,7 @@ const STALE_BUILD =
 const SESSION =
   /\b401\b|\b403\b|jwt|refresh token|not authenticated|session (expired|missing)|invalid claim/i;
 const SERVER =
-  /failed to fetch|networkerror|network request failed|load failed|econnrefused|econnreset|bad gateway|service unavailable|gateway timeout|\b50[0234]\b|timed? ?out/i;
+  /failed to fetch|networkerror|network request failed|load failed|econnrefused|econnreset|bad gateway|service unavailable|gateway timeout|web server is down|cloudflare|origin is unreachable|\b5\d{2}\b|timed? ?out|unexpected token .?<?|<!doctype html|<html/i;
 
 /**
  * Errors do not always arrive as real Error instances. TanStack's boundary can
@@ -101,6 +101,19 @@ export function classifyError(error: unknown): ErrorCause {
   if (SESSION.test(message)) return "session";
   if (SERVER.test(message)) return "server";
   return "unknown";
+}
+
+/**
+ * A single short line for display and clipboard. Some failures carry an entire
+ * HTML error page as the message — Supabase behind Cloudflare returns one when
+ * the origin is down — and pasting 2 KB of markup into "Copy details" is
+ * useless. Collapse whitespace and cap the length.
+ */
+export function describeError(error: unknown, maxLength = 240): string {
+  const raw = messageOf(error).replace(/\s+/g, " ").trim();
+  if (!raw) return "unknown error";
+  if (raw.length <= maxLength) return raw;
+  return `${raw.slice(0, maxLength - 1)}…`;
 }
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

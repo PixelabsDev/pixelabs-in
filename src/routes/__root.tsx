@@ -22,7 +22,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { ThemeProvider } from "@/lib/theme";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-init-script";
 import { registerServiceWorker } from "@/lib/pwa";
-import { classifyError, ERROR_COPY, makeReference, type ErrorCause } from "@/lib/error-cause";
+import {
+  classifyError,
+  describeError,
+  ERROR_COPY,
+  makeReference,
+  type ErrorCause,
+} from "@/lib/error-cause";
 
 /** Top banner shown when JavaScript is disabled — does NOT cover page content,
  *  so SSR pages like articles, Terms and Privacy remain readable below it. */
@@ -176,7 +182,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       `reference: ${reference}`,
       `cause: ${cause}`,
       `url: ${typeof window === "undefined" ? "" : window.location.href}`,
-      `error: ${error?.name ?? "Error"}: ${error?.message ?? String(error)}`,
+      `error: ${describeError(error)}`,
     ].join("\n");
     try {
       await navigator.clipboard.writeText(details);
@@ -250,9 +256,13 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           </a>
         </div>
 
-        {copy.autoRetry && (
-          <div className="mt-5" aria-live="polite">
-            {exhausted ? (
+        {/* Height is reserved on purpose. The card is centred, so any change in
+            its height re-centres it and the whole box visibly jumps — which is
+            what happened when clicking retry or copy. Every state renders into
+            the same box. */}
+        <div className="mt-5 min-h-[3.25rem]" aria-live="polite">
+          {copy.autoRetry ? (
+            exhausted ? (
               <p className="text-xs text-muted-foreground">
                 Still not loading. Try again in a minute, or{" "}
                 <Link to="/support" className="underline underline-offset-2 hover:text-foreground">
@@ -275,15 +285,15 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
                   <span className="text-muted-foreground/60"> · attempt {attempt + 1} of 3</span>
                 </p>
               </>
-            )}
-          </div>
-        )}
+            )
+          ) : null}
+        </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border pt-4 text-[11px] text-muted-foreground">
           <span className="font-mono">Reference {reference}</span>
           <button
             onClick={copyDetails}
-            className="underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            className="min-w-[5.5rem] text-center underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             {copied ? "Copied" : "Copy details"}
           </button>
