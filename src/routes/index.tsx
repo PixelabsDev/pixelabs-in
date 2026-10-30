@@ -146,6 +146,9 @@ function Index() {
 
   return (
     <div className="px-4">
+      {/* Accessible landmark heading for screen readers */}
+      <h1 className="sr-only">Pixelabs — Share thoughts, publish stories</h1>
+
       {/* Sticky tab bar + category chips */}
       <div className="sticky top-14 z-20 -mx-4 mb-4 border-b border-border bg-background/90 px-4 backdrop-blur-md lg:top-14">
         <div className="flex gap-1">
