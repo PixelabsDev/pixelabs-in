@@ -69,15 +69,31 @@ export const Route = createFileRoute("/")({
     // (big LCP win vs. fetching only after hydration). "following" is per-user,
     // so it stays client-side.
     if (tab === "following") return { lcpImage: null };
-    const categories = await context.queryClient.ensureQueryData({
+
+    const categoriesPromise = context.queryClient.ensureQueryData({
       queryKey: ["categories"],
       queryFn: fetchCategories,
     });
-    const categoryId = categories.find((c) => c.slug === topic)?.id ?? null;
-    await context.queryClient.ensureQueryData({
-      queryKey: ["feed", tab, categoryId, null],
-      queryFn: () => fetchFeed(tab, categoryId, null),
-    });
+
+    let categoryId: string | null = null;
+    if (topic) {
+      const categories = await categoriesPromise;
+      categoryId = categories.find((c) => c.slug === topic)?.id ?? null;
+      await context.queryClient.ensureQueryData({
+        queryKey: ["feed", tab, categoryId, null],
+        queryFn: () => fetchFeed(tab, categoryId, null),
+      });
+    } else {
+      // Parallelize categories and feed queries on default feed visits to eliminate
+      // an entire sequential database round-trip during server-side rendering (TTFB win).
+      await Promise.all([
+        categoriesPromise,
+        context.queryClient.ensureQueryData({
+          queryKey: ["feed", tab, null, null],
+          queryFn: () => fetchFeed(tab, null, null),
+        }),
+      ]);
+    }
     // The first cover image is the Largest Contentful Paint element on mobile.
     // Returning its URL lets head() emit <link rel="preload" as="image"> so the
     // download starts with the document instead of waiting for the parser to
