@@ -30,13 +30,13 @@ function Meta({ item }: { item: FeedItem }) {
           to="/u/$username"
           params={{ username }}
           search={{ tab: undefined }}
-          className="truncate font-semibold hover:underline"
+          className="inline-flex min-h-[24px] items-center truncate font-semibold hover:underline"
           onClick={(e) => e.stopPropagation()}
         >
           {name}
         </Link>
       ) : (
-        <span className="truncate font-semibold">{name}</span>
+        <span className="inline-flex min-h-[24px] items-center truncate font-semibold">{name}</span>
       )}
       {item.author?.verified && <VerifiedBadge />}
       {username && (
@@ -44,7 +44,7 @@ function Meta({ item }: { item: FeedItem }) {
           to="/u/$username"
           params={{ username }}
           search={{ tab: undefined }}
-          className="hidden truncate text-muted-foreground hover:underline sm:inline"
+          className="hidden min-h-[24px] items-center truncate text-muted-foreground hover:underline sm:inline-flex"
           onClick={(e) => e.stopPropagation()}
         >
           @{username}
@@ -133,7 +133,7 @@ export const FeedCard = memo(function FeedCard({
             {item.cover_image_url && (
               <img
                 src={item.cover_image_url}
-                alt=""
+                alt={item.title ? `Cover image for ${item.title}` : "Article cover image"}
                 loading={priority ? "eager" : "lazy"}
                 fetchPriority={priority ? "high" : "auto"}
                 decoding="async"
