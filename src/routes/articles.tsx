@@ -47,8 +47,8 @@ function ArticlesPage() {
             No articles published yet.
           </p>
         )}
-        {feed.data?.map((item) => (
-          <FeedCard key={item.id} item={item} />
+        {feed.data?.map((item, i) => (
+          <FeedCard key={item.id} item={item} priority={i === 0} />
         ))}
       </div>
     </>
