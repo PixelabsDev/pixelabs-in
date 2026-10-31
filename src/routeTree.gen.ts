@@ -47,7 +47,10 @@ import { Route as AuthenticatedAdminModerationRouteImport } from './routes/_auth
 import { Route as AuthenticatedEditSlugRouteImport } from './routes/_authenticated/edit.$slug'
 import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authenticated/messages.index'
 import { Route as AuthenticatedMessagesUsernameRouteImport } from './routes/_authenticated/messages.$username'
+import { Route as ApiV1SpecRouteImport } from './routes/api/v1/spec'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
+import { Route as ApiV1PostsIndexRouteImport } from './routes/api/v1/posts.index'
+import { Route as ApiV1PostsSlugRouteImport } from './routes/api/v1/posts.$slug'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
@@ -247,9 +250,24 @@ const AuthenticatedMessagesUsernameRoute =
     path: '/messages/$username',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiV1SpecRoute = ApiV1SpecRouteImport.update({
+  id: '/api/v1/spec',
+  path: '/api/v1/spec',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
   id: '/lovable/email/suppression',
   path: '/lovable/email/suppression',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1PostsIndexRoute = ApiV1PostsIndexRouteImport.update({
+  id: '/api/v1/posts/',
+  path: '/api/v1/posts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1PostsSlugRoute = ApiV1PostsSlugRouteImport.update({
+  id: '/api/v1/posts/$slug',
+  path: '/api/v1/posts/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
@@ -317,14 +335,17 @@ export interface FileRoutesByFullPath {
   '/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/messages/$username': typeof AuthenticatedMessagesUsernameRoute
+  '/api/v1/spec': typeof ApiV1SpecRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
+  '/api/v1/posts/$slug': typeof ApiV1PostsSlugRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
+  '/api/v1/posts/': typeof ApiV1PostsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -361,14 +382,17 @@ export interface FileRoutesByTo {
   '/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/messages/$username': typeof AuthenticatedMessagesUsernameRoute
+  '/api/v1/spec': typeof ApiV1SpecRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
+  '/api/v1/posts/$slug': typeof ApiV1PostsSlugRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
+  '/api/v1/posts': typeof ApiV1PostsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -408,14 +432,17 @@ export interface FileRoutesById {
   '/_authenticated/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/_authenticated/edit/$slug': typeof AuthenticatedEditSlugRoute
   '/_authenticated/messages/$username': typeof AuthenticatedMessagesUsernameRoute
+  '/api/v1/spec': typeof ApiV1SpecRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
+  '/api/v1/posts/$slug': typeof ApiV1PostsSlugRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
+  '/api/v1/posts/': typeof ApiV1PostsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -455,14 +482,17 @@ export interface FileRouteTypes {
     | '/admin/moderation'
     | '/edit/$slug'
     | '/messages/$username'
+    | '/api/v1/spec'
     | '/lovable/email/suppression'
     | '/admin/'
     | '/messages/'
+    | '/api/v1/posts/$slug'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
+    | '/api/v1/posts/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -499,14 +529,17 @@ export interface FileRouteTypes {
     | '/admin/moderation'
     | '/edit/$slug'
     | '/messages/$username'
+    | '/api/v1/spec'
     | '/lovable/email/suppression'
     | '/admin'
     | '/messages'
+    | '/api/v1/posts/$slug'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
+    | '/api/v1/posts'
   id:
     | '__root__'
     | '/'
@@ -545,14 +578,17 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/moderation'
     | '/_authenticated/edit/$slug'
     | '/_authenticated/messages/$username'
+    | '/api/v1/spec'
     | '/lovable/email/suppression'
     | '/_authenticated/admin/'
     | '/_authenticated/messages/'
+    | '/api/v1/posts/$slug'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
     | '/lovable/email/transactional/send'
+    | '/api/v1/posts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -584,12 +620,15 @@ export interface RootRouteChildren {
   UUsernameRoute: typeof UUsernameRoute
   SupportIndexRoute: typeof SupportIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiV1SpecRoute: typeof ApiV1SpecRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
+  ApiV1PostsSlugRoute: typeof ApiV1PostsSlugRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   LovableEmailTransactionalSendRoute: typeof LovableEmailTransactionalSendRoute
+  ApiV1PostsIndexRoute: typeof ApiV1PostsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -860,11 +899,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMessagesUsernameRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/v1/spec': {
+      id: '/api/v1/spec'
+      path: '/api/v1/spec'
+      fullPath: '/api/v1/spec'
+      preLoaderRoute: typeof ApiV1SpecRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/suppression': {
       id: '/lovable/email/suppression'
       path: '/lovable/email/suppression'
       fullPath: '/lovable/email/suppression'
       preLoaderRoute: typeof LovableEmailSuppressionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/posts/': {
+      id: '/api/v1/posts/'
+      path: '/api/v1/posts'
+      fullPath: '/api/v1/posts/'
+      preLoaderRoute: typeof ApiV1PostsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/posts/$slug': {
+      id: '/api/v1/posts/$slug'
+      path: '/api/v1/posts/$slug'
+      fullPath: '/api/v1/posts/$slug'
+      preLoaderRoute: typeof ApiV1PostsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/auth/preview': {
@@ -981,12 +1041,15 @@ const rootRouteChildren: RootRouteChildren = {
   UUsernameRoute: UUsernameRoute,
   SupportIndexRoute: SupportIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiV1SpecRoute: ApiV1SpecRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
+  ApiV1PostsSlugRoute: ApiV1PostsSlugRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   LovableEmailTransactionalSendRoute: LovableEmailTransactionalSendRoute,
+  ApiV1PostsIndexRoute: ApiV1PostsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
