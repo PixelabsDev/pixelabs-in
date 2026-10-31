@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { readingMinutes } from "@/lib/feed";
 import { authenticateAgentRequest } from "@/lib/agent-auth.server";
 
 const BASE_URL = "https://web.pixelabs.in";
@@ -80,7 +81,7 @@ export const Route = createFileRoute("/api/v1/posts/$slug")({
           const { data: post, error } = await supabase
             .from("posts")
             .select(
-              "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, reading_minutes, published, is_private, moderation_locked, published_at, created_at, updated_at, author_id, category:categories(id, name, slug)",
+              "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published, is_private, moderation_locked, published_at, created_at, updated_at, author_id, category:categories(id, name, slug)",
             )
             .eq("slug", slug)
             .maybeSingle();
@@ -161,7 +162,7 @@ export const Route = createFileRoute("/api/v1/posts/$slug")({
                 content: post.content,
                 cover_image_url: post.cover_image_url,
                 cover_image_ai: Boolean(post.cover_image_ai),
-                reading_minutes: post.reading_minutes,
+                reading_minutes: readingMinutes(post.content ?? ""),
                 published_at: post.published_at,
                 created_at: post.created_at,
                 updated_at: post.updated_at,

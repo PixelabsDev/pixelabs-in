@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { uniqueSlug } from "@/lib/slug";
+import { readingMinutes } from "@/lib/feed";
 import { authenticateAgentRequest } from "@/lib/agent-auth.server";
 
 const BASE_URL = "https://web.pixelabs.in";
@@ -88,7 +89,7 @@ export const Route = createFileRoute("/api/v1/posts/")({
           let query = supabase
             .from("posts")
             .select(
-              "id, slug, title, excerpt, cover_image_url, cover_image_ai, reading_minutes, published_at, created_at, author_id, category:categories(id, name, slug)",
+              "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, category:categories(id, name, slug)",
               { count: "exact" },
             )
             .eq("published", true)
@@ -159,7 +160,7 @@ export const Route = createFileRoute("/api/v1/posts/")({
               excerpt: p.excerpt,
               cover_image_url: p.cover_image_url,
               cover_image_ai: Boolean(p.cover_image_ai),
-              reading_minutes: p.reading_minutes,
+              reading_minutes: readingMinutes(p.content ?? ""),
               published_at: p.published_at,
               created_at: p.created_at,
               url: `${BASE_URL}/post/${p.slug}`,
