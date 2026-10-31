@@ -1,0 +1,133 @@
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+function isNewSupabaseApiKey(value: string): boolean {
+  return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
+}
+
+function createSupabaseFetch(supabaseKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+    );
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+    if (
+      isNewSupabaseApiKey(supabaseKey) &&
+      headers.get("Authorization") === `Bearer ${supabaseKey}`
+    ) {
+      headers.delete("Authorization");
+    }
+    headers.set("apikey", supabaseKey);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+export interface AgentAuthResult {
+  authenticated: boolean;
+  userId?: string;
+  authType?: "user_jwt" | "agent_key";
+  error?: string;
+  supabaseClient?: ReturnType<typeof createClient<Database>>;
+}
+
+/**
+ * Validates request credentials against either:
+ * 1. Dedicated Agent Secret Key (PIXELABS_AGENT_KEY or AGENT_API_SECRET)
+ * 2. Supabase User JWT Bearer Token (validated cryptographically against Auth/PostgREST)
+ */
+export async function authenticateAgentRequest(request: Request): Promise<AgentAuthResult> {
+  const authHeader = request.headers.get("authorization")?.trim();
+  const agentKeyHeader = request.headers.get("x-agent-key")?.trim();
+
+  const agentSecret = process.env.PIXELABS_AGENT_KEY || process.env.AGENT_API_SECRET;
+  const configuredAuthorId =
+    process.env.PIXELABS_AGENT_AUTHOR_ID || "38919d4a-e848-472b-a6d2-2c121f5fddd4";
+
+  // Check 1: Dedicated Agent Key in header or Bearer
+  if (agentSecret) {
+    if (agentKeyHeader && agentKeyHeader === agentSecret) {
+      return {
+        authenticated: true,
+        userId: configuredAuthorId,
+        authType: "agent_key",
+      };
+    }
+    if (authHeader && authHeader === `Bearer ${agentSecret}`) {
+      return {
+        authenticated: true,
+        userId: configuredAuthorId,
+        authType: "agent_key",
+      };
+    }
+  }
+
+  // Check 2: Supabase User JWT
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return {
+      authenticated: false,
+      error: "Unauthorized: Missing Authorization header (Bearer token or X-Agent-Key required)",
+    };
+  }
+
+  const token = authHeader.slice(7).trim();
+  if (!token || token.split(".").length !== 3) {
+    return {
+      authenticated: false,
+      error: "Unauthorized: Invalid JWT format",
+    };
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL;
+  const supabaseKey =
+    process.env.SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    return {
+      authenticated: false,
+      error: "Server configuration error: Supabase backend unavailable",
+    };
+  }
+
+  const supabaseUserClient = createClient<Database>(supabaseUrl, supabaseKey, {
+    global: {
+      fetch: createSupabaseFetch(supabaseKey),
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+    auth: {
+      storage: undefined,
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  // Verify JWT claims with JWKS
+  const { data: claimsData, error: claimsError } = await supabaseUserClient.auth.getClaims(token);
+  if (!claimsError && claimsData?.claims?.sub) {
+    return {
+      authenticated: true,
+      userId: String(claimsData.claims.sub),
+      authType: "user_jwt",
+      supabaseClient: supabaseUserClient,
+    };
+  }
+
+  // Fallback verification via PostgREST RPC get_current_uid
+  const { data: uid, error: rpcError } = await supabaseUserClient.rpc("get_current_uid");
+  if (!rpcError && uid) {
+    return {
+      authenticated: true,
+      userId: String(uid),
+      authType: "user_jwt",
+      supabaseClient: supabaseUserClient,
+    };
+  }
+
+  return {
+    authenticated: false,
+    error: `Unauthorized: Invalid or expired token (${rpcError?.message || claimsError?.message || "unverified"})`,
+  };
+}
