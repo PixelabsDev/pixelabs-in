@@ -16,7 +16,8 @@ const postInputSchema = z.object({
   content: z
     .string({ required_error: "Content is required" })
     .trim()
-    .min(10, "Content must be at least 10 characters"),
+    .min(10, "Content must be at least 10 characters")
+    .max(100_000, "Content cannot exceed 100,000 characters (~15,000 words)"),
   excerpt: z.string().trim().max(500, "Excerpt cannot exceed 500 characters").optional().nullable(),
   category: z.string().trim().optional().nullable(),
   cover_image_url: z
@@ -29,6 +30,15 @@ const postInputSchema = z.object({
   cover_image_ai: z.boolean().optional().default(false),
   publish: z.boolean().optional().default(true),
 });
+
+function getRequestIp(request: Request): string {
+  return (
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip") ??
+    "127.0.0.1"
+  );
+}
 
 function getPublicSupabase() {
   const url = process.env.SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL;
@@ -47,6 +57,23 @@ export const Route = createFileRoute("/api/v1/posts/")({
        * Public listing of published articles for AI agents, crawlers, and external systems.
        */
       GET: async ({ request }) => {
+        const clientIpAddr = getRequestIp(request);
+        try {
+          const { bumpRateLimit } = await import("@/lib/server-rate-limit.server");
+          const isLimited = await bumpRateLimit("api_posts_read", clientIpAddr, 120, 60);
+          if (isLimited) {
+            return Response.json(
+              {
+                error: "rate_limited",
+                message: "Too many requests. Please slow down (limit: 120 req/min).",
+              },
+              { status: 429, headers: { "Retry-After": "60", "Access-Control-Allow-Origin": "*" } },
+            );
+          }
+        } catch {
+          // Pass through if rate limiter service key is unavailable in local dev
+        }
+
         const url = new URL(request.url);
         const limitParam = parseInt(url.searchParams.get("limit") ?? "20", 10);
         const limit = Math.max(1, Math.min(isNaN(limitParam) ? 20 : limitParam, 100));
@@ -66,6 +93,7 @@ export const Route = createFileRoute("/api/v1/posts/")({
             )
             .eq("published", true)
             .eq("is_private", false)
+            .or("moderation_locked.is.null,moderation_locked.eq.false")
             .order("published_at", { ascending: false, nullsFirst: false })
             .range(offset, offset + limit - 1);
 
@@ -187,6 +215,26 @@ export const Route = createFileRoute("/api/v1/posts/")({
               },
             },
           );
+        }
+
+        // 1b. Rate Limit Publishing (Max 10 articles per hour per author)
+        try {
+          const { bumpRateLimit } = await import("@/lib/server-rate-limit.server");
+          const isPostLimited = await bumpRateLimit("api_posts_publish", auth.userId, 10, 3600);
+          if (isPostLimited) {
+            return Response.json(
+              {
+                error: "rate_limited",
+                message: "Publishing limit reached: maximum 10 articles per hour per author.",
+              },
+              {
+                status: 429,
+                headers: { "Retry-After": "3600", "Access-Control-Allow-Origin": "*" },
+              },
+            );
+          }
+        } catch {
+          // Pass through if rate limiter service key is unavailable in local dev
         }
 
         // 2. Parse & Validate Payload

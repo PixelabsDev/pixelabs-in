@@ -10,6 +10,7 @@ node -e "
   const appMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
   cfg.routes.unshift(
     { route: '/_serverFn/*', rewrite: '/api/server', methods: appMethods },
+    { route: '/api/v1/*', rewrite: '/api/server', methods: appMethods },
     { route: '/api/media/*', rewrite: '/api/server', methods: appMethods },
     { route: '/api/public/*', rewrite: '/api/server', methods: appMethods },
     { route: '/lovable/*', rewrite: '/api/server', methods: appMethods },

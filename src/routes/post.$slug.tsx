@@ -87,7 +87,21 @@ export const Route = createFileRoute("/post/$slug")({
             ]
           : []),
       ],
-      links: [{ rel: "canonical", href: url }],
+      links: [
+        { rel: "canonical", href: url },
+        {
+          rel: "alternate",
+          type: "text/markdown",
+          title: "Raw Markdown",
+          href: `${SITE_URL}/api/v1/posts/${params.slug}?format=markdown`,
+        },
+        {
+          rel: "service-desc",
+          type: "application/vnd.oai.openapi+json",
+          title: "OpenAPI Specification",
+          href: `${SITE_URL}/api/v1/spec`,
+        },
+      ],
       scripts: [
         {
           type: "application/ld+json",

@@ -32,10 +32,19 @@ export interface AgentAuthResult {
   supabaseClient?: ReturnType<typeof createClient<Database>>;
 }
 
+interface UserApiKeyRow {
+  id: string;
+  user_id: string;
+  revoked_at: string | null;
+  expires_at: string | null;
+  scopes: string[] | null;
+}
+
 /**
  * Validates request credentials against either:
  * 1. Dedicated Agent Secret Key (PIXELABS_AGENT_KEY or AGENT_API_SECRET)
- * 2. Supabase User JWT Bearer Token (validated cryptographically against Auth/PostgREST)
+ * 2. Scoped Developer API Key (pxl_live_...) hashed via SHA-256
+ * 3. Supabase User JWT Bearer Token (validated cryptographically against Auth/PostgREST)
  */
 export async function authenticateAgentRequest(request: Request): Promise<AgentAuthResult> {
   const authHeader = request.headers.get("authorization")?.trim();
@@ -63,7 +72,7 @@ export async function authenticateAgentRequest(request: Request): Promise<AgentA
     }
   }
 
-  // Check 2: Supabase User JWT
+  // Check 2: Supabase User JWT or API Key
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return {
       authenticated: false,
@@ -72,12 +81,6 @@ export async function authenticateAgentRequest(request: Request): Promise<AgentA
   }
 
   const token = authHeader.slice(7).trim();
-  if (!token || token.split(".").length !== 3) {
-    return {
-      authenticated: false,
-      error: "Unauthorized: Invalid JWT format",
-    };
-  }
 
   const supabaseUrl = process.env.SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL;
   const supabaseKey =
@@ -87,6 +90,66 @@ export async function authenticateAgentRequest(request: Request): Promise<AgentA
     return {
       authenticated: false,
       error: "Server configuration error: Supabase backend unavailable",
+    };
+  }
+
+  // Check 2: Scoped Developer API Key (pxl_live_...) hashed with SHA-256
+  if (token.startsWith("pxl_live_")) {
+    try {
+      const { createHash } = await import("node:crypto");
+      const keyHash = createHash("sha256").update(token).digest("hex");
+      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (serviceRoleKey && supabaseUrl) {
+        const untypedAdmin = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+        });
+        const queryRes = (await untypedAdmin
+          .from("user_api_keys")
+          .select("id, user_id, revoked_at, expires_at, scopes")
+          .eq("key_hash", keyHash)
+          .maybeSingle()) as { data: UserApiKeyRow | null; error: Error | null };
+
+        const apiKeyRecord = queryRes.data;
+
+        if (!queryRes.error && apiKeyRecord) {
+          const isExpired =
+            apiKeyRecord.expires_at && new Date(apiKeyRecord.expires_at) < new Date();
+          const isRevoked = Boolean(apiKeyRecord.revoked_at);
+          if (isExpired || isRevoked) {
+            return {
+              authenticated: false,
+              error: "Unauthorized: Developer API key is expired or revoked",
+            };
+          }
+
+          // Asynchronously update last_used_at timestamp
+          void untypedAdmin
+            .from("user_api_keys")
+            .update({ last_used_at: new Date().toISOString() })
+            .eq("id", apiKeyRecord.id);
+
+          return {
+            authenticated: true,
+            userId: apiKeyRecord.user_id,
+            authType: "agent_key",
+          };
+        }
+      }
+    } catch {
+      // Fallback
+    }
+
+    return {
+      authenticated: false,
+      error: "Unauthorized: Invalid or unknown API key",
+    };
+  }
+
+  // Check 3: Supabase User JWT
+  if (!token || token.split(".").length !== 3) {
+    return {
+      authenticated: false,
+      error: "Unauthorized: Invalid JWT format or API key prefix",
     };
   }
 

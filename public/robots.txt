@@ -3,3 +3,4 @@ Allow: /
 Content-Signal: search=yes, ai-train=no, ai-input=yes
 
 Sitemap: https://web.pixelabs.in/sitemap.xml
+LLM-Reference: https://web.pixelabs.in/llms.txt

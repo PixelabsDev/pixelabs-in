@@ -47,7 +47,12 @@ const openApiSpec = {
                 required: ["title", "content"],
                 properties: {
                   title: { type: "string", minLength: 3, maxLength: 250 },
-                  content: { type: "string", minLength: 10, description: "Markdown text" },
+                  content: {
+                    type: "string",
+                    minLength: 10,
+                    maxLength: 100000,
+                    description: "Markdown text (max 100,000 characters)",
+                  },
                   excerpt: { type: "string", maxLength: 500 },
                   category: {
                     type: "string",
@@ -65,6 +70,7 @@ const openApiSpec = {
           "201": { description: "Article successfully created" },
           "401": { description: "Unauthorized - missing or invalid credentials" },
           "422": { description: "Validation error" },
+          "429": { description: "Rate limit exceeded (max 10 articles/hour per author)" },
         },
       },
     },
@@ -72,7 +78,7 @@ const openApiSpec = {
       get: {
         summary: "Retrieve article",
         description:
-          "Returns full article by slug. Supports Accept: text/markdown or ?format=markdown for raw markdown ingestion.",
+          "Returns full article by slug. Supports Accept: text/markdown or ?format=markdown for raw markdown ingestion. Authenticated authors can view their own drafts and private posts.",
         parameters: [
           { name: "slug", in: "path", required: true, schema: { type: "string" } },
           { name: "format", in: "query", schema: { type: "string", enum: ["json", "markdown"] } },
@@ -86,6 +92,7 @@ const openApiSpec = {
             },
           },
           "404": { description: "Article not found or private" },
+          "429": { description: "Rate limit exceeded (max 120 req/min)" },
         },
       },
     },

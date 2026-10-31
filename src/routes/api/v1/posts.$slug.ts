@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { authenticateAgentRequest } from "@/lib/agent-auth.server";
 
 const BASE_URL = "https://web.pixelabs.in";
 
@@ -13,12 +14,23 @@ function getPublicSupabase() {
   });
 }
 
+function getRequestIp(request: Request): string {
+  return (
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip") ??
+    "127.0.0.1"
+  );
+}
+
 export const Route = createFileRoute("/api/v1/posts/$slug")({
   server: {
     handlers: {
       /**
        * GET /api/v1/posts/:slug
        * Retrieves full article details with content negotiation (JSON or pure Markdown).
+       * Strictly respects RLS: private/draft posts return 404 to unauthenticated callers
+       * but remain viewable by the authenticated author.
        */
       GET: async ({ request, params }) => {
         const slug = params.slug;
@@ -29,22 +41,48 @@ export const Route = createFileRoute("/api/v1/posts/$slug")({
           );
         }
 
+        const clientIpAddr = getRequestIp(request);
+        try {
+          const { bumpRateLimit } = await import("@/lib/server-rate-limit.server");
+          const isLimited = await bumpRateLimit("api_posts_read", clientIpAddr, 120, 60);
+          if (isLimited) {
+            return Response.json(
+              {
+                error: "rate_limited",
+                message: "Too many requests. Please slow down (limit: 120 req/min).",
+              },
+              { status: 429, headers: { "Retry-After": "60", "Access-Control-Allow-Origin": "*" } },
+            );
+          }
+        } catch {
+          // Pass through if rate limiter service key is unavailable in local dev
+        }
+
         const url = new URL(request.url);
         const formatMarkdown =
           url.searchParams.get("format") === "markdown" ||
           request.headers.get("accept")?.includes("text/markdown");
 
         try {
+          // Check optional author authentication for draft/private preview
+          let authUser: string | null = null;
+          try {
+            const auth = await authenticateAgentRequest(request);
+            if (auth.authenticated && auth.userId) {
+              authUser = auth.userId;
+            }
+          } catch {
+            // Unauthenticated caller
+          }
+
           const supabase = getPublicSupabase();
 
           const { data: post, error } = await supabase
             .from("posts")
             .select(
-              "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, reading_minutes, published_at, created_at, updated_at, author_id, category:categories(id, name, slug)",
+              "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, reading_minutes, published, is_private, moderation_locked, published_at, created_at, updated_at, author_id, category:categories(id, name, slug)",
             )
             .eq("slug", slug)
-            .eq("published", true)
-            .eq("is_private", false)
             .maybeSingle();
 
           if (error) {
@@ -55,6 +93,22 @@ export const Route = createFileRoute("/api/v1/posts/$slug")({
           }
 
           if (!post) {
+            return Response.json(
+              {
+                error: "not_found",
+                message: `Article with slug '${slug}' not found`,
+              },
+              { status: 404 },
+            );
+          }
+
+          // Strict Authorization Enforcement:
+          // Unauthenticated or third-party callers cannot view drafts, private posts, or moderation-locked posts.
+          const isAuthor = authUser !== null && authUser === post.author_id;
+          const isPubliclyVisible =
+            Boolean(post.published) && !post.is_private && !post.moderation_locked;
+
+          if (!isAuthor && !isPubliclyVisible) {
             return Response.json(
               {
                 error: "not_found",
@@ -70,7 +124,9 @@ export const Route = createFileRoute("/api/v1/posts/$slug")({
               status: 200,
               headers: {
                 "Content-Type": "text/markdown; charset=utf-8",
-                "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+                "Cache-Control": isAuthor
+                  ? "no-store"
+                  : "public, max-age=60, stale-while-revalidate=300",
                 "Access-Control-Allow-Origin": "*",
                 "X-Article-Title": encodeURIComponent(post.title ?? ""),
                 "X-Article-Slug": post.slug,
@@ -117,7 +173,9 @@ export const Route = createFileRoute("/api/v1/posts/$slug")({
             {
               headers: {
                 "Content-Type": "application/json; charset=utf-8",
-                "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+                "Cache-Control": isAuthor
+                  ? "no-store"
+                  : "public, max-age=60, stale-while-revalidate=300",
                 "Access-Control-Allow-Origin": "*",
               },
             },
