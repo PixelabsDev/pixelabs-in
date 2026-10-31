@@ -29,13 +29,13 @@ Usage:
 function extractLocalToken() {
   try {
     const pythonScript = `
-import sqlite3, os, hashlib, json, urllib.parse
+import sqlite3, os, hashlib, json, urllib.parse, time, sys
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.backends import default_backend
 
 cookie_path = os.path.expanduser('~/.chrome-remote-profile/Default/Cookies')
 if not os.path.exists(cookie_path):
-    exit(1)
+    sys.exit(1)
 salt = b'saltysalt'
 derived = hashlib.pbkdf2_hmac('sha1', b'peanuts', salt, 1, 16)
 tmp_db = '/tmp/_extract_token.db'
@@ -58,11 +58,29 @@ conn.close()
 if os.path.exists(tmp_db): os.remove(tmp_db)
 full = ''.join(chunks)
 data = json.loads(urllib.parse.unquote(full))
-print(data.get('access_token', ''))
+
+expires_at = data.get('expires_at', 0)
+refresh_token = data.get('refresh_token')
+if refresh_token and (expires_at - time.time() < 120):
+    try:
+        import requests
+        r = requests.post(
+            'https://jydvotfwvhealwwceiel.supabase.co/auth/v1/token?grant_type=refresh_token',
+            headers={'apikey': 'sb_publishable_h97QTeEW1E4MSRe4O0Dx0A_HcoDXo2Q', 'Content-Type': 'application/json'},
+            json={'refresh_token': refresh_token},
+            timeout=5
+        )
+        if r.status_code == 200:
+            print(r.json().get('access_token', ''), flush=True)
+            os._exit(0)
+    except Exception:
+        pass
+
+print(data.get('access_token', ''), flush=True)
 `;
-    const token = execSync(`python3 -c "${pythonScript.replace(/"/g, '\\"')}"`, {
+    const token = execSync("python3", {
+      input: pythonScript,
       encoding: "utf-8",
-      stdio: ["pipe", "pipe", "ignore"],
     }).trim();
     if (token && token.split(".").length === 3) return token;
   } catch {
