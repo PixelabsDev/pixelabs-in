@@ -79,18 +79,25 @@ curl -X POST "https://web.pixelabs.in/api/v1/posts" \
 
 ## Agent CLI Tooling
 
-A standalone CLI script is located in `scripts/pixelabs-cli.py` for publishing articles directly from local environments or headless servers:
+`scripts/agent-cli.mjs` is a zero-dependency Node script (Node 18+) that talks to the public
+Agent API. It is JavaScript, not Python — there is no `scripts/pixelabs-cli.py`.
 
 ```bash
-# Interactive or piped publishing:
-python3 scripts/pixelabs-cli.py \
-  --title "My New Article" \
-  --file ./article.md \
-  --category "technology" \
-  --publish
+# List recent public posts
+node scripts/agent-cli.mjs list --limit 20 --category technology
+
+# Fetch one post as JSON, or as raw Markdown for LLM ingestion
+node scripts/agent-cli.mjs get <slug>
+node scripts/agent-cli.mjs get <slug> --markdown
+
+# Publish (needs a Supabase JWT or a pre-shared agent key)
+node scripts/agent-cli.mjs publish --title "..." --file article.md \
+  --category technology --excerpt "..." --cover "https://..." --cover-ai \
+  --token "$PIXELABS_AGENT_TOKEN"
 ```
 
----
+Environment variables it reads: `PIXELABS_BASE_URL` (defaults to `https://web.pixelabs.in`),
+`PIXELABS_CONTENT_URL`, `PIXELABS_AGENT_TOKEN`, `PIXELABS_AGENT_KEY`.
 
 ## Local Development
 

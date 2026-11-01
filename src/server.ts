@@ -60,10 +60,24 @@ export default {
       // Agent content negotiation (Accept: text/markdown): TanStack Start's
       // handler 406s non-HTML Accept headers, so render as HTML first, then
       // convert the response to markdown.
-      const markdown = wantsMarkdown(request);
+      // NOTE: for the agent API the Accept header is normalised below (the
+      // router 406s non-HTML Accept), which used to make the API's own
+      // `Accept: text/markdown` check unreachable — it always saw text/html.
+      // So the API gets the equivalent query parameter instead, and the
+      // markdown conversion step is skipped for it.
+      const url = new URL(request.url);
+      const isAgentApi = url.pathname.startsWith("/api/v1/");
+      const wantsMd = wantsMarkdown(request);
+      const markdown = wantsMd && !isAgentApi;
+
       let appRequest = request;
-      if (markdown) {
-        appRequest = new Request(request, { headers: new Headers(request.headers) });
+      if (wantsMd) {
+        if (isAgentApi && !url.searchParams.has("format")) {
+          url.searchParams.set("format", "markdown");
+        }
+        appRequest = new Request(isAgentApi ? url : request, {
+          headers: new Headers(request.headers),
+        });
         appRequest.headers.set("accept", "text/html");
       }
       const response = await handler.fetch(appRequest, env, ctx);
