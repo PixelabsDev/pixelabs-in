@@ -181,9 +181,37 @@ export function htmlToMarkdown(html: string): string {
   return fm.join("\n") + "\n\n" + s + "\n";
 }
 
+/**
+ * Parse an Accept header for text/markdown, honouring media-type parameters.
+ *
+ * The previous check was `.toLowerCase().includes("text/markdown")`, which got
+ * three things wrong: it matched `text/markdown;q=0` (an explicit refusal), it
+ * matched a substring inside unrelated types, and it ignored the case of the
+ * q parameter itself. This parses properly and treats q=0 as "do not use".
+ */
+export function acceptsMarkdown(header: string | null | undefined): boolean {
+  if (!header) return false;
+  for (const part of header.split(",")) {
+    const [typeRaw, ...params] = part.split(";");
+    const type = typeRaw.trim().toLowerCase();
+    if (type !== "text/markdown") continue;
+
+    let q = 1;
+    for (const param of params) {
+      const [k, v] = param.split("=").map((x) => x.trim());
+      if (k.toLowerCase() === "q") {
+        const parsed = Number.parseFloat(v);
+        q = Number.isFinite(parsed) ? parsed : 1;
+      }
+    }
+    return q > 0;
+  }
+  return false;
+}
+
 export function wantsMarkdown(request: Request): boolean {
   if (request.method !== "GET") return false;
-  return (request.headers.get("accept") ?? "").toLowerCase().includes("text/markdown");
+  return acceptsMarkdown(request.headers.get("accept"));
 }
 
 // Convert a rendered-HTML response into a text/markdown response.

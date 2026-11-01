@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { readingMinutes } from "@/lib/feed";
+import { acceptsMarkdown } from "@/lib/html-to-markdown";
 import { authenticateAgentRequest } from "@/lib/agent-auth.server";
 
 const BASE_URL = "https://web.pixelabs.in";
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/api/v1/posts/$slug")({
         const url = new URL(request.url);
         const formatMarkdown =
           url.searchParams.get("format") === "markdown" ||
-          request.headers.get("accept")?.includes("text/markdown");
+          acceptsMarkdown(request.headers.get("accept"));
 
         try {
           // Check optional author authentication for draft/private preview
