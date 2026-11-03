@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, PenLine, X, Loader2, Lock, BarChart3 } from "lucide-react";
@@ -21,7 +21,13 @@ const MAX_LEN = 1000;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const OK_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-export function Composer({
+// ⚡ Bolt Optimization:
+// Wrapped Composer in React.memo() to prevent unnecessary re-renders.
+// The Composer is used at the top of the feed and in replies. Preventing it from re-rendering
+// when the parent components (like Feed or Post/Note pages) re-render saves CPU cycles,
+// especially since Composer manages a lot of its own internal state (text, uploads, etc).
+// Expected Impact: Faster parent re-renders and smoother typing in the composer when parent state changes.
+export const Composer = memo(function Composer({
   categories,
   parentId,
   placeholder = "What's on your mind?",
@@ -320,4 +326,4 @@ export function Composer({
       </div>
     </form>
   );
-}
+});
