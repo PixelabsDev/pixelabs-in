@@ -1,5 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { Database } from "@/integrations/supabase/types";
+
+function secureCompare(a: string, b: string): boolean {
+  const hashA = createHash("sha256").update(a).digest();
+  const hashB = createHash("sha256").update(b).digest();
+  return timingSafeEqual(hashA, hashB);
+}
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
@@ -56,14 +63,14 @@ export async function authenticateAgentRequest(request: Request): Promise<AgentA
 
   // Check 1: Dedicated Agent Key in header or Bearer
   if (agentSecret) {
-    if (agentKeyHeader && agentKeyHeader === agentSecret) {
+    if (agentKeyHeader && secureCompare(agentKeyHeader, agentSecret)) {
       return {
         authenticated: true,
         userId: configuredAuthorId,
         authType: "agent_key",
       };
     }
-    if (authHeader && authHeader === `Bearer ${agentSecret}`) {
+    if (authHeader && secureCompare(authHeader, `Bearer ${agentSecret}`)) {
       return {
         authenticated: true,
         userId: configuredAuthorId,
