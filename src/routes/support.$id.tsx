@@ -25,7 +25,9 @@ export const Route = createFileRoute("/support/$id")({
   }),
   component: TicketView,
   errorComponent: ({ error }) => (
-    <div className="p-6 text-sm text-destructive">{error.message}</div>
+    <div className="p-6 text-sm text-destructive">
+      {error instanceof Error ? error.message : "Something went wrong."}
+    </div>
   ),
   notFoundComponent: () => <div className="p-6">Ticket not found</div>,
 });

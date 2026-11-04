@@ -27,7 +27,9 @@ export const Route = createFileRoute("/support/")({
     ],
   }),
   component: SupportPage,
-  errorComponent: ({ error }) => <ErrorView message={error.message} />,
+  errorComponent: ({ error }) => (
+    <ErrorView message={error instanceof Error ? error.message : "Something went wrong."} />
+  ),
   notFoundComponent: () => <div className="p-6">Not found</div>,
 });
 

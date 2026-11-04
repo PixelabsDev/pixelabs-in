@@ -8,7 +8,11 @@ export function Footer() {
       <p className="mx-auto mt-2 max-w-2xl">
         Cookie notice: Pixelabs uses essential sign-in and preference cookies. Cloudflare Turnstile
         may use a security cookie on sign-in forms.{" "}
-        <Link to="/privacy#cookies" className="underline underline-offset-2 hover:text-foreground">
+        <Link
+          to="/privacy"
+          hash="cookies"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
           Cookie details
         </Link>
         .

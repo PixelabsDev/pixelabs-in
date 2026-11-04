@@ -10,12 +10,12 @@ const BASE_URL = "https://web.pixelabs.in";
 
 const postInputSchema = z.object({
   title: z
-    .string({ required_error: "Title is required" })
+    .string({ error: "Title is required" })
     .trim()
     .min(3, "Title must be at least 3 characters")
     .max(250, "Title cannot exceed 250 characters"),
   content: z
-    .string({ required_error: "Content is required" })
+    .string({ error: "Content is required" })
     .trim()
     .min(10, "Content must be at least 10 characters")
     .max(100_000, "Content cannot exceed 100,000 characters (~15,000 words)"),
@@ -315,7 +315,6 @@ export const Route = createFileRoute("/api/v1/posts/")({
               category_id: resolvedCategoryId,
               published: isPublish,
               is_private: !isPublish,
-              reading_minutes: readingMinutes,
               published_at: isPublish ? nowIso : null,
             })
             .select("id, slug, title, published, published_at")
