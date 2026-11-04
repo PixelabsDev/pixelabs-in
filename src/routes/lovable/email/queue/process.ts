@@ -227,10 +227,13 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               const {
                 error: delError,
               } = // `delete_email_batch` exists in the database but not in the generated types.
-                await supabase.rpc("delete_email_batch" as never, {
-                  queue_name: queue,
-                  message_ids: successfulMessageIds,
-                });
+                await supabase.rpc(
+                  "delete_email_batch" as never,
+                  {
+                    queue_name: queue,
+                    message_ids: successfulMessageIds,
+                  } as never,
+                );
               if (delError) {
                 console.error("Failed to delete batch of sent messages from queue", {
                   queue,
