@@ -215,6 +215,8 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
           const pendingEmailLogs: {
             message_id: string | null | undefined;
             template_name: string;
+            // Present in the email_send_log table; missing from the generated types.
+            error_message?: string;
             recipient_email: string;
             status: string;
           }[] = [];
@@ -222,10 +224,13 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
 
           const flushDeletes = async () => {
             if (successfulMessageIds.length > 0) {
-              const { error: delError } = await supabase.rpc("delete_email_batch", {
-                queue_name: queue,
-                message_ids: successfulMessageIds,
-              });
+              const {
+                error: delError,
+              } = // `delete_email_batch` exists in the database but not in the generated types.
+                await supabase.rpc("delete_email_batch" as never, {
+                  queue_name: queue,
+                  message_ids: successfulMessageIds,
+                });
               if (delError) {
                 console.error("Failed to delete batch of sent messages from queue", {
                   queue,
