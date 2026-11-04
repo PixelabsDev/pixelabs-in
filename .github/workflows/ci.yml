@@ -19,6 +19,12 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+      # vite transpiles without type checking and eslint does not type-check either, so a
+      # wrong type ships and only fails at runtime. Reporting-only for now: flipped to
+      # blocking as soon as the existing error count reaches zero.
+      - name: Typecheck (tsc --noEmit)
+        continue-on-error: true
+        run: bunx tsc --noEmit
       - name: Lint
         run: bun run lint
       # bun's built-in runner — no test dependencies, so nothing extra reaches the deploy
