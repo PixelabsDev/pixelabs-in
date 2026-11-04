@@ -30,7 +30,9 @@ child.stdout.on("data", (d) => (log += d.toString()));
 child.stderr.on("data", (d) => (log += d.toString()));
 
 function stop() {
-  try { child.kill("SIGTERM"); } catch {}
+  try {
+    child.kill("SIGTERM");
+  } catch {}
 }
 
 async function waitForBoot() {
