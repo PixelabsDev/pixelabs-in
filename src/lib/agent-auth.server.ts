@@ -56,14 +56,28 @@ export async function authenticateAgentRequest(request: Request): Promise<AgentA
 
   // Check 1: Dedicated Agent Key in header or Bearer
   if (agentSecret) {
-    if (agentKeyHeader && agentKeyHeader === agentSecret) {
-      return {
-        authenticated: true,
-        userId: configuredAuthorId,
-        authType: "agent_key",
-      };
+    let isAgentMatch = false;
+    const { createHash, timingSafeEqual } = await import("node:crypto");
+
+    // Hash both to avoid timing attacks
+    const secretHash = createHash("sha256").update(agentSecret).digest();
+
+    if (agentKeyHeader) {
+      const headerHash = createHash("sha256").update(agentKeyHeader).digest();
+      if (timingSafeEqual(secretHash, headerHash)) {
+        isAgentMatch = true;
+      }
     }
-    if (authHeader && authHeader === `Bearer ${agentSecret}`) {
+
+    if (!isAgentMatch && authHeader && authHeader.startsWith("Bearer ")) {
+      const token = authHeader.slice(7).trim();
+      const tokenHash = createHash("sha256").update(token).digest();
+      if (timingSafeEqual(secretHash, tokenHash)) {
+        isAgentMatch = true;
+      }
+    }
+
+    if (isAgentMatch) {
       return {
         authenticated: true,
         userId: configuredAuthorId,
