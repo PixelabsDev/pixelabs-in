@@ -51,25 +51,20 @@ jobs:
           TURN_TOKEN_ID: ${{ secrets.TURN_TOKEN_ID }}
           TURN_API_TOKEN: ${{ secrets.TURN_API_TOKEN }}
         run: node .github/scripts/inject-turn.mjs
-      # TEMPORARY (staging branch only): reproduce the SSR 500 in the runner so the real error
-      # is visible. Azure SWA does not expose function logs, and the sandbox cannot build this
-      # project (2 GB RAM vs vite's WASM bundler). Remove once the failure is understood.
-      - name: Debug SSR failure (staging only)
-        if: github.ref == 'refs/heads/staging'
+      # --- Pre-deploy gate ---------------------------------------------------
+      # Renders the real app on the runner before anything reaches Azure. CI used
+      # to stop at lint + unit tests + build, none of which execute a page, so a
+      # dependency that broke SSR at runtime shipped green (2026-11-04 outage).
+      - name: Build for SSR smoke test
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+        env:
+          NITRO_PRESET: node
+        run: bun run build
+      - name: SSR smoke test (blocks deploy on 5xx)
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         run: |
-          sudo rm -rf .output
-          export NITRO_PRESET=node
-          bun run build > /tmp/build-node.log 2>&1 || tail -40 /tmp/build-node.log
-          ls -la .output/server/index.mjs || { echo 'NO SERVER ENTRY'; tail -25 /tmp/build-node.log; }
           set -a; [ -f .env ] && . ./.env; set +a
-          node .output/server/index.mjs > /tmp/ssr.log 2>&1 &
-          sleep 10
-          echo "=== HTTP status ==="
-          curl -sS -o /tmp/body.html -w 'status=%{http_code} bytes=%{size_download}\n' http://localhost:3000/ || true
-          head -c 300 /tmp/body.html || true
-          echo
-          echo "=== server log (last 80 lines) ==="
-          tail -80 /tmp/ssr.log
+          node .github/scripts/smoke-ssr.mjs
 
       - name: Build with Azure SWA nitro preset
         env:
@@ -101,3 +96,14 @@ jobs:
           # staging branch cannot overwrite the live site.
           production_branch: "main"
           skip_app_build: true
+
+      # --- Post-deploy gate ---------------------------------------------------
+      # The uptime monitor caught the last outage before CI did. Now the workflow
+      # itself fails if the environment it just published serves 5xx or the error
+      # page, and if version.txt does not match the commit that was deployed.
+      - name: Verify deployed site
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          VERIFY_TARGET: ${{ github.ref == 'refs/heads/main' && 'https://web.pixelabs.in' || 'https://gentle-sky-0fca2ea10-staging.centralus.4.azurestaticapps.net' }}
+        run: node .github/scripts/verify-deploy.mjs
