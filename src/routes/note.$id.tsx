@@ -42,19 +42,22 @@ interface NoteRow {
 }
 
 async function fetchThread(id: string) {
-  const { data: note, error } = await supabase
-    .from("notes")
-    .select("id, body, image_urls, created_at, author_id, is_private, parent_id")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: note, error }, { data: replies }, { data: likes }] = await Promise.all([
+    supabase
+      .from("notes")
+      .select("id, body, image_urls, created_at, author_id, is_private, parent_id")
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("notes")
+      .select("id, body, image_urls, created_at, author_id, is_private, parent_id")
+      .eq("parent_id", id)
+      .order("created_at", { ascending: true }),
+    supabase.from("note_likes").select("note_id").eq("note_id", id),
+  ]);
+
   if (error) throw error;
   if (!note) return null;
-
-  const { data: replies } = await supabase
-    .from("notes")
-    .select("id, body, image_urls, created_at, author_id, is_private, parent_id")
-    .eq("parent_id", id)
-    .order("created_at", { ascending: true });
 
   const rows = [note as NoteRow, ...((replies ?? []) as NoteRow[])];
   const ids = Array.from(new Set(rows.map((r) => r.author_id)));
@@ -63,8 +66,6 @@ async function fetchThread(id: string) {
     .select("id, display_name, username, avatar_url")
     .in("id", ids);
   const map = new Map((profs ?? []).map((p) => [p.id, p as FeedAuthor]));
-
-  const { data: likes } = await supabase.from("note_likes").select("note_id").eq("note_id", id);
 
   return {
     note: { ...(note as NoteRow), author: map.get(note.author_id) ?? null },

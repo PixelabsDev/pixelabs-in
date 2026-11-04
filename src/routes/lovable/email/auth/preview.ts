@@ -73,7 +73,21 @@ export const Route = createFileRoute("/lovable/email/auth/preview")({
 
         // Verify the caller is authorized with LOVABLE_API_KEY
         const authHeader = request.headers.get("Authorization");
-        if (!authHeader || authHeader !== `Bearer ${apiKey}`) {
+        let isAuthorized = false;
+
+        if (authHeader && authHeader.startsWith("Bearer ")) {
+          const token = authHeader.slice(7).trim();
+          const { createHash, timingSafeEqual } = await import("node:crypto");
+
+          const secretHash = createHash("sha256").update(apiKey).digest();
+          const tokenHash = createHash("sha256").update(token).digest();
+
+          if (timingSafeEqual(secretHash, tokenHash)) {
+            isAuthorized = true;
+          }
+        }
+
+        if (!isAuthorized) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
 
