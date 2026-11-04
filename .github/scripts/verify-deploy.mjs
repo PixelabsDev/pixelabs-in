@@ -51,7 +51,9 @@ for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     !EXPECTED_SHA || !versionRow || versionRow.body.trim().startsWith(EXPECTED_SHA.slice(0, 12));
   const allOk = last.every((r) => r.ok) && versionOk;
 
-  console.log(`attempt ${attempt}/${ATTEMPTS}: ` + last.map((r) => `${r.route}=${r.status}`).join(" "));
+  console.log(
+    `attempt ${attempt}/${ATTEMPTS}: ` + last.map((r) => `${r.route}=${r.status}`).join(" "),
+  );
   if (allOk) {
     if (versionRow) console.log(`version.txt: ${versionRow.body.trim().slice(0, 12)}`);
     console.log("Deployed environment is healthy.");
