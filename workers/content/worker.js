@@ -175,9 +175,35 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     const token = env.SYNC_TOKEN;
-    const authorized =
-      (!!token && request.headers.get("Authorization") === `Bearer ${token}`) ||
-      (!!token && url.searchParams.get("token") === token);
+    let authorized = false;
+
+    if (token) {
+      const authHeader = request.headers.get("Authorization");
+      const queryToken = url.searchParams.get("token");
+      let providedToken = null;
+
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        providedToken = authHeader.slice(7).trim();
+      } else if (queryToken) {
+        providedToken = queryToken.trim();
+      }
+
+      if (providedToken) {
+        const encoder = new TextEncoder();
+        const a = await crypto.subtle.digest("SHA-256", encoder.encode(token));
+        const b = await crypto.subtle.digest("SHA-256", encoder.encode(providedToken));
+
+        const a8 = new Uint8Array(a);
+        const b8 = new Uint8Array(b);
+        let result = 0;
+        if (a8.length === b8.length) {
+          for (let i = 0; i < a8.length; i++) {
+            result |= a8[i] ^ b8[i];
+          }
+          authorized = (result === 0);
+        }
+      }
+    }
 
     try {
       // GET /posts/:slug — one full public article
