@@ -200,7 +200,7 @@ export default {
           for (let i = 0; i < a8.length; i++) {
             result |= a8[i] ^ b8[i];
           }
-          authorized = (result === 0);
+          authorized = result === 0;
         }
       }
     }
