@@ -9,3 +9,8 @@
 
 **Learning:** Using `N` individual `.insert()` queries inside a loop creates an N+1 performance issue and blocks I/O unnecessarily over the network.
 **Action:** Always collect objects in an array when looping, and then perform a single bulk `.insert()` operation (e.g. `supabase.from('...').insert(array)`). This takes O(1) network roundtrips instead of O(N).
+
+## 2025-05-18 - Passing Inline Object Literals to React.memo() Defeats Standard Memoization
+
+**Learning:** Pure display components that receive data via props (like the `profile` object in `Avatar.tsx`) are often passed inline object literals by parent components (e.g. `profile={{ display_name: user.email }}`). Standard `React.memo()` performs a shallow comparison, so passing a new inline object on every render defeats memoization and causes unnecessary re-renders.
+**Action:** When wrapping components in `React.memo()` that are likely to receive inline object literals as props, always provide a custom equality function to perform a deep comparison of the object's properties.
