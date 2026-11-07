@@ -7,6 +7,7 @@ import { MagicLinkEmail } from "@/lib/email-templates/magic-link";
 import { RecoveryEmail } from "@/lib/email-templates/recovery";
 import { EmailChangeEmail } from "@/lib/email-templates/email-change";
 import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
+import { constantTimeEqual } from "@/lib/constant-time";
 
 const EMAIL_TEMPLATES: Record<string, React.ComponentType<never>> = {
   signup: SignupEmail,
@@ -77,12 +78,9 @@ export const Route = createFileRoute("/lovable/email/auth/preview")({
 
         if (authHeader && authHeader.startsWith("Bearer ")) {
           const token = authHeader.slice(7).trim();
-          const { createHash, timingSafeEqual } = await import("node:crypto");
-
-          const secretHash = createHash("sha256").update(apiKey).digest();
-          const tokenHash = createHash("sha256").update(token).digest();
-
-          if (timingSafeEqual(secretHash, tokenHash)) {
+          // Constant-time, without hashing: CodeQL reads SHA-256 on a secret as an
+          // insufficient password hash, and no password is stored here.
+          if (constantTimeEqual(token, apiKey)) {
             isAuthorized = true;
           }
         }

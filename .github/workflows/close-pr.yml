@@ -1,4 +1,8 @@
 name: Close Pull Request Job
+permissions:
+  contents: read
+  pull-requests: write
+
 on:
   pull_request:
     types: [closed]

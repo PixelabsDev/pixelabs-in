@@ -466,7 +466,10 @@ export default {
 
       return json({ error: "not_found" }, { status: 404 });
     } catch (err) {
-      return json({ error: String(err && err.message ? err.message : err), path }, { status: 500 });
+      // Never return the internal message or stack: it can leak SQL, table names and
+      // bind values to the caller. Log it where only we can read it.
+      console.error("worker request failed", path, err && err.stack ? err.stack : err);
+      return json({ error: "Internal error" }, { status: 500 });
     }
   },
 };
