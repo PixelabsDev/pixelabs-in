@@ -17,13 +17,23 @@ function pick(html: string, patterns: RegExp[]): string | null {
   return null;
 }
 
+const ENTITIES: Record<string, string> = {
+  amp: "&",
+  quot: '"',
+  "#39": "'",
+  lt: "<",
+  gt: ">",
+};
+
+/**
+ * Single pass on purpose. Chained replaces decode twice: `&amp;lt;` becomes `&lt;`
+ * on the first pass and `<` on the second, so escaped text turns into live markup.
+ */
 function decode(s: string) {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
+  return s.replace(
+    /&(amp|quot|#39|lt|gt);/g,
+    (_match, entity: string) => ENTITIES[entity] ?? _match,
+  );
 }
 
 /** Fetches Open Graph metadata for a public URL so feed cards can show a preview. */
