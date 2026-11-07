@@ -2,6 +2,7 @@ import * as React from "react";
 import { render } from "react-email";
 import { createFileRoute } from "@tanstack/react-router";
 import { TEMPLATES } from "@/lib/email-templates/registry";
+import { constantTimeEqual } from "@/lib/constant-time";
 
 // Renders all registered templates with their previewData.
 // Gated by LOVABLE_API_KEY — only the Go API calls this.
@@ -21,12 +22,9 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
 
         if (authHeader && authHeader.startsWith("Bearer ")) {
           const token = authHeader.slice(7).trim();
-          const { createHash, timingSafeEqual } = await import("node:crypto");
-
-          const secretHash = createHash("sha256").update(apiKey).digest();
-          const tokenHash = createHash("sha256").update(token).digest();
-
-          if (timingSafeEqual(secretHash, tokenHash)) {
+          // Constant-time, without hashing: CodeQL reads SHA-256 on a secret as an
+          // insufficient password hash, and no password is stored here.
+          if (constantTimeEqual(token, apiKey)) {
             isAuthorized = true;
           }
         }
