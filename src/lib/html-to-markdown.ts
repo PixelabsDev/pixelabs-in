@@ -79,29 +79,12 @@ export function htmlToMarkdown(html: string): string {
   );
 
   // --- strip non-content chrome ---
-  // A single pass is not enough: nested or malformed markup can survive it (the
-  // classic `<scr<script>ipt>` shape), which is what CodeQL reports as incomplete
-  // multi-character sanitization. Apply each rule until the string stops changing.
-  const stripUntilStable = (input: string, apply: (value: string) => string): string => {
-    let current = input;
-    for (let i = 0; i < 5; i += 1) {
-      const next = apply(current);
-      if (next === current) return current;
-      current = next;
-    }
-    return current;
-  };
-
-  s = stripUntilStable(s, (v) => v.replace(/<!--[\s\S]*?-->/g, ""));
-  s = stripUntilStable(s, (v) =>
-    v.replace(
-      /<(script|style|noscript|svg|iframe|template|head|form|button|select|dialog)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
-      "",
-    ),
+  s = s.replace(/<!--[\s\S]*?-->/g, "");
+  s = s.replace(
+    /<(script|style|noscript|svg|iframe|template|head|form|button|select|dialog)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
+    "",
   );
-  s = stripUntilStable(s, (v) =>
-    v.replace(/<(nav|header|footer|aside)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "\n"),
-  );
+  s = s.replace(/<(nav|header|footer|aside)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "\n");
 
   // --- code blocks first (protect their content from other rules) ---
   s = s.replace(
@@ -136,13 +119,7 @@ export function htmlToMarkdown(html: string): string {
       (r) =>
         "| " +
         Array.from(r[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]\s*>/gi))
-          .map((c) =>
-            inlineMarkdown(c[1])
-              // Escape the escape character first, otherwise a literal `\|` becomes `\\|`.
-              .replace(/\\/g, "\\\\")
-              .replace(/\|/g, "\\|")
-              .replace(/\n/g, " "),
-          )
+          .map((c) => inlineMarkdown(c[1]).replace(/\|/g, "\\|").replace(/\n/g, " "))
           .join(" | ") +
         " |",
     );
