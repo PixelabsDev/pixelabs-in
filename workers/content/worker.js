@@ -165,6 +165,20 @@ function ensureSchema(env) {
   return schemaPromise;
 }
 
+async function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const encoder = new TextEncoder();
+  const aHash = await crypto.subtle.digest("SHA-256", encoder.encode(a));
+  const bHash = await crypto.subtle.digest("SHA-256", encoder.encode(b));
+  const aArr = new Uint8Array(aHash);
+  const bArr = new Uint8Array(bHash);
+  let result = 0;
+  for (let i = 0; i < 32; i++) {
+    result |= aArr[i] ^ bArr[i];
+  }
+  return result === 0;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -175,9 +189,12 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     const token = env.SYNC_TOKEN;
+    const headerAuth = request.headers.get("Authorization");
+    const queryAuth = url.searchParams.get("token");
     const authorized =
-      (!!token && request.headers.get("Authorization") === `Bearer ${token}`) ||
-      (!!token && url.searchParams.get("token") === token);
+      !!token &&
+      ((headerAuth && (await timingSafeEqual(headerAuth, `Bearer ${token}`))) ||
+        (queryAuth && (await timingSafeEqual(queryAuth, token))));
 
     try {
       // GET /posts/:slug — one full public article
