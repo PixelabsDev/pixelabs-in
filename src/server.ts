@@ -4,6 +4,22 @@ import { toMarkdownResponse, wantsMarkdown } from "./lib/html-to-markdown";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
+// Azure Static Web Apps' managed functions expose no global WebSocket. supabase-js
+// (>= 2.108) refuses to construct a client without one — "Node.js 20 detected
+// without native WebSocket support" — and that throw took the whole site down:
+// every SSR route that touches Supabase returned 500.
+//
+// The server never opens a realtime channel; all SSR traffic goes over PostgREST.
+// This satisfies the library's feature check and fails loudly if anything ever
+// tries to open a socket from the server.
+if (typeof (globalThis as { WebSocket?: unknown }).WebSocket === "undefined") {
+  (globalThis as { WebSocket?: unknown }).WebSocket = class UnavailableWebSocket {
+    constructor() {
+      throw new Error("Realtime is not available in the server runtime");
+    }
+  };
+}
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
