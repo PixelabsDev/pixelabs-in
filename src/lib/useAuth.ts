@@ -22,7 +22,7 @@ let globalAuthState: AuthState = {
   loading: true,
 };
 
-let listeners = new Set<() => void>();
+const listeners = new Set<() => void>();
 let isInitialized = false;
 
 function subscribe(listener: () => void) {
@@ -95,6 +95,6 @@ export function useAuth() {
     session: authState.session,
     user: authState.user,
     loading: authState.loading,
-    isAdmin
+    isAdmin,
   };
 }
