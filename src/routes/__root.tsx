@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import appCSS from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -67,7 +67,10 @@ function NotFoundComponent() {
 
 function ErrorComponent({ error: rawError, reset }: { error: unknown; reset: () => void }) {
   // TanStack hands the boundary an `unknown`; narrow it before use.
-  const error = rawError instanceof Error ? rawError : new Error(String(rawError));
+  const error = useMemo(
+    () => (rawError instanceof Error ? rawError : new Error(String(rawError))),
+    [rawError],
+  );
   console.error(error);
   const router = useRouter();
   useEffect(() => {
