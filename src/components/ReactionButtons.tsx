@@ -119,7 +119,7 @@ export function ReactionButtons({
           "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors",
           mine === 1 ? "bg-primary text-primary-foreground" : "hover:bg-muted",
         )}
-        aria-label={`Like (${up})`}
+        aria-label={`Like ${up}`}
       >
         <ThumbsUp className="h-3.5 w-3.5" />
         <span className="tabular-nums">{up}</span>
@@ -130,7 +130,7 @@ export function ReactionButtons({
           "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors",
           mine === -1 ? "bg-foreground text-background" : "hover:bg-muted",
         )}
-        aria-label={`Dislike (${down})`}
+        aria-label={`Dislike ${down}`}
       >
         <ThumbsDown className="h-3.5 w-3.5" />
         <span className="tabular-nums">{down}</span>

@@ -163,13 +163,7 @@ export function FeedActions({
           className={cn(base, liked && "text-primary")}
           aria-pressed={liked}
           aria-label={
-            likes > 0
-              ? liked
-                ? `Unlike (${likes})`
-                : `Like (${likes})`
-              : liked
-                ? "Unlike"
-                : "Like"
+            likes > 0 ? (liked ? `Unlike ${likes}` : `Like ${likes}`) : liked ? "Unlike" : "Like"
           }
         >
           <Heart className={cn("h-4 w-4", liked && "fill-current")} />
@@ -180,7 +174,7 @@ export function FeedActions({
         to={replyTo.to}
         params={replyTo.params}
         className={base}
-        aria-label={`Reply (${replyCount})`}
+        aria-label={replyCount > 0 ? `Reply ${replyCount}` : "Reply"}
       >
         <MessageCircle className="h-4 w-4" />
         {replyCount > 0 && replyCount}
@@ -193,8 +187,8 @@ export function FeedActions({
         aria-label={
           reposts > 0
             ? reposted
-              ? `Undo repost (${reposts})`
-              : `Repost (${reposts})`
+              ? `Undo repost ${reposts}`
+              : `Repost ${reposts}`
             : reposted
               ? "Undo repost"
               : "Repost"
