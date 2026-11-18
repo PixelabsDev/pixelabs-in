@@ -16,7 +16,10 @@ node -e "
     { route: '/lovable/*', rewrite: '/api/server', methods: appMethods },
     { route: '/mcp', rewrite: '/api/server', methods: appMethods },
     { route: '/.mcp/*', rewrite: '/api/server', methods: appMethods },
-    { route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } }
+    { route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+    { route: '/fonts/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+    { route: '/favicon.svg', headers: { 'Cache-Control': 'public, max-age=86400' } },
+    { route: '/apple-touch-icon.png', headers: { 'Cache-Control': 'public, max-age=86400' } }
   );
 
   // Nitro's generated config carries no platform block, so the committed

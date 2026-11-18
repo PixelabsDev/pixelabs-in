@@ -61,7 +61,7 @@ export default defineConfig({
       // Ship modern JavaScript only. The default target adds downlevel
       // transpilation plus runtime helpers that every visitor downloads and
       // PageSpeed reports as "legacy JavaScript".
-      target: "es2020",
+      target: "es2022",
       cssTarget: "chrome100",
     },
     plugins: [

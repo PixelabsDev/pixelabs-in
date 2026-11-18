@@ -8,6 +8,7 @@ import { firstUrl } from "@/lib/text";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { SourceBadge } from "@/components/SourceBadge";
 import { PostImages } from "@/components/ImageLightbox";
+import { getResponsiveImageProps } from "@/lib/image-responsive";
 import type { FeedItem } from "@/lib/feed";
 
 // Secondary widgets: they render nothing until their data arrives, so keep
@@ -138,6 +139,7 @@ export const FeedCard = memo(function FeedCard({
                 fetchPriority={priority ? "high" : "auto"}
                 decoding="async"
                 className="mb-3 aspect-video w-full rounded-xl border border-border bg-muted/40 object-cover"
+                {...getResponsiveImageProps(item.cover_image_url, true)}
               />
             )}
             {item.cover_image_ai && (

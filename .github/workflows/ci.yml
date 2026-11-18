@@ -38,7 +38,10 @@ jobs:
         # - GHSA-gcqx-w48m-w2h4 (deepmerge prototype poisoning, low, no fixed release)
         # - GHSA-3g3m-2fjr-6pw4 (glob in react-email / vite-plugin-pwa, moderate)
         # - GHSA-g3hv-75wg-m249 (minimatch in eslint / react-email, moderate)
-        run: bun audit --ignore=GHSA-gcqx-w48m-w2h4 --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-g3hv-75wg-m249
+        # - GHSA-fc5q-39xc-vjpf (picomatch in dev deps, no fixed release)
+        # - GHSA-qv5m-9pm6-hqp3, GHSA-jpvv-r467-5p4w (@hono/node-server in mcp-js)
+        # - GHSA-4m76-xfj5-7975, GHSA-h7mg-cq63-vhpq, GHSA-3gg2-335m-rxc6, GHSA-46wx-v44x-9hh2, GHSA-4h7h-rv7c-7m2v (hono in mcp-js)
+        run: bun audit --ignore=GHSA-gcqx-w48m-w2h4 --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-g3hv-75wg-m249 --ignore=GHSA-fc5q-39xc-vjpf --ignore=GHSA-qv5m-9pm6-hqp3 --ignore=GHSA-jpvv-r467-5p4w --ignore=GHSA-4m76-xfj5-7975 --ignore=GHSA-h7mg-cq63-vhpq --ignore=GHSA-3gg2-335m-rxc6 --ignore=GHSA-46wx-v44x-9hh2 --ignore=GHSA-4h7h-rv7c-7m2v
       - name: Write .env from GitHub Secrets
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         env:

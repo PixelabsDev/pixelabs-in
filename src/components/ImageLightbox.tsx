@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState } from "react";
+import { getResponsiveImageProps } from "@/lib/image-responsive";
 
 /**
  * The full-screen viewer is only needed after a tap, so it ships in its own
@@ -51,6 +52,7 @@ export function PostImages({
               fetchPriority={priority && i === 0 ? "high" : "auto"}
               decoding="async"
               className={single ? "h-full w-full object-contain" : "h-full w-full object-cover"}
+              {...getResponsiveImageProps(url, single)}
             />
           </button>
         ))}

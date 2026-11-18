@@ -54,16 +54,16 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
-// Browsers must never serve a stale HTML shell: an old shell loads old JS
-// chunks and resurrects already-fixed bugs (session/auth regressions). The
-// shell is rendered per-request (often per-user), so caching it is wrong
-// anyway. Hashed build assets keep their immutable cache via the
-// /assets/* route rule in staticwebapp.config.json.
+// Browsers must never serve a stale HTML shell on regular visits: an old shell
+// loads old JS chunks and resurrects already-fixed bugs (session/auth regressions).
+// Using "private, no-cache, must-revalidate" forces browsers to revalidate on every
+// navigation while still allowing instant back/forward cache (bfcache) restoration
+// (unlike "no-store", which unconditionally disables bfcache).
 function forceHtmlNoStore(request: Request, response: Response): Response {
   if (request.method !== "GET" && request.method !== "HEAD") return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("text/html")) return response;
-  response.headers.set("Cache-Control", "no-store, must-revalidate");
+  response.headers.set("Cache-Control", "private, no-cache, must-revalidate");
   response.headers.delete("etag");
   response.headers.delete("last-modified");
   return response;

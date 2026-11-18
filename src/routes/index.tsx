@@ -43,7 +43,24 @@ export const Route = createFileRoute("/")({
       ...(() => {
         const lcpImage = (loaderData as unknown as { lcpImage?: string | null } | undefined)
           ?.lcpImage;
-        return lcpImage ? [{ rel: "preload" as const, as: "image" as const, href: lcpImage }] : [];
+        if (!lcpImage) return [];
+        const isUnsplash = lcpImage.includes("images.unsplash.com");
+        const base = isUnsplash ? lcpImage.replace(/([?&])w=\d+/, "") : "";
+        const joiner = isUnsplash ? (base.includes("?") ? "&" : "?") : "";
+        return [
+          {
+            rel: "preload" as const,
+            as: "image" as const,
+            href: lcpImage,
+            fetchpriority: "high" as const,
+            ...(isUnsplash
+              ? {
+                  imageSrcSet: `${base}${joiner}w=400 400w, ${base}${joiner}w=800 800w, ${base}${joiner}w=1200 1200w`,
+                  imageSizes: "(max-width: 768px) 100vw, 768px",
+                }
+              : {}),
+          },
+        ];
       })(),
     ],
     scripts: [

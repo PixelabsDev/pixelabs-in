@@ -162,7 +162,15 @@ export function FeedActions({
           onClick={toggleLike}
           className={cn(base, liked && "text-primary")}
           aria-pressed={liked}
-          aria-label={liked ? "Unlike" : "Like"}
+          aria-label={
+            likes > 0
+              ? liked
+                ? `Unlike (${likes})`
+                : `Like (${likes})`
+              : liked
+                ? "Unlike"
+                : "Like"
+          }
         >
           <Heart className={cn("h-4 w-4", liked && "fill-current")} />
           {likes > 0 && likes}
@@ -182,7 +190,15 @@ export function FeedActions({
         onClick={toggleRepost}
         className={cn(base, reposted && "text-primary")}
         aria-pressed={reposted}
-        aria-label={reposted ? "Undo repost" : "Repost"}
+        aria-label={
+          reposts > 0
+            ? reposted
+              ? `Undo repost (${reposts})`
+              : `Repost (${reposts})`
+            : reposted
+              ? "Undo repost"
+              : "Repost"
+        }
       >
         <Repeat2 className="h-4 w-4" />
         {reposts > 0 && reposts}

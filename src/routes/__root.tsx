@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import appCSS from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -67,7 +67,10 @@ function NotFoundComponent() {
 
 function ErrorComponent({ error: rawError, reset }: { error: unknown; reset: () => void }) {
   // TanStack hands the boundary an `unknown`; narrow it before use.
-  const error = rawError instanceof Error ? rawError : new Error(String(rawError));
+  const error = useMemo(
+    () => (rawError instanceof Error ? rawError : new Error(String(rawError))),
+    [rawError],
+  );
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -158,6 +161,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // one of them, so open the connection early.
       { rel: "preconnect", href: "https://cdn.pixelabs.in" },
       { rel: "preconnect", href: "https://content.pixelabs.in" },
+      { rel: "preconnect", href: "https://images.unsplash.com" },
       // Inter is self-hosted under /fonts, so the browser never needs a
       // connection to Google. Preload the latin subset (the one almost every
       // page needs) so the first text paint is already in Inter.

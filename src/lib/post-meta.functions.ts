@@ -23,7 +23,11 @@ export const getPostMeta = createServerFn({ method: "GET" })
       });
       const { data: post, error } = await supabase
         .from("posts")
-        .select("title, excerpt, content, cover_image_url, published_at, is_private, author_id")
+        .select(
+          `id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private,
+          moderation_locked, moderation_reason,
+          category:categories(name, slug)`,
+        )
         .eq("slug", data.slug)
         .eq("published", true)
         .eq("is_private", false)
@@ -47,14 +51,21 @@ export const getPostMeta = createServerFn({ method: "GET" })
           if (hidden) {
             return {
               unavailable: true as const,
+              id: null,
               title: null,
               excerpt: null,
               content: null,
               cover_image_url: null,
+              cover_image_ai: null,
               published_at: null,
+              created_at: null,
               is_private: true,
+              moderation_locked: null,
+              moderation_reason: null,
+              category: null,
               author_id: null,
               author_name: null,
+              author: null,
             };
           }
         } catch {
@@ -63,17 +74,27 @@ export const getPostMeta = createServerFn({ method: "GET" })
         return null;
       }
 
-      // Author name for citation_author (Google Scholar / SEO meta tags).
-      let author_name: string | null = null;
+      // Author name and profile for citation_author, metadata and immediate SSR rendering.
+      let author: {
+        display_name: string | null;
+        username: string | null;
+        avatar_url: string | null;
+        bio: string | null;
+      } | null = null;
       if (post.author_id) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("display_name")
+          .select("display_name, username, avatar_url, bio")
           .eq("id", post.author_id)
           .maybeSingle();
-        author_name = profile?.display_name ?? null;
+        author = profile ?? null;
       }
-      return { ...post, author_name, unavailable: false as const };
+      return {
+        ...post,
+        author,
+        author_name: author?.display_name ?? null,
+        unavailable: false as const,
+      };
     } catch (err) {
       console.warn("getPostMeta: caught error, returning null", err);
       return null;

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { highlightCodeBlocks } from "@/lib/syntax-highlight";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import type { ReactNode } from "react";
 import { isValidElement } from "react";
 import type { Components } from "react-markdown";
@@ -16,9 +16,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { PostImages } from "@/components/ImageLightbox";
 import { ShareButton } from "@/components/ShareButton";
-import { Comments } from "@/components/Comments";
-import { ReportDialog } from "@/components/ReportDialog";
-import { PostOwnerActions } from "@/components/PostOwnerActions";
+const Comments = lazy(() => import("@/components/Comments").then((m) => ({ default: m.Comments })));
+const ReportDialog = lazy(() =>
+  import("@/components/ReportDialog").then((m) => ({ default: m.ReportDialog })),
+);
+const PostOwnerActions = lazy(() =>
+  import("@/components/PostOwnerActions").then((m) => ({ default: m.PostOwnerActions })),
+);
 import { Lock } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
 import { fetchPostText } from "@/lib/content";
@@ -89,6 +93,22 @@ export const Route = createFileRoute("/post/$slug")({
       ],
       links: [
         { rel: "canonical", href: url },
+        ...(image
+          ? [
+              {
+                rel: "preload" as const,
+                as: "image" as const,
+                href: image,
+                fetchpriority: "high" as const,
+                ...(image.includes("images.unsplash.com")
+                  ? {
+                      imageSrcSet: `${image.replace(/([?&])w=\d+/, "")}${image.includes("?") ? "&" : "?"}w=400 400w, ${image.replace(/([?&])w=\d+/, "")}${image.includes("?") ? "&" : "?"}w=800 800w, ${image.replace(/([?&])w=\d+/, "")}${image.includes("?") ? "&" : "?"}w=1200 1200w`,
+                      imageSizes: "(max-width: 768px) 100vw, 768px",
+                    }
+                  : {}),
+              },
+            ]
+          : []),
         {
           rel: "alternate",
           type: "text/markdown",
@@ -262,21 +282,26 @@ function TocNav({ entries }: { entries: TocEntry[] }) {
 
 function PostPage() {
   const { slug } = Route.useParams();
-  const loaderData = Route.useLoaderData() as {
-    title?: string;
-    excerpt?: string | null;
-    content?: string;
-    cover_image_url?: string | null;
-    published_at?: string | null;
-    is_private?: boolean;
-  } | null;
+  const loaderData = Route.useLoaderData() as
+    | (PostFull & {
+        unavailable?: boolean;
+        author_name?: string | null;
+      })
+    | null;
 
   const ssrContent =
     loaderData && typeof loaderData.content === "string" ? loaderData.content : null;
   const ssrTitle = loaderData?.title ?? "Post";
 
-  const [post, setPost] = useState<PostFull | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialPost = useMemo(() => {
+    if (loaderData && !loaderData.unavailable && loaderData.id) {
+      return loaderData as unknown as PostFull;
+    }
+    return null;
+  }, [loaderData]);
+
+  const [post, setPost] = useState<PostFull | null>(initialPost);
+  const [loading, setLoading] = useState(() => !initialPost);
   const [missing, setMissing] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   // Set when Google Safe Browsing flags a link the reader tried to open.
@@ -310,7 +335,9 @@ function PostPage() {
   }
   // Which layer served this article: "d1" (Cloudflare edge cache) or
   // "supabase" (direct database read). Author-only debug aid.
-  const [dataSource, setDataSource] = useState<"d1" | "supabase" | null>(null);
+  const [dataSource, setDataSource] = useState<"d1" | "supabase" | null>(() =>
+    initialPost ? "supabase" : null,
+  );
   const contentForStats = post?.content ?? "";
   const wordCount = useMemo(
     () => contentForStats.trim().split(/\s+/).filter(Boolean).length,
@@ -359,30 +386,30 @@ function PostPage() {
     ),
   };
 
-  // Syntax-highlight code blocks wherever the article renders
-  // (SSR first paint and the fully loaded post).
+  // Syntax-highlight code blocks wherever the article renders.
+  // Using requestIdleCallback ensures code highlighting runs without blocking
+  // the main thread during initial page load and hydration (big TBT win).
   const ssrProseRef = useRef<HTMLDivElement>(null);
   const proseRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (ssrProseRef.current) highlightCodeBlocks(ssrProseRef.current);
-    if (proseRef.current) highlightCodeBlocks(proseRef.current);
-    // Self-healing: re-run whenever the article DOM changes.
-    const roots = [ssrProseRef.current, proseRef.current].filter(
-      (el): el is HTMLDivElement => el !== null,
-    );
-    const observers = roots.map((root) => {
-      const mo = new MutationObserver(() => {
-        try {
-          highlightCodeBlocks(root);
-        } catch {
-          // never break the article page
-        }
-      });
-      mo.observe(root, { childList: true, subtree: true });
-      return mo;
-    });
-    return () => observers.forEach((mo) => mo.disconnect());
-  }, [post, loading, ssrContent]);
+    const runHighlight = () => {
+      if (ssrProseRef.current) highlightCodeBlocks(ssrProseRef.current);
+      if (proseRef.current) highlightCodeBlocks(proseRef.current);
+    };
+    if (typeof window !== "undefined") {
+      const win = window as typeof window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof win.requestIdleCallback === "function") {
+        const id = win.requestIdleCallback(runHighlight, { timeout: 1500 });
+        return () => win.cancelIdleCallback?.(id);
+      } else {
+        const id = setTimeout(runHighlight, 60);
+        return () => clearTimeout(id);
+      }
+    }
+  }, [post?.content, ssrContent]);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentUserId(data.user?.id ?? null));
@@ -390,103 +417,107 @@ function PostPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    (async () => {
-      // Article text is read from the Cloudflare D1 edge cache first.
-      // Private posts and any cache miss fall back to Supabase (RLS applies there).
-      const edge = await fetchPostText(slug);
-      let data: Record<string, unknown> | null = edge
-        ? {
-            id: edge.id,
-            title: edge.title,
-            excerpt: edge.excerpt,
-            content: edge.content,
-            cover_image_url: edge.cover_image_url,
-            cover_image_ai: !!edge.cover_image_ai,
-            published_at: edge.published_at,
-            created_at: edge.created_at,
-            author_id: edge.author_id,
-            is_private: !!edge.is_private,
-            category: edge.category_name
-              ? { name: edge.category_name, slug: edge.category_slug }
-              : null,
+    if (!initialPost) {
+      setLoading(true);
+    }
+    if (!initialPost) {
+      (async () => {
+        // Article text is read from the Cloudflare D1 edge cache first.
+        // Private posts and any cache miss fall back to Supabase (RLS applies there).
+        const edge = await fetchPostText(slug);
+        let data: Record<string, unknown> | null = edge
+          ? {
+              id: edge.id,
+              title: edge.title,
+              excerpt: edge.excerpt,
+              content: edge.content,
+              cover_image_url: edge.cover_image_url,
+              cover_image_ai: !!edge.cover_image_ai,
+              published_at: edge.published_at,
+              created_at: edge.created_at,
+              author_id: edge.author_id,
+              is_private: !!edge.is_private,
+              category: edge.category_name
+                ? { name: edge.category_name, slug: edge.category_slug }
+                : null,
+            }
+          : null;
+        if (!data) {
+          const res = await supabase
+            .from("posts")
+            .select(
+              `id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private,
+              moderation_locked, moderation_reason,
+              category:categories(name, slug)`,
+            )
+            .eq("slug", slug)
+            .maybeSingle();
+          if (cancelled) return;
+          if (res.error) console.error("post fetch error:", res.error);
+          data = (res.data as Record<string, unknown> | null) ?? null;
+        }
+        if (!data) {
+          setMissing(true);
+          setLoading(false);
+          return;
+        }
+        // The edge cache can hold a stale copy of a post that was made
+        // private or unpublished after it was cached — never trust it
+        // blindly. Verify visibility with Supabase (RLS decides who may
+        // see the post) before rendering anything from the cache.
+        if (edge) {
+          const vis = await supabase
+            .from("posts")
+            .select("id, is_private, moderation_locked, moderation_reason")
+            .eq("slug", slug)
+            .maybeSingle();
+          if (cancelled) return;
+          if (vis.error || !vis.data) {
+            setMissing(true);
+            setLoading(false);
+            return;
           }
-        : null;
-      if (!data) {
-        const res = await supabase
-          .from("posts")
-          .select(
-            `id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, author_id, is_private,
-            moderation_locked, moderation_reason,
-            category:categories(name, slug)`,
-          )
-          .eq("slug", slug)
-          .maybeSingle();
-        if (cancelled) return;
-        if (res.error) console.error("post fetch error:", res.error);
-        data = (res.data as Record<string, unknown> | null) ?? null;
-      }
-      if (!data) {
-        setMissing(true);
+          const visRow = vis.data as {
+            is_private: boolean | null;
+            moderation_locked: boolean | null;
+            moderation_reason: string | null;
+          };
+          data.is_private = !!visRow.is_private;
+          data.moderation_locked = !!visRow.moderation_locked;
+          data.moderation_reason = visRow.moderation_reason;
+        }
+        // Private posts are for their author alone on the public page.
+        // Admins retain full RLS access for the admin dashboard, but the
+        // public article page never shows someone else's private post.
+        if ((data as { is_private?: boolean | null }).is_private) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          if (session?.user?.id !== (data as { author_id?: string }).author_id) {
+            setMissing(true);
+            setLoading(false);
+            return;
+          }
+        }
+        let author: PostFull["author"] = null;
+        const authorId = (data as { author_id?: string }).author_id;
+        if (authorId) {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("display_name, username, avatar_url, bio")
+            .eq("id", authorId)
+            .maybeSingle();
+          author = prof ?? null;
+        }
+        setDataSource(edge ? "d1" : "supabase");
+        setPost({ ...(data as unknown as PostFull), author });
         setLoading(false);
-        return;
-      }
-      // The edge cache can hold a stale copy of a post that was made
-      // private or unpublished after it was cached — never trust it
-      // blindly. Verify visibility with Supabase (RLS decides who may
-      // see the post) before rendering anything from the cache.
-      if (edge) {
-        const vis = await supabase
-          .from("posts")
-          .select("id, is_private, moderation_locked, moderation_reason")
-          .eq("slug", slug)
-          .maybeSingle();
-        if (cancelled) return;
-        if (vis.error || !vis.data) {
-          setMissing(true);
-          setLoading(false);
-          return;
-        }
-        const visRow = vis.data as {
-          is_private: boolean | null;
-          moderation_locked: boolean | null;
-          moderation_reason: string | null;
-        };
-        data.is_private = !!visRow.is_private;
-        data.moderation_locked = !!visRow.moderation_locked;
-        data.moderation_reason = visRow.moderation_reason;
-      }
-      // Private posts are for their author alone on the public page.
-      // Admins retain full RLS access for the admin dashboard, but the
-      // public article page never shows someone else's private post.
-      if ((data as { is_private?: boolean | null }).is_private) {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (session?.user?.id !== (data as { author_id?: string }).author_id) {
-          setMissing(true);
-          setLoading(false);
-          return;
-        }
-      }
-      let author: PostFull["author"] = null;
-      const authorId = (data as { author_id?: string }).author_id;
-      if (authorId) {
-        const { data: prof } = await supabase
-          .from("profiles")
-          .select("display_name, username, avatar_url, bio")
-          .eq("id", authorId)
-          .maybeSingle();
-        author = prof ?? null;
-      }
-      setDataSource(edge ? "d1" : "supabase");
-      setPost({ ...(data as unknown as PostFull), author });
-      setLoading(false);
-    })();
+      })();
+    }
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, initialPost]);
 
   if (loading) {
     if (ssrContent) {
@@ -503,6 +534,11 @@ function PostPage() {
                 </p>
               )}
             </header>
+            {loaderData?.cover_image_url && (
+              <div className="mt-8">
+                <PostImages images={[loaderData.cover_image_url]} priority={true} />
+              </div>
+            )}
             <div ref={ssrProseRef} className="prose-post mt-10" onClick={handleProseClick}>
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
@@ -598,7 +634,7 @@ function PostPage() {
 
         {post.cover_image_url && (
           <div className="mt-8">
-            <PostImages images={[post.cover_image_url]} />
+            <PostImages images={[post.cover_image_url]} priority={true} />
             {post.cover_image_ai && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span aria-hidden>🤖</span>
@@ -628,7 +664,9 @@ function PostPage() {
         <div className="mt-12 flex items-center justify-between border-y border-border py-4">
           <ReactionButtons target="post" id={post.id} />
           <div className="flex items-center gap-1">
-            <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />
+            <Suspense fallback={null}>
+              <ReportDialog targetType="post" targetId={post.id} targetLabel={post.title} />
+            </Suspense>
             <ShareButton title={post.title} />
           </div>
         </div>
@@ -638,18 +676,22 @@ function PostPage() {
             <div className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Author tools
             </div>
-            <PostOwnerActions
-              postId={post.id}
-              slug={slug}
-              isPrivate={post.is_private}
-              locked={!!post.moderation_locked}
-              moderationReason={post.moderation_reason}
-              onPrivacyChange={handlePrivacyChange}
-            />
+            <Suspense fallback={null}>
+              <PostOwnerActions
+                postId={post.id}
+                slug={slug}
+                isPrivate={post.is_private}
+                locked={!!post.moderation_locked}
+                moderationReason={post.moderation_reason}
+                onPrivacyChange={handlePrivacyChange}
+              />
+            </Suspense>
           </div>
         )}
 
-        <Comments postId={post.id} />
+        <Suspense fallback={null}>
+          <Comments postId={post.id} />
+        </Suspense>
       </article>
 
       {unsafeUrl && (

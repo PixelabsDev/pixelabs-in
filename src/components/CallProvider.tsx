@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  lazy,
+  Suspense,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import {
   loadIceServers,
@@ -13,7 +22,9 @@ import { createQualitySampler, type CallQuality } from "@/lib/call-quality";
 
 import { notifyIncomingCall, clearCallNotification } from "@/lib/notify.functions";
 import { useAuth } from "@/lib/useAuth";
-import { CallOverlay } from "@/components/CallOverlay";
+const CallOverlay = lazy(() =>
+  import("@/components/CallOverlay").then((m) => ({ default: m.CallOverlay })),
+);
 import {
   CallContext,
   type CallContextValue,
@@ -780,27 +791,28 @@ export function CallProvider({ children }: { children: ReactNode }) {
     <CallContext.Provider value={value}>
       {children}
       {status !== "idle" && peer && (
-        <CallOverlay
-          status={status}
-          peer={peer}
-          video={video}
-          muted={muted}
-          camOff={camOff}
-          localStream={localStream}
-          remoteStream={remoteStream}
-          sas={sas}
-          sasState={sasState}
-          peerSas={peerSas}
-          onAccept={() => void acceptCall()}
-          onHangup={hangup}
-          onToggleMute={toggleMute}
-          onToggleCamera={toggleCamera}
-          sharing={sharing}
-          quality={quality}
-
-          onSwitchCamera={() => void switchCamera()}
-          onToggleScreenShare={() => void toggleScreenShare()}
-        />
+        <Suspense fallback={null}>
+          <CallOverlay
+            status={status}
+            peer={peer}
+            video={video}
+            muted={muted}
+            camOff={camOff}
+            localStream={localStream}
+            remoteStream={remoteStream}
+            sas={sas}
+            sasState={sasState}
+            peerSas={peerSas}
+            onAccept={() => void acceptCall()}
+            onHangup={hangup}
+            onToggleMute={toggleMute}
+            onToggleCamera={toggleCamera}
+            sharing={sharing}
+            quality={quality}
+            onSwitchCamera={() => void switchCamera()}
+            onToggleScreenShare={() => void toggleScreenShare()}
+          />
+        </Suspense>
       )}
     </CallContext.Provider>
   );
