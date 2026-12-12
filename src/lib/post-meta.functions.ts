@@ -3,14 +3,75 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { computeReadingMinutes, type PostAiAnalysis } from "@/lib/clairic-post";
-import { filterUniqueRelatedPosts } from "@/lib/content-cleanup";
+import { filterUniqueRelatedPosts, isEdgePostFresh } from "@/lib/content-cleanup";
 import type { RelatedPostSummary } from "@/components/RelatedPosts";
 import type { PostTagChip } from "@/components/PostInsightsCard";
 
-const CORE_SELECT =
-  "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, updated_at, author_id, category_id, is_private, moderation_locked, moderation_reason, category:categories(name, slug)";
+const DEFAULT_CONTENT_URL = "https://content.pixelabs.in";
+const FALLBACK_WORKERS_DEV_URL = "https://pixelabs-content.akhileshsingh65804.workers.dev";
+const EDGE_TIMEOUT_MS = 2500;
 
-const FULL_SELECT = `${CORE_SELECT}, ai_metadata, seo_description, seo_keywords, tech_entities, reading_minutes, audience_level`;
+const META_CORE_SELECT =
+  "id, slug, published_at, created_at, updated_at, author_id, category_id, is_private, moderation_locked, moderation_reason, category:categories(name, slug)";
+
+const META_FULL_SELECT = `${META_CORE_SELECT}, ai_metadata, seo_description, seo_keywords, tech_entities, reading_minutes, audience_level`;
+
+interface EdgePostRow {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  content: string;
+  cover_image_url: string | null;
+  cover_image_ai: 0 | 1 | boolean;
+  author_id: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  category_slug: string | null;
+  is_private: 0 | 1 | boolean;
+  published_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+async function fetchEdgePostServer(slug: string): Promise<EdgePostRow | null> {
+  const primary = String(
+    process.env.CONTENT_API_URL ||
+      process.env.VITE_CONTENT_URL ||
+      import.meta.env.VITE_CONTENT_URL ||
+      DEFAULT_CONTENT_URL,
+  ).replace(/\/+$/, "");
+
+  const origins =
+    primary === FALLBACK_WORKERS_DEV_URL ? [primary] : [primary, FALLBACK_WORKERS_DEV_URL];
+
+  for (const origin of origins) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), EDGE_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${origin}/posts/${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      if (res.status === 404) {
+        return null;
+      }
+      if (!res.ok) {
+        continue;
+      }
+      const row = (await res.json().catch(() => null)) as EdgePostRow | null;
+      if (row && typeof row.slug === "string" && typeof row.content === "string") {
+        return row;
+      }
+    } catch {
+      /* try secondary worker origin or Supabase fallback */
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
 
 async function fetchRelatedAndTags(
   supabase: SupabaseClient<Database>,
@@ -194,35 +255,39 @@ export const getPostMeta = createServerFn({ method: "GET" })
         },
       });
 
-      let postRes = await supabase
+      const metaPromise = supabase
         .from("posts")
-        .select(FULL_SELECT)
+        .select(META_FULL_SELECT)
         .eq("slug", data.slug)
         .eq("published", true)
         .eq("is_private", false)
         .maybeSingle();
 
+      const edgePromise = fetchEdgePostServer(data.slug);
+      const [initialMetaRes, edgePost] = await Promise.all([metaPromise, edgePromise]);
+      let metaRes = initialMetaRes;
+
       if (
-        postRes.error &&
+        metaRes.error &&
         /column .* does not exist|could not find the .* column|schema cache/i.test(
-          postRes.error.message,
+          metaRes.error.message,
         )
       ) {
-        postRes = (await supabase
+        metaRes = (await supabase
           .from("posts")
-          .select(CORE_SELECT)
+          .select(META_CORE_SELECT)
           .eq("slug", data.slug)
           .eq("published", true)
           .eq("is_private", false)
-          .maybeSingle()) as unknown as typeof postRes;
+          .maybeSingle()) as unknown as typeof metaRes;
       }
 
-      const { data: post, error } = postRes;
+      const { data: meta, error } = metaRes;
       if (error) {
         console.warn("getPostMeta: query error", error.message);
         return null;
       }
-      if (!post) {
+      if (!meta) {
         // Nothing publicly available for this slug. Use the service role to
         // tell "no such post" apart from "exists, but private or unpublished"
         // — a takedown must not leave an empty, indexable page behind (Google
@@ -237,7 +302,9 @@ export const getPostMeta = createServerFn({ method: "GET" })
           if (hidden) {
             return {
               unavailable: true as const,
+              data_source: null as "d1" | "supabase" | null,
               id: null,
+              slug: null,
               title: null,
               excerpt: null,
               content: null,
@@ -269,6 +336,44 @@ export const getPostMeta = createServerFn({ method: "GET" })
         return null;
       }
 
+      const canUseEdge =
+        Boolean(edgePost && edgePost.slug === data.slug && typeof edgePost.content === "string") &&
+        !meta.is_private &&
+        !meta.moderation_locked &&
+        isEdgePostFresh(edgePost?.updated_at, meta.updated_at);
+
+      let postTitle = edgePost?.title ?? "";
+      let postExcerpt = edgePost?.excerpt ?? null;
+      let postContent = edgePost?.content ?? "";
+      let postCover = edgePost?.cover_image_url ?? null;
+      let postCoverAi = Boolean(edgePost?.cover_image_ai);
+      let postPublishedAt = edgePost?.published_at ?? meta.published_at;
+      let postCreatedAt = edgePost?.created_at ?? meta.created_at;
+      let postUpdatedAt = edgePost?.updated_at ?? meta.updated_at;
+      let dataSource: "d1" | "supabase" = "d1";
+
+      if (!canUseEdge) {
+        const { data: bodyRow, error: bodyErr } = await supabase
+          .from("posts")
+          .select("title, excerpt, content, cover_image_url, cover_image_ai")
+          .eq("id", meta.id)
+          .maybeSingle();
+
+        if (bodyErr || !bodyRow) {
+          console.warn("getPostMeta: fallback body fetch error", bodyErr?.message);
+          return null;
+        }
+        postTitle = bodyRow.title;
+        postExcerpt = bodyRow.excerpt;
+        postContent = bodyRow.content;
+        postCover = bodyRow.cover_image_url;
+        postCoverAi = Boolean(bodyRow.cover_image_ai);
+        postPublishedAt = meta.published_at;
+        postCreatedAt = meta.created_at;
+        postUpdatedAt = meta.updated_at;
+        dataSource = "supabase";
+      }
+
       // Author name and profile for citation_author, metadata and immediate SSR rendering.
       let author: {
         display_name: string | null;
@@ -276,11 +381,11 @@ export const getPostMeta = createServerFn({ method: "GET" })
         avatar_url: string | null;
         bio: string | null;
       } | null = null;
-      const authorPromise = post.author_id
+      const authorPromise = meta.author_id
         ? supabase
             .from("profiles")
             .select("display_name, username, avatar_url, bio")
-            .eq("id", post.author_id)
+            .eq("id", meta.author_id)
             .maybeSingle()
         : Promise.resolve({ data: null });
 
@@ -288,16 +393,25 @@ export const getPostMeta = createServerFn({ method: "GET" })
         authorPromise,
         fetchRelatedAndTags(
           supabase,
-          post.id,
-          (post as { slug?: string | null }).slug ?? data.slug,
-          post.title ?? "",
-          post.category_id ?? null,
+          meta.id,
+          meta.slug ?? data.slug,
+          postTitle,
+          meta.category_id ?? null,
         ),
       ]);
       author = profile ?? null;
 
       return {
-        ...post,
+        ...meta,
+        title: postTitle,
+        excerpt: postExcerpt,
+        content: postContent,
+        cover_image_url: postCover,
+        cover_image_ai: postCoverAi,
+        published_at: postPublishedAt,
+        created_at: postCreatedAt,
+        updated_at: postUpdatedAt,
+        data_source: dataSource,
         author,
         author_name: author?.display_name ?? null,
         unavailable: false as const,

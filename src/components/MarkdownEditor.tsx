@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { highlightCodeBlocks } from "@/lib/syntax-highlight";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import { markdownSchema } from "@/lib/markdown-sanitize";
+import {
+  articleRehypePlugins,
+  articleRemarkPlugins,
+  prepareArticleMarkdown,
+} from "@/lib/markdown-math";
 
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,10 +16,10 @@ import { toast } from "sonner";
 import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
-import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
+import { citationClassFor } from "@/lib/citations";
 import { CitationRef } from "@/components/CitationRef";
 import { VideoEmbed } from "@/components/VideoEmbed";
-import { isEmbedMarker, parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
+import { isEmbedMarker, parseVideoUrl } from "@/lib/video-embed";
 import { linkWarnings } from "@/lib/link-safety";
 import {
   Bold,
@@ -370,8 +371,8 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
             )}
             <div className="prose-post">
               <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSchema]]}
+                remarkPlugins={articleRemarkPlugins}
+                rehypePlugins={articleRehypePlugins}
                 components={{
                   img: (props) => <CaptionedImage {...props} />,
                   a: ({ node, children, ...props }) => {
@@ -400,7 +401,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
                   },
                 }}
               >
-                {collapseReferencesSection(transformVideoEmbeds(value))}
+                {prepareArticleMarkdown(value)}
               </ReactMarkdown>
               <ReferencesList content={value} />
             </div>

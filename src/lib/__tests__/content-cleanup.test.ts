@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   filterUniqueRelatedPosts,
+  isEdgePostFresh,
   normalizeComparisonText,
   stripLeadingTitleAndIntro,
 } from "../content-cleanup";
@@ -75,5 +76,13 @@ describe("content-cleanup", () => {
     });
 
     expect(filtered.map((p) => p.slug)).toEqual(["agents", "fraud", "deepfakes"]);
+  });
+
+  test("isEdgePostFresh allows equal or newer edge rows and rejects stale cache", () => {
+    expect(isEdgePostFresh("2026-12-12T10:00:00Z", "2026-12-12T10:00:00Z")).toBe(true);
+    expect(isEdgePostFresh("2026-12-12T10:00:00Z", "2026-12-12T10:00:00.500Z")).toBe(true);
+    expect(isEdgePostFresh("2026-12-12T10:00:00Z", "2026-12-12T10:05:00Z")).toBe(false);
+    expect(isEdgePostFresh(null, "2026-12-12T10:05:00Z")).toBe(false);
+    expect(isEdgePostFresh("2026-12-12T10:00:00Z", null)).toBe(true);
   });
 });

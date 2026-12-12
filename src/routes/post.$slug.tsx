@@ -6,10 +6,11 @@ import { isValidElement } from "react";
 import type { Components } from "react-markdown";
 import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import { markdownSchema } from "@/lib/markdown-sanitize";
+import {
+  articleRehypePlugins,
+  articleRemarkPlugins,
+  prepareArticleMarkdown,
+} from "@/lib/markdown-math";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,9 +31,9 @@ import { SourceBadge } from "@/components/SourceBadge";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
 import { Skeleton } from "@/components/ui/skeleton";
-import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
-import { stripLeadingTitleAndIntro } from "@/lib/content-cleanup";
-import { isEmbedMarker, parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
+import { citationClassFor } from "@/lib/citations";
+import { isEdgePostFresh, stripLeadingTitleAndIntro } from "@/lib/content-cleanup";
+import { isEmbedMarker, parseVideoUrl } from "@/lib/video-embed";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { checkLinkSafety } from "@/lib/link-safety.functions";
 import { CitationRef } from "@/components/CitationRef";
@@ -344,6 +345,7 @@ function TocNav({ entries }: { entries: TocEntry[] }) {
 type PostLoaderData =
   | (PostFull & {
       unavailable?: boolean;
+      data_source?: "d1" | "supabase" | null;
       author_name?: string | null;
       tags?: PostTagChip[];
       related_posts?: RelatedPostSummary[];
@@ -403,9 +405,8 @@ function PostPageInner({ slug, loaderData }: { slug: string; loaderData: PostLoa
   }
   // Which layer served this article: "d1" (Cloudflare edge cache) or
   // "supabase" (direct database read). Author-only debug aid.
-  const [dataSource, setDataSource] = useState<"d1" | "supabase" | null>(() =>
-    initialPost ? "supabase" : null,
-  );
+  const initialDataSource = loaderData?.data_source ?? (initialPost ? "supabase" : null);
+  const [dataSource, setDataSource] = useState<"d1" | "supabase" | null>(initialDataSource);
   const contentForStats = post?.content ?? "";
   const wordCount = useMemo(
     () => contentForStats.trim().split(/\s+/).filter(Boolean).length,
@@ -503,6 +504,30 @@ function PostPageInner({ slug, loaderData }: { slug: string; loaderData: PostLoa
 
   useEffect(() => {
     let cancelled = false;
+    if (initialPost && initialDataSource !== "d1" && !initialPost.is_private) {
+      fetchPostText(slug)
+        .then((edge) => {
+          if (cancelled || !edge || !isEdgePostFresh(edge.updated_at, initialPost.updated_at)) {
+            return;
+          }
+          setPost((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  title: edge.title,
+                  excerpt: edge.excerpt,
+                  content: edge.content,
+                  cover_image_url: edge.cover_image_url,
+                  cover_image_ai: !!edge.cover_image_ai,
+                  published_at: edge.published_at,
+                  updated_at: edge.updated_at ?? prev.updated_at,
+                }
+              : prev,
+          );
+          setDataSource("d1");
+        })
+        .catch(() => undefined);
+    }
     if (!initialPost) {
       setLoading(true);
     }
@@ -619,7 +644,7 @@ function PostPageInner({ slug, loaderData }: { slug: string; loaderData: PostLoa
     return () => {
       cancelled = true;
     };
-  }, [slug, initialPost]);
+  }, [slug, initialPost, initialDataSource]);
 
   const ssrAiMeta = (loaderData?.ai_metadata as PostAiAnalysis | null | undefined) ?? null;
   const tags = loaderData?.tags ?? [];
@@ -682,14 +707,11 @@ function PostPageInner({ slug, loaderData }: { slug: string; loaderData: PostLoa
             {toc.length >= 3 && <TocNav entries={toc} />}
             <div ref={ssrProseRef} className="prose-post mt-10" onClick={handleProseClick}>
               <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                rehypePlugins={[
-                  [rehypeRaw, { allowDangerousHtml: false }],
-                  [rehypeSanitize, markdownSchema],
-                ]}
+                remarkPlugins={articleRemarkPlugins}
+                rehypePlugins={articleRehypePlugins}
                 components={proseComponents}
               >
-                {collapseReferencesSection(transformVideoEmbeds(preparedSsrContent))}
+                {prepareArticleMarkdown(preparedSsrContent)}
               </ReactMarkdown>
             </div>
             <ReferencesList content={ssrContent} />
@@ -828,14 +850,11 @@ function PostPageInner({ slug, loaderData }: { slug: string; loaderData: PostLoa
 
         <div ref={proseRef} className="prose-post mt-10" onClick={handleProseClick}>
           <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            rehypePlugins={[
-              [rehypeRaw, { allowDangerousHtml: false }],
-              [rehypeSanitize, markdownSchema],
-            ]}
+            remarkPlugins={articleRemarkPlugins}
+            rehypePlugins={articleRehypePlugins}
             components={proseComponents}
           >
-            {collapseReferencesSection(transformVideoEmbeds(preparedPostContent))}
+            {prepareArticleMarkdown(preparedPostContent)}
           </ReactMarkdown>
         </div>
 

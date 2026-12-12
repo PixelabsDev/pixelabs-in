@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "..";
 @import "tw-animate-css";
+@import "katex/dist/katex.min.css";
 
 /* Inter — self-hosted (variable font, latin + latin-ext subsets).
    Previously these came from fonts.googleapis.com + fonts.gstatic.com, which
@@ -286,6 +287,28 @@ body {
     border-radius: 10px;
     margin: 1.5rem 0;
   }
+}
+
+/* ---------- KaTeX math typography & mobile scroll safety ---------- */
+.prose-post .katex {
+  font-size: 1.04em;
+  color: var(--color-foreground);
+  max-width: 100%;
+}
+.prose-post .katex-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.45rem 0.15rem;
+  margin: 1.25rem 0;
+  color: var(--color-foreground);
+}
+.prose-post .katex-display > .katex {
+  display: inline-block;
+  min-width: min-content;
+  white-space: nowrap;
 }
 
 /* ---------- Code syntax highlighting (hljs-* classes; see src/lib/syntax-highlight.ts) ----------

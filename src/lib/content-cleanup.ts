@@ -129,3 +129,20 @@ export function stripLeadingTitleAndIntro(
 
   return body;
 }
+
+/**
+ * Returns true when an edge-cached post row (D1) is at least as fresh as the
+ * authoritative Supabase row (within a 1-second timestamp tolerance).
+ */
+export function isEdgePostFresh(
+  edgeUpdatedAt: string | null | undefined,
+  liveUpdatedAt: string | null | undefined,
+): boolean {
+  if (!liveUpdatedAt) return true;
+  if (!edgeUpdatedAt) return false;
+  const edgeMs = Date.parse(edgeUpdatedAt);
+  const liveMs = Date.parse(liveUpdatedAt);
+  if (!Number.isFinite(liveMs)) return true;
+  if (!Number.isFinite(edgeMs)) return false;
+  return edgeMs + 1000 >= liveMs;
+}
