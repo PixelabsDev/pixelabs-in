@@ -17,5 +17,15 @@ Serves the text of published public articles from Cloudflare's edge.
    - `CONTENT_SYNC_TOKEN` = same SYNC_TOKEN
 7. In the site repo, set `VITE_CONTENT_URL` in `.env` to the worker URL and deploy.
 
+## Workers AI Binding (`POST /ai/analyze`)
+
+`wrangler.jsonc` configures the Cloudflare Workers AI binding (`"ai": { "binding": "AI" }`) for publish-time article moderation and metadata extraction using `@cf/cloudflare/clairic-flash` (`ai-analyze.js`). Callers authenticate via a Supabase user JWT or `Bearer SYNC_TOKEN`.
+
+To validate or deploy manually from `workers/content/`:
+
+```bash
+wrangler deploy --config wrangler.jsonc --dry-run
+```
+
 The D1 schema is created automatically — no SQL console needed.
 Private/unpublished posts never enter D1; the app reads them from Supabase (RLS).

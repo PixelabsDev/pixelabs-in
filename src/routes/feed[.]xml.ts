@@ -38,6 +38,7 @@ export const Route = createFileRoute("/feed.xml")({
             .select("title, slug, excerpt, published_at, created_at, author_id")
             .eq("published", true)
             .eq("is_private", false)
+            .or("moderation_locked.is.null,moderation_locked.eq.false")
             .order("published_at", { ascending: false, nullsFirst: false })
             .limit(20);
 

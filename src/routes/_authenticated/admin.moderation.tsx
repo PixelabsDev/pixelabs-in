@@ -1,9 +1,12 @@
+import { useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { backfillExistingPostsWithAi, reanalyzePostWithAi } from "@/lib/ai-post-pipeline.functions";
+import type { BackfillItemSummary } from "@/lib/ai-post-pipeline.server";
 
 export const Route = createFileRoute("/_authenticated/admin/moderation")({
   component: ModerationPage,
@@ -108,14 +111,46 @@ async function loadReported(): Promise<ReportedComment[]> {
  * comments and reports sections below already work. Writes go through the
  * admin UPDATE policy on posts; the decision is recorded in moderation_log.
  */
-async function loadPostsForMod() {
-  const { data, error } = await supabase
+type ModPostRow = {
+  id: string;
+  title: string;
+  slug: string;
+  author_id: string;
+  published: boolean;
+  is_private: boolean;
+  moderation_locked: boolean;
+  created_at: string;
+  audience_level?: string | null;
+  ai_moderation_score?: number | null;
+  ai_metadata?: unknown | null;
+};
+
+async function loadPostsForMod(): Promise<{ posts: ModPostRow[]; aiSchemaReady: boolean }> {
+  const full = await supabase
     .from("posts")
-    .select("id, title, slug, author_id, published, is_private, moderation_locked, created_at")
+    .select(
+      "id, title, slug, author_id, published, is_private, moderation_locked, created_at, audience_level, ai_moderation_score, ai_metadata",
+    )
     .order("created_at", { ascending: false })
     .limit(200);
-  if (error) throw new Error(error.message);
-  return data ?? [];
+
+  if (!full.error) {
+    return { posts: (full.data ?? []) as ModPostRow[], aiSchemaReady: true };
+  }
+
+  if (
+    /column .* does not exist|could not find the .* column|schema cache/i.test(full.error.message)
+  ) {
+    const core = await supabase
+      .from("posts")
+      .select("id, title, slug, author_id, published, is_private, moderation_locked, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (core.error) throw new Error(core.error.message);
+    return { posts: (core.data ?? []) as ModPostRow[], aiSchemaReady: false };
+  }
+
+  throw new Error(full.error.message);
 }
 
 /** Record a moderation decision so there is an audit trail. */
@@ -156,6 +191,77 @@ function ModerationPage() {
     queryFn: loadReported,
   });
   const postsQ = useQuery({ queryKey: ["admin", "moderation", "posts"], queryFn: loadPostsForMod });
+  const [backfillBusy, setBackfillBusy] = useState(false);
+  const [moderateFlaggedOnBackfill, setModerateFlaggedOnBackfill] = useState(false);
+  const [reanalyzingId, setReanalyzingId] = useState<string | null>(null);
+  const [backfillResults, setBackfillResults] = useState<BackfillItemSummary[]>([]);
+  const stopBackfillRef = useRef(false);
+
+  const modPosts = postsQ.data?.posts ?? [];
+  const aiSchemaReady = postsQ.data?.aiSchemaReady ?? true;
+  const pendingAiCount = aiSchemaReady
+    ? modPosts.filter((p) => p.published && !p.ai_metadata).length
+    : 0;
+
+  async function runAiBackfill(reanalyzeAll = false) {
+    setBackfillBusy(true);
+    stopBackfillRef.current = false;
+    setBackfillResults([]);
+    let totalProcessed = 0;
+
+    try {
+      for (let round = 0; round < 50; round += 1) {
+        if (stopBackfillRef.current) break;
+        const batch = await backfillExistingPostsWithAi({
+          data: {
+            limit: 5,
+            reanalyze: reanalyzeAll,
+            moderateFlagged: moderateFlaggedOnBackfill,
+          },
+        });
+        if (batch.migrationRequired) {
+          toast.error("Apply the Supabase AI metadata migration first before running backfill.");
+          break;
+        }
+        if (batch.items.length > 0) {
+          setBackfillResults((prev) => [...prev, ...batch.items]);
+        }
+        totalProcessed += batch.updated;
+        if (reanalyzeAll || batch.processed === 0 || batch.remaining === 0) {
+          break;
+        }
+      }
+      await postsQ.refetch();
+      toast.success(
+        `Analyzed ${totalProcessed} existing article(s) with @cf/cloudflare/clairic-flash.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "AI backfill failed");
+    } finally {
+      setBackfillBusy(false);
+    }
+  }
+
+  async function runSingleAiAnalysis(postId: string) {
+    setReanalyzingId(postId);
+    try {
+      const summary = await reanalyzePostWithAi({
+        data: { postId, moderateFlagged: moderateFlaggedOnBackfill },
+      });
+      await postsQ.refetch();
+      if (summary.flaggedSpam) {
+        toast.warning(
+          `Flagged by Clairic-flash: ${summary.flagReason ?? "Policy review recommended."}`,
+        );
+      } else {
+        toast.success(`Analyzed "${summary.title}" (${summary.audienceLevel})`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to analyze post");
+    } finally {
+      setReanalyzingId(null);
+    }
+  }
 
   async function setHidden(commentId: string, hide: boolean) {
     const { error } = await supabase
@@ -224,7 +330,80 @@ function ModerationPage() {
   return (
     <div className="space-y-8">
       <div className="space-y-3">
-        <h2 className="font-display text-lg font-semibold">Posts ({postsQ.data?.length ?? 0})</h2>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold">
+                Existing Articles AI Enrichment (@cf/cloudflare/clairic-flash)
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Backfill existing published posts with moderation scores, SEO metadata, JSON-LD
+                FAQs, key takeaways, technical entities, and related topic tags.
+              </p>
+            </div>
+            {aiSchemaReady && (
+              <Badge variant={pendingAiCount > 0 ? "outline" : "secondary"}>
+                {pendingAiCount > 0 ? `${pendingAiCount} pending` : "All analyzed"}
+              </Badge>
+            )}
+          </div>
+
+          {!aiSchemaReady && (
+            <p className="mt-3 text-xs text-destructive">
+              Database columns for AI metadata are not present yet. Apply the latest Supabase
+              migration to enable backfill persistence.
+            </p>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button
+              size="sm"
+              disabled={backfillBusy || !aiSchemaReady}
+              onClick={() => runAiBackfill(false)}
+            >
+              {backfillBusy ? "Analyzing batch..." : "Analyze pending articles"}
+            </Button>
+            {backfillBusy && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  stopBackfillRef.current = true;
+                }}
+              >
+                Stop after batch
+              </Button>
+            )}
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={moderateFlaggedOnBackfill}
+                onChange={(e) => setModerateFlaggedOnBackfill(e.target.checked)}
+                className="rounded border-border"
+              />
+              Auto-hold flagged spam posts as private
+            </label>
+          </div>
+
+          {backfillResults.length > 0 && (
+            <ul className="mt-3 space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+              {backfillResults.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="truncate font-medium text-foreground">{item.title}</span>
+                  <span>
+                    {item.error
+                      ? `Error: ${item.error}`
+                      : item.flaggedSpam
+                        ? `Flagged (${item.flagReason ?? "spam"})`
+                        : `${item.audienceLevel} · ${item.tagsCount} tags · ${item.aiStatus}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <h2 className="font-display text-lg font-semibold">Posts ({modPosts.length})</h2>
         <p className="text-xs text-muted-foreground">
           Take spam, promotional or SEO posts out of public view without destroying the author's
           work. A private post leaves the feed, search and the sitemap, and its page stops rendering
@@ -236,11 +415,25 @@ function ModerationPage() {
           <div className="text-sm text-destructive">{(postsQ.error as Error).message}</div>
         )}
         <ul className="space-y-2">
-          {(postsQ.data ?? []).map((p) => (
+          {modPosts.map((p) => (
             <li key={p.id} className="rounded-md border border-border bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-medium">{p.title}</div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {aiSchemaReady &&
+                    (p.ai_metadata ? (
+                      <>
+                        {p.audience_level && <Badge variant="outline">{p.audience_level}</Badge>}
+                        {typeof p.ai_moderation_score === "number" &&
+                          p.ai_moderation_score >= 0.75 && (
+                            <Badge variant="destructive">
+                              AI flagged {(p.ai_moderation_score * 100).toFixed(0)}%
+                            </Badge>
+                          )}
+                      </>
+                    ) : (
+                      <Badge variant="outline">Pending AI</Badge>
+                    ))}
                   {p.moderation_locked && <Badge variant="destructive">locked by moderation</Badge>}
                   <Badge variant={p.is_private ? "secondary" : "outline"}>
                     {p.is_private ? "private" : "public"}
@@ -262,6 +455,20 @@ function ModerationPage() {
                 ) : (
                   <Button size="sm" variant="outline" onClick={() => setPostVisibility(p.id, true)}>
                     Make private
+                  </Button>
+                )}
+                {aiSchemaReady && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={reanalyzingId === p.id}
+                    onClick={() => runSingleAiAnalysis(p.id)}
+                  >
+                    {reanalyzingId === p.id
+                      ? "Analyzing..."
+                      : p.ai_metadata
+                        ? "Re-analyze AI"
+                        : "Analyze AI"}
                   </Button>
                 )}
                 <Button

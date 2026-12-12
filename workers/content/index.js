@@ -12,11 +12,20 @@
  */
 import base from "./worker.js";
 import { healthResponse } from "./health.js";
+import { handleAiAnalyze, handleAiBackfill } from "./ai-analyze.js";
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
+
+    if (path === "/ai/analyze") {
+      return handleAiAnalyze(request, env);
+    }
+
+    if (path === "/ai/backfill") {
+      return handleAiBackfill(request, env);
+    }
 
     if ((path === "/health" || path === "/status") && request.method === "GET") {
       return healthResponse(request, env, url);

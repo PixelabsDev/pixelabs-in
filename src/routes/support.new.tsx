@@ -21,6 +21,8 @@ import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 
 const searchSchema = z.object({
   category: z.enum(["question", "bug", "pulse", "data_deletion", "other"]).optional(),
+  title: z.string().max(200).optional(),
+  body: z.string().max(5000).optional(),
 });
 
 export const Route = createFileRoute("/support/new")({
@@ -48,8 +50,9 @@ function NewTicket() {
   const [category, setCategory] = useState<
     "question" | "bug" | "pulse" | "data_deletion" | "other"
   >(search.category ?? "question");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [title, setTitle] = useState(search.title ?? "");
+  const [body, setBody] = useState(search.body ?? "");
+  const hasPrefilledAppeal = Boolean(search.title || search.body);
   const [isPublic, setIsPublic] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tsToken, setTsToken] = useState<string | null>(null);
@@ -118,6 +121,13 @@ function NewTicket() {
         ← Back to support
       </Link>
       <h1 className="mt-3 font-display text-3xl font-semibold">New ticket</h1>
+
+      {hasPrefilledAppeal && (
+        <div className="mt-4 rounded-md border border-border bg-card p-3.5 text-sm text-muted-foreground">
+          Your post reference and moderation details have been pre-filled below. Complete the
+          verification step and submit this private ticket for review.
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-6 space-y-5">
         <div className="space-y-1.5">

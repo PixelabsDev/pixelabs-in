@@ -47,6 +47,7 @@ export const Route = createFileRoute("/sitemap.xml")({
             .select("slug, published_at, created_at")
             .eq("published", true)
             .eq("is_private", false)
+            .or("moderation_locked.is.null,moderation_locked.eq.false")
             .order("published_at", { ascending: false });
           for (const p of data ?? []) {
             entries.push({

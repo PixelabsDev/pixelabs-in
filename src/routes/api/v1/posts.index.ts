@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { uniqueSlug } from "@/lib/slug";
 import { readingMinutes } from "@/lib/feed";
 import { authenticateAgentRequest } from "@/lib/agent-auth.server";
+import { createPostWithAiPipeline } from "@/lib/ai-post-pipeline.server";
 
 const BASE_URL = "https://web.pixelabs.in";
 
@@ -296,58 +296,45 @@ export const Route = createFileRoute("/api/v1/posts/")({
           }
 
           const isPublish = payload.publish ?? true;
-          const slug = uniqueSlug(payload.title);
-          const words = payload.content.trim().split(/\s+/).filter(Boolean).length;
-          const readingMinutes = Math.max(1, Math.round(words / 220));
-          const nowIso = new Date().toISOString();
+          const bearerToken = request.headers.get("authorization");
 
-          // 3. Database Write (RLS enforced)
-          const { data: newPost, error: insertError } = await writeClient
-            .from("posts")
-            .insert({
-              author_id: auth.userId,
-              title: payload.title,
-              slug,
-              excerpt: payload.excerpt ?? null,
-              content: payload.content,
-              cover_image_url: payload.cover_image_url || null,
-              cover_image_ai: payload.cover_image_ai ?? false,
-              category_id: resolvedCategoryId,
-              published: isPublish,
-              is_private: !isPublish,
-              published_at: isPublish ? nowIso : null,
-            })
-            .select("id, slug, title, published, published_at")
-            .single();
+          const outcome = await createPostWithAiPipeline({
+            client: writeClient,
+            userId: auth.userId,
+            bearerToken,
+            title: payload.title,
+            content: payload.content,
+            excerpt: payload.excerpt ?? null,
+            cover_image_url: payload.cover_image_url || null,
+            cover_image_ai: payload.cover_image_ai ?? false,
+            category_id: resolvedCategoryId,
+            categoryName: payload.category ?? null,
+            publish: isPublish,
+          });
 
-          if (insertError || !newPost) {
+          if (outcome.blocked) {
             return Response.json(
               {
-                error: "publish_failed",
-                message: insertError?.message ?? "Unable to create article in database",
+                error: "moderation_blocked",
+                message:
+                  "Publication was held by automated spam and content safety checks. Use support_url to request a review.",
+                flag_reason: outcome.moderation.flag_reason,
+                confidence: outcome.moderation.confidence,
+                category: outcome.moderation.category,
+                post_id: outcome.postId,
+                support_url: outcome.supportUrl,
               },
-              { status: 500 },
+              {
+                status: 422,
+                headers: {
+                  "Content-Type": "application/json; charset=utf-8",
+                  "Access-Control-Allow-Origin": "*",
+                },
+              },
             );
           }
 
-          // 4. Side Effects for Published Articles
-          if (isPublish) {
-            try {
-              const { broadcastPublishedContent } = await import("@/lib/push-broadcast.server");
-              await broadcastPublishedContent("post", newPost.id, auth.userId).catch(
-                () => undefined,
-              );
-            } catch {
-              /* Push broadcast is best effort */
-            }
-
-            try {
-              const { syncPost } = await import("@/lib/content");
-              await syncPost(newPost.slug).catch(() => undefined);
-            } catch {
-              /* Edge cache sync is best effort */
-            }
-          }
+          const newPost = outcome.post;
 
           return Response.json(
             {
@@ -359,6 +346,14 @@ export const Route = createFileRoute("/api/v1/posts/")({
                 url: `${BASE_URL}/post/${newPost.slug}`,
                 published: newPost.published,
                 published_at: newPost.published_at,
+              },
+              ai: {
+                status: outcome.analysis.status,
+                model: outcome.analysis.model,
+                summary: outcome.analysis.summary,
+                seo: outcome.analysis.seo,
+                tech_entities: outcome.analysis.tech_entities,
+                topic_tags: outcome.analysis.topic_tags,
               },
             },
             {

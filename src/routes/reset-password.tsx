@@ -17,10 +17,10 @@ export const Route = createFileRoute("/reset-password")({
       },
       { property: "og:title", content: "Reset password — Pixelabs.in" },
       { property: "og:description", content: "Set a new password for your Pixelabs.in account." },
-      { property: "og:url", content: "https://www.pixelabs.in/reset-password" },
+      { property: "og:url", content: "https://web.pixelabs.in/reset-password" },
       { name: "robots", content: "noindex,follow" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/reset-password" }],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/reset-password" }],
   }),
   component: ResetPasswordPage,
 });

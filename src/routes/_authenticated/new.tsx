@@ -18,8 +18,9 @@ import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { HtmlEditor } from "@/components/HtmlEditor";
 import { uniqueSlug } from "@/lib/slug";
 import { toast } from "sonner";
-import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
 import { compressImage, UPLOAD_CACHE_CONTROL } from "@/lib/image-compress";
+import { publishArticleWithAi } from "@/lib/ai-post-pipeline.functions";
+import { ModerationBlockedAlert } from "@/components/ModerationBlockedAlert";
 
 export const Route = createFileRoute("/_authenticated/new")({
   head: () => ({ meta: [{ title: "Write a post — Pixelabs.in" }] }),
@@ -96,6 +97,13 @@ function NewPost() {
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [editorMode, setEditorMode] = useState<"markdown" | "html">("markdown");
+  const [blockedInfo, setBlockedInfo] = useState<{
+    title: string;
+    reason: string;
+    confidence: number;
+    postId: string | null;
+    slug: string | null;
+  } | null>(null);
 
   // Draft handed over from a short post via "Expand to article".
   // Otherwise recover the last auto-saved draft (crash / closed tab / dead battery).
@@ -230,41 +238,49 @@ function NewPost() {
     if (cover.trim() && coverAi === null)
       return toast.error("Please mark whether the cover image is AI-generated.");
     setBusy(true);
+    setBlockedInfo(null);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) {
       setBusy(false);
       return navigate({ to: "/auth" });
     }
-    const slug = uniqueSlug(title);
-    const { data, error } = await supabase
-      .from("posts")
-      .insert({
-        author_id: u.user.id,
-        title: title.trim(),
-        slug,
-        excerpt: excerpt.trim() || null,
-        content: content.trim(),
-        cover_image_url: cover.trim() || null,
-        cover_image_ai: cover.trim() ? coverAi === "yes" : false,
-        category_id: categoryId || null,
-        published: true,
-        published_at: new Date().toISOString(),
-      })
-      .select("id, slug")
-      .single();
-    if (error || !data) {
+    let result;
+    try {
+      result = await publishArticleWithAi({
+        data: {
+          title: title.trim(),
+          excerpt: excerpt.trim() || null,
+          content: content.trim(),
+          cover_image_url: cover.trim() || null,
+          cover_image_ai: cover.trim() ? coverAi === "yes" : false,
+          category_id: categoryId || null,
+          publish: true,
+        },
+      });
+    } catch (err) {
       setBusy(false);
-      return toast.error(error?.message ?? "Couldn't publish");
+      return toast.error(err instanceof Error ? err.message : "Couldn't publish");
     }
+
+    if (result.blocked) {
+      setBlockedInfo({
+        title: title.trim(),
+        reason: result.moderation.flag_reason ?? "Flagged by automated content safety checks.",
+        confidence: result.moderation.confidence,
+        postId: result.postId,
+        slug: result.slug,
+      });
+      setBusy(false);
+      toast.error("Post held for review — not published publicly.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const data = result.post;
     try {
       localStorage.removeItem("pixelabs:new-post-autosave");
     } catch {
       /* ignore */
-    }
-    try {
-      await notifyPublishedContent({ data: { kind: "post", id: data.id } });
-    } catch (notificationError) {
-      console.warn("Article saved, but its push broadcast failed", notificationError);
     }
     // Fire-and-forget: push this article's text to the Cloudflare D1 edge cache.
     syncPost(data.slug);
@@ -300,6 +316,18 @@ function NewPost() {
         Aim for a 2,000+ word deep read. Use headings, images, lists, quotes, and embeds to make it
         interactive.
       </p>
+
+      {blockedInfo && (
+        <div className="mt-6">
+          <ModerationBlockedAlert
+            title={blockedInfo.title}
+            reason={blockedInfo.reason}
+            confidence={blockedInfo.confidence}
+            postId={blockedInfo.postId}
+            slug={blockedInfo.slug}
+          />
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-8 space-y-6">
         <div className="space-y-1.5">

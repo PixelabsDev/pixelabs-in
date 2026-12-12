@@ -21,10 +21,10 @@ export const Route = createFileRoute("/explore")({
       },
       { property: "og:title", content: "Explore — Pixelabs.in" },
       { property: "og:description", content: "Trending topics, new writers, and fresh stories." },
-      { property: "og:url", content: "https://www.pixelabs.in/explore" },
+      { property: "og:url", content: "https://web.pixelabs.in/explore" },
       { property: "og:type", content: "website" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/explore" }],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/explore" }],
   }),
   component: ExplorePage,
 });

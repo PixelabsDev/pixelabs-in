@@ -16,10 +16,10 @@ export const Route = createFileRoute("/articles")({
         property: "og:description",
         content: "Long-form stories, essays, and guides from everyday creators.",
       },
-      { property: "og:url", content: "https://www.pixelabs.in/articles" },
+      { property: "og:url", content: "https://web.pixelabs.in/articles" },
       { property: "og:type", content: "website" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/articles" }],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/articles" }],
   }),
   component: ArticlesPage,
 });

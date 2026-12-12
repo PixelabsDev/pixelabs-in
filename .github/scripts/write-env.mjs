@@ -12,6 +12,8 @@ const vars = [
   "VITE_SUPABASE_URL",
   "VITE_CONTENT_URL",
   "SAFE_BROWSING_API_KEY",
+  "WORKERS_AI_TOKEN",
+  "CONTENT_SYNC_TOKEN",
 ];
 // The edge worker (D1 cache) is fetched DIRECTLY by the browser from the
 // custom domain content.pixelabs.in, which the page CSP already allows in

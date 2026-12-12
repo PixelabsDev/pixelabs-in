@@ -22,10 +22,10 @@ export const Route = createFileRoute("/_authenticated/profile")({
         property: "og:description",
         content: "Manage your Pixelabs.in profile and account settings.",
       },
-      { property: "og:url", content: "https://www.pixelabs.in/profile" },
+      { property: "og:url", content: "https://web.pixelabs.in/profile" },
       { name: "robots", content: "noindex,follow" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/profile" }],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/profile" }],
   }),
   component: ProfilePage,
 });
