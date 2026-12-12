@@ -23,13 +23,15 @@ const ReportDialog = lazy(() =>
 const PostOwnerActions = lazy(() =>
   import("@/components/PostOwnerActions").then((m) => ({ default: m.PostOwnerActions })),
 );
-import { Lock } from "lucide-react";
+import { Lock, Sparkles } from "lucide-react";
 import { getPostMeta } from "@/lib/post-meta.functions";
 import { fetchPostText } from "@/lib/content";
 import { SourceBadge } from "@/components/SourceBadge";
 import { CaptionedImage } from "@/components/CaptionedImage";
 import { ReferencesList } from "@/components/ReferencesList";
+import { Skeleton } from "@/components/ui/skeleton";
 import { citationClassFor, collapseReferencesSection } from "@/lib/citations";
+import { stripLeadingTitleAndIntro } from "@/lib/content-cleanup";
 import { isEmbedMarker, parseVideoUrl, transformVideoEmbeds } from "@/lib/video-embed";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { checkLinkSafety } from "@/lib/link-safety.functions";
@@ -339,17 +341,22 @@ function TocNav({ entries }: { entries: TocEntry[] }) {
   );
 }
 
+type PostLoaderData =
+  | (PostFull & {
+      unavailable?: boolean;
+      author_name?: string | null;
+      tags?: PostTagChip[];
+      related_posts?: RelatedPostSummary[];
+    })
+  | null;
+
 function PostPage() {
   const { slug } = Route.useParams();
-  const loaderData = Route.useLoaderData() as
-    | (PostFull & {
-        unavailable?: boolean;
-        author_name?: string | null;
-        tags?: PostTagChip[];
-        related_posts?: RelatedPostSummary[];
-      })
-    | null;
+  const loaderData = Route.useLoaderData() as PostLoaderData;
+  return <PostPageInner key={slug} slug={slug} loaderData={loaderData} />;
+}
 
+function PostPageInner({ slug, loaderData }: { slug: string; loaderData: PostLoaderData }) {
   const ssrContent =
     loaderData && typeof loaderData.content === "string" ? loaderData.content : null;
   const ssrTitle = loaderData?.title ?? "Post";
@@ -406,7 +413,25 @@ function PostPage() {
   );
   const readMinutes = Math.max(1, Math.round(wordCount / 220));
 
-  const toc = useMemo(() => extractHeadings(post?.content ?? ssrContent ?? ""), [post, ssrContent]);
+  const preparedSsrContent = useMemo(
+    () =>
+      ssrContent
+        ? stripLeadingTitleAndIntro(ssrContent, ssrTitle, loaderData?.excerpt ?? null)
+        : "",
+    [ssrContent, ssrTitle, loaderData?.excerpt],
+  );
+  const preparedPostContent = useMemo(
+    () =>
+      post?.content
+        ? stripLeadingTitleAndIntro(post.content, post.title, post.excerpt ?? null)
+        : "",
+    [post?.content, post?.title, post?.excerpt],
+  );
+
+  const toc = useMemo(
+    () => extractHeadings(preparedPostContent || preparedSsrContent),
+    [preparedPostContent, preparedSsrContent],
+  );
 
   const proseComponents: Components = {
     img: (props) => <CaptionedImage {...props} />,
@@ -664,19 +689,42 @@ function PostPage() {
                 ]}
                 components={proseComponents}
               >
-                {collapseReferencesSection(transformVideoEmbeds(ssrContent))}
+                {collapseReferencesSection(transformVideoEmbeds(preparedSsrContent))}
               </ReactMarkdown>
             </div>
             <ReferencesList content={ssrContent} />
-            <RelatedPosts posts={relatedPosts} />
+            <RelatedPosts
+              posts={relatedPosts}
+              currentPostId={loaderData?.id}
+              currentSlug={slug}
+              currentTitle={ssrTitle}
+            />
           </article>
         </>
       );
     }
     return (
-      <>
-        <div className="py-24 text-center text-sm text-muted-foreground">Loading...</div>
-      </>
+      <article aria-busy="true" aria-label="Loading article" className="px-5 pb-24 pt-6 sm:px-6">
+        <Skeleton className="h-4 w-12 bg-muted" />
+        <div className="mt-6 space-y-4">
+          <Skeleton className="h-3.5 w-24 bg-muted" />
+          <Skeleton className="h-9 w-4/5 bg-muted" />
+          <Skeleton className="h-5 w-full bg-muted/80" />
+          <div className="flex items-center gap-3 pt-2">
+            <Skeleton className="h-9 w-9 rounded-full bg-muted" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-3.5 w-28 bg-muted" />
+              <Skeleton className="h-3 w-40 bg-muted/80" />
+            </div>
+          </div>
+          <Skeleton className="mt-6 aspect-video w-full rounded-xl bg-muted/70" />
+          <div className="space-y-2.5 pt-4">
+            <Skeleton className="h-4 w-full bg-muted/80" />
+            <Skeleton className="h-4 w-full bg-muted/80" />
+            <Skeleton className="h-4 w-2/3 bg-muted/70" />
+          </div>
+        </div>
+      </article>
     );
   }
   if (missing) throw notFound();
@@ -761,7 +809,7 @@ function PostPage() {
             <PostImages images={[post.cover_image_url]} priority={true} />
             {post.cover_image_ai && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span aria-hidden>🤖</span>
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 AI-generated image (synthetic content)
               </p>
             )}
@@ -787,13 +835,18 @@ function PostPage() {
             ]}
             components={proseComponents}
           >
-            {collapseReferencesSection(transformVideoEmbeds(post.content))}
+            {collapseReferencesSection(transformVideoEmbeds(preparedPostContent))}
           </ReactMarkdown>
         </div>
 
         <ReferencesList content={post.content} />
 
-        <RelatedPosts posts={relatedPosts} />
+        <RelatedPosts
+          posts={relatedPosts}
+          currentPostId={post.id}
+          currentSlug={slug}
+          currentTitle={post.title}
+        />
 
         <div className="mt-12 flex items-center justify-between border-y border-border py-4">
           <ReactionButtons target="post" id={post.id} />

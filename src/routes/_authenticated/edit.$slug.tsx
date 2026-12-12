@@ -394,7 +394,7 @@ function EditPost() {
                       : "border-border text-muted-foreground hover:bg-muted"
                   }`}
                 >
-                  📷 Real photo
+                  Real photo
                 </button>
                 <button
                   type="button"
@@ -405,7 +405,7 @@ function EditPost() {
                       : "border-border text-muted-foreground hover:bg-muted"
                   }`}
                 >
-                  🤖 AI-generated
+                  AI-generated
                 </button>
                 <span className="text-[0.65rem] text-muted-foreground">required</span>
               </div>

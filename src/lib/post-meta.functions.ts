@@ -3,17 +3,20 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { computeReadingMinutes, type PostAiAnalysis } from "@/lib/clairic-post";
+import { filterUniqueRelatedPosts } from "@/lib/content-cleanup";
 import type { RelatedPostSummary } from "@/components/RelatedPosts";
 import type { PostTagChip } from "@/components/PostInsightsCard";
 
 const CORE_SELECT =
-  "id, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, updated_at, author_id, category_id, is_private, moderation_locked, moderation_reason, category:categories(name, slug)";
+  "id, slug, title, excerpt, content, cover_image_url, cover_image_ai, published_at, created_at, updated_at, author_id, category_id, is_private, moderation_locked, moderation_reason, category:categories(name, slug)";
 
 const FULL_SELECT = `${CORE_SELECT}, ai_metadata, seo_description, seo_keywords, tech_entities, reading_minutes, audience_level`;
 
 async function fetchRelatedAndTags(
   supabase: SupabaseClient<Database>,
   postId: string,
+  postSlug: string,
+  postTitle: string,
   categoryId: string | null,
 ): Promise<{ tags: PostTagChip[]; relatedPosts: RelatedPostSummary[] }> {
   let tags: PostTagChip[] = [];
@@ -81,6 +84,17 @@ async function fetchRelatedAndTags(
     category: { name: string; slug: string } | null;
   }> = [];
 
+  const currentRef = { id: postId, slug: postSlug, title: postTitle };
+  const addCandidates = (rows: Array<Record<string, unknown>> | null | undefined) => {
+    const merged = filterUniqueRelatedPosts(
+      [...relatedRows, ...((rows ?? []) as unknown as (typeof relatedRows)[number][])],
+      currentRef,
+      3,
+    );
+    relatedRows.length = 0;
+    relatedRows.push(...merged);
+  };
+
   if (candidateIds.length > 0) {
     const { data: taggedPosts } = await supabase
       .from("posts")
@@ -88,19 +102,18 @@ async function fetchRelatedAndTags(
         "id, slug, title, excerpt, content, published_at, created_at, author_id, category:categories(name, slug)",
       )
       .in("id", candidateIds)
+      .neq("id", postId)
+      .neq("slug", postSlug)
       .eq("published", true)
       .eq("is_private", false)
       .or("moderation_locked.is.null,moderation_locked.eq.false")
       .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(3);
+      .limit(6);
 
-    for (const p of taggedPosts ?? []) {
-      relatedRows.push(p as unknown as (typeof relatedRows)[number]);
-    }
+    addCandidates(taggedPosts as unknown as Array<Record<string, unknown>>);
   }
 
   if (relatedRows.length < 3 && categoryId) {
-    const excludeIds = new Set([postId, ...relatedRows.map((r) => r.id)]);
     const { data: catPosts } = await supabase
       .from("posts")
       .select(
@@ -111,19 +124,14 @@ async function fetchRelatedAndTags(
       .eq("is_private", false)
       .or("moderation_locked.is.null,moderation_locked.eq.false")
       .neq("id", postId)
+      .neq("slug", postSlug)
       .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(6);
+      .limit(9);
 
-    for (const p of catPosts ?? []) {
-      if (excludeIds.has(p.id)) continue;
-      excludeIds.add(p.id);
-      relatedRows.push(p as unknown as (typeof relatedRows)[number]);
-      if (relatedRows.length >= 3) break;
-    }
+    addCandidates(catPosts as unknown as Array<Record<string, unknown>>);
   }
 
   if (relatedRows.length < 3) {
-    const excludeIds = new Set([postId, ...relatedRows.map((r) => r.id)]);
     const { data: recentPosts } = await supabase
       .from("posts")
       .select(
@@ -133,15 +141,11 @@ async function fetchRelatedAndTags(
       .eq("is_private", false)
       .or("moderation_locked.is.null,moderation_locked.eq.false")
       .neq("id", postId)
+      .neq("slug", postSlug)
       .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(6);
+      .limit(9);
 
-    for (const p of recentPosts ?? []) {
-      if (excludeIds.has(p.id)) continue;
-      excludeIds.add(p.id);
-      relatedRows.push(p as unknown as (typeof relatedRows)[number]);
-      if (relatedRows.length >= 3) break;
-    }
+    addCandidates(recentPosts as unknown as Array<Record<string, unknown>>);
   }
 
   const authorIds = Array.from(new Set(relatedRows.map((r) => r.author_id).filter(Boolean)));
@@ -282,7 +286,13 @@ export const getPostMeta = createServerFn({ method: "GET" })
 
       const [{ data: profile }, { tags, relatedPosts }] = await Promise.all([
         authorPromise,
-        fetchRelatedAndTags(supabase, post.id, post.category_id ?? null),
+        fetchRelatedAndTags(
+          supabase,
+          post.id,
+          (post as { slug?: string | null }).slug ?? data.slug,
+          post.title ?? "",
+          post.category_id ?? null,
+        ),
       ]);
       author = profile ?? null;
 

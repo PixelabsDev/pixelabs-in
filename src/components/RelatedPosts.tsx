@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowUpRight, Clock } from "lucide-react";
+import { filterUniqueRelatedPosts } from "@/lib/content-cleanup";
 
 export interface RelatedPostSummary {
   id: string;
@@ -14,8 +15,26 @@ export interface RelatedPostSummary {
   author_name: string | null;
 }
 
-export function RelatedPosts({ posts }: { posts: RelatedPostSummary[] }) {
-  if (!posts.length) return null;
+interface RelatedPostsProps {
+  posts: RelatedPostSummary[];
+  currentPostId?: string | null;
+  currentSlug?: string | null;
+  currentTitle?: string | null;
+}
+
+export function RelatedPosts({
+  posts,
+  currentPostId,
+  currentSlug,
+  currentTitle,
+}: RelatedPostsProps) {
+  const visiblePosts = filterUniqueRelatedPosts(posts, {
+    id: currentPostId,
+    slug: currentSlug,
+    title: currentTitle,
+  });
+
+  if (!visiblePosts.length) return null;
 
   return (
     <aside aria-label="Related articles" className="mt-12 border-t border-border pt-8">
@@ -25,14 +44,15 @@ export function RelatedPosts({ posts }: { posts: RelatedPostSummary[] }) {
           Browse all
         </Link>
       </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        {posts.map((post) => {
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {visiblePosts.map((post) => {
           const date = post.published_at ?? post.created_at;
           return (
             <Link
               key={post.id}
               to="/post/$slug"
               params={{ slug: post.slug }}
+              resetScroll={true}
               className="group flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/25"
             >
               <div>

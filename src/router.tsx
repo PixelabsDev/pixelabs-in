@@ -12,7 +12,8 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
+    defaultPreload: "intent",
+    defaultPreloadStaleTime: 15_000,
   });
 
   // Dehydrate/rehydrate the query cache across SSR so the first client render

@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { FeedCard } from "@/components/FeedCard";
+import { FeedCardSkeleton } from "@/components/FeedCardSkeleton";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { fetchCategories, fetchFeed, fetchTrendingCategories } from "@/lib/feed";
 import { cn } from "@/lib/utils";
 
@@ -49,11 +51,14 @@ function ExplorePage() {
   });
 
   return (
-    <>
+    <div className="px-4 py-4 sm:px-6">
       <header className="mb-4">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Explore</h1>
         <div className="relative mt-3">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -74,6 +79,10 @@ function ExplorePage() {
           >
             All topics
           </Link>
+          {categories.isPending &&
+            [0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-7 w-20 rounded-full bg-muted" />
+            ))}
           {(categories.data ?? []).map((c) => (
             <Link
               key={c.id}
@@ -98,10 +107,7 @@ function ExplorePage() {
       </header>
 
       <div className="space-y-3">
-        {feed.isPending &&
-          [0, 1, 2].map((i) => (
-            <div key={i} className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
-          ))}
+        {feed.isPending && <FeedCardSkeleton count={3} />}
         {!feed.isPending && items.length === 0 && (
           <p className="rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
             Nothing matches that search yet.
@@ -111,6 +117,6 @@ function ExplorePage() {
           <FeedCard key={`${item.kind}-${item.id}`} item={item} />
         ))}
       </div>
-    </>
+    </div>
   );
 }

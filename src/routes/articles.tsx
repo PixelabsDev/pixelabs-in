@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { FeedCard } from "@/components/FeedCard";
+import { FeedCardSkeleton } from "@/components/FeedCardSkeleton";
 import { fetchCategories, fetchFeed } from "@/lib/feed";
 
 export const Route = createFileRoute("/articles")({
@@ -32,17 +33,14 @@ function ArticlesPage() {
   });
 
   return (
-    <>
+    <div className="px-4 py-4 sm:px-6">
       <header className="mb-4">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Articles</h1>
         <p className="mt-1 text-sm text-muted-foreground">Long-form reads from the community.</p>
       </header>
       <div className="space-y-3">
-        {feed.isPending &&
-          [0, 1, 2].map((i) => (
-            <div key={i} className="h-40 animate-pulse rounded-2xl border border-border bg-card" />
-          ))}
-        {feed.data?.length === 0 && (
+        {feed.isPending && <FeedCardSkeleton count={3} showCover />}
+        {!feed.isPending && feed.data?.length === 0 && (
           <p className="rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
             No articles published yet.
           </p>
@@ -51,6 +49,6 @@ function ArticlesPage() {
           <FeedCard key={item.id} item={item} priority={i === 0} />
         ))}
       </div>
-    </>
+    </div>
   );
 }

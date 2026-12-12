@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export function RightSidebar() {
   return (
-    <div className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-full flex-col gap-4 overflow-y-auto p-4 lg:flex">
+    <div className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-full flex-col gap-4 overflow-y-auto p-4 xl:flex">
       {/* Trending tags placeholder */}
       <div className="rounded-lg border border-border bg-card p-4">
         <h3 className="mb-3 text-sm font-semibold">Trending</h3>

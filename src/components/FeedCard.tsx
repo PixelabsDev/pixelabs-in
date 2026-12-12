@@ -1,7 +1,7 @@
 import { Suspense, lazy, memo } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { Lock, Clock } from "lucide-react";
+import { Lock, Clock, Sparkles } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { FeedActions } from "@/components/FeedActions";
 import { firstUrl } from "@/lib/text";
@@ -144,7 +144,8 @@ export const FeedCard = memo(function FeedCard({
             )}
             {item.cover_image_ai && (
               <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[0.65rem] text-muted-foreground">
-                🤖 AI-generated image
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                AI-generated image
               </span>
             )}
             <h2 className="font-display text-lg font-semibold leading-snug tracking-tight">
