@@ -1129,6 +1129,9 @@ export type Database = {
       };
       posts: {
         Row: {
+          ai_metadata: Json | null;
+          ai_moderation_score: number | null;
+          audience_level: string | null;
           author_id: string;
           category_id: string | null;
           content: string;
@@ -1143,11 +1146,18 @@ export type Database = {
           moderation_reason: string | null;
           published: boolean;
           published_at: string | null;
+          reading_minutes: number | null;
+          seo_description: string | null;
+          seo_keywords: string[];
           slug: string;
+          tech_entities: string[];
           title: string;
           updated_at: string;
         };
         Insert: {
+          ai_metadata?: Json | null;
+          ai_moderation_score?: number | null;
+          audience_level?: string | null;
           author_id: string;
           category_id?: string | null;
           content: string;
@@ -1162,11 +1172,18 @@ export type Database = {
           moderation_reason?: string | null;
           published?: boolean;
           published_at?: string | null;
+          reading_minutes?: number | null;
+          seo_description?: string | null;
+          seo_keywords?: string[];
           slug: string;
+          tech_entities?: string[];
           title: string;
           updated_at?: string;
         };
         Update: {
+          ai_metadata?: Json | null;
+          ai_moderation_score?: number | null;
+          audience_level?: string | null;
           author_id?: string;
           category_id?: string | null;
           content?: string;
@@ -1181,7 +1198,11 @@ export type Database = {
           moderation_reason?: string | null;
           published?: boolean;
           published_at?: string | null;
+          reading_minutes?: number | null;
+          seo_description?: string | null;
+          seo_keywords?: string[];
           slug?: string;
+          tech_entities?: string[];
           title?: string;
           updated_at?: string;
         };

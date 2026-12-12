@@ -22,9 +22,10 @@ export const Route = createFileRoute("/support/")({
         content: "Get help, report bugs, or raise a data request on Pixelabs.in.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://pixelabs.in/support" },
+      { property: "og:url", content: "https://web.pixelabs.in/support" },
       { name: "robots", content: "index,follow" },
     ],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/support" }],
   }),
   component: SupportPage,
   errorComponent: ({ error }) => (

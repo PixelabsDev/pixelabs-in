@@ -31,10 +31,10 @@ export const Route = createFileRoute("/auth")({
         content:
           "Sign in to Pixelabs.in to write, comment, and react. Email, code, Google or GitHub.",
       },
-      { property: "og:url", content: "https://www.pixelabs.in/auth" },
+      { property: "og:url", content: "https://web.pixelabs.in/auth" },
       { property: "og:type", content: "website" },
     ],
-    links: [{ rel: "canonical", href: "https://www.pixelabs.in/auth" }],
+    links: [{ rel: "canonical", href: "https://web.pixelabs.in/auth" }],
   }),
   component: AuthPage,
 });

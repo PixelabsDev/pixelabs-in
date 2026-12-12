@@ -1,0 +1,41 @@
+name: Backfill Existing Articles AI Metadata
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Maximum number of posts to analyze"
+        required: false
+        default: "100"
+      reanalyze:
+        description: "Re-analyze posts that already have ai_metadata"
+        type: boolean
+        default: false
+      moderate_flagged:
+        description: "Hold flagged spam posts as private"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run @cf/cloudflare/clairic-flash backfill
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WORKERS_AI_TOKEN: ${{ secrets.WORKERS_AI_TOKEN }}
+          CONTENT_API_URL: ${{ secrets.VITE_CONTENT_URL }}
+          CONTENT_SYNC_TOKEN: ${{ secrets.CONTENT_SYNC_TOKEN }}
+        run: |
+          ARGS="--limit ${{ inputs.limit }}"
+          if [ "${{ inputs.reanalyze }}" = "true" ]; then ARGS="$ARGS --reanalyze"; fi
+          if [ "${{ inputs.moderate_flagged }}" = "true" ]; then ARGS="$ARGS --moderate-flagged"; fi
+          node scripts/backfill-ai-posts.mjs $ARGS

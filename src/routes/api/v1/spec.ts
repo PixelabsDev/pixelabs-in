@@ -67,9 +67,12 @@ const openApiSpec = {
           },
         },
         responses: {
-          "201": { description: "Article successfully created" },
+          "201": { description: "Article successfully created with AI metadata" },
           "401": { description: "Unauthorized - missing or invalid credentials" },
-          "422": { description: "Validation error" },
+          "422": {
+            description:
+              "Validation error or held by automated moderation (moderation_blocked with support_url)",
+          },
           "429": { description: "Rate limit exceeded (max 10 articles/hour per author)" },
         },
       },

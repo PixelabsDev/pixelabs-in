@@ -34,11 +34,11 @@ export const Route = createFileRoute("/")({
         property: "og:description",
         content: "A friendly home for quick thoughts and long-form stories.",
       },
-      { property: "og:url", content: "https://www.pixelabs.in/" },
+      { property: "og:url", content: "https://web.pixelabs.in/" },
       { property: "og:type", content: "website" },
     ],
     links: [
-      { rel: "canonical", href: "https://www.pixelabs.in/" },
+      { rel: "canonical", href: "https://web.pixelabs.in/" },
       // Start the LCP cover image with the document (see the loader note).
       ...(() => {
         const lcpImage = (loaderData as unknown as { lcpImage?: string | null } | undefined)
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/")({
           "@context": "https://schema.org",
           "@type": "WebSite",
           name: "Pixelabs.in",
-          url: "https://www.pixelabs.in/",
+          url: "https://web.pixelabs.in/",
           description: "Short thoughts and long-form stories from everyday creators.",
         }),
       },

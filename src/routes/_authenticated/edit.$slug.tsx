@@ -16,10 +16,11 @@ import {
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { HtmlEditor } from "@/components/HtmlEditor";
-import { notifyPublishedContent } from "@/lib/publish-notifications.functions";
 import { syncPost } from "@/lib/content";
 import { uploadPublicImage } from "@/lib/media-upload";
 import { compressImage } from "@/lib/image-compress";
+import { updateArticleWithAi } from "@/lib/ai-post-pipeline.functions";
+import { ModerationBlockedAlert } from "@/components/ModerationBlockedAlert";
 
 export const Route = createFileRoute("/_authenticated/edit/$slug")({
   head: () => ({ meta: [{ title: "Edit post — Pixelabs.in" }] }),
@@ -60,6 +61,13 @@ function EditPost() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [blockedInfo, setBlockedInfo] = useState<{
+    title: string;
+    reason: string;
+    confidence: number;
+    postId: string | null;
+    slug: string | null;
+  } | null>(null);
 
   // A post is treated as HTML when it uses block-level HTML tags.
   function looksLikeHtml(source: string) {
@@ -243,24 +251,46 @@ function EditPost() {
     if (cover.trim() && coverAi === null)
       return toast.error("Please mark whether the cover image is AI-generated.");
     setBusy(true);
-    const { error } = await supabase
-      .from("posts")
-      .update({
-        title: title.trim(),
-        excerpt: excerpt.trim() || null,
-        content: content.trim(),
-        cover_image_url: cover.trim() || null,
-        cover_image_ai: cover.trim() ? coverAi === "yes" : false,
-        category_id: categoryId || null,
-        // A moderation takedown cannot be undone from here — a restrictive RLS
-        // policy refuses it server-side too, so this is not the only guard.
-        is_private: locked ? true : isPrivate,
-      })
-      .eq("id", postId);
-    if (error) {
+    setBlockedInfo(null);
+    let result;
+    try {
+      result = await updateArticleWithAi({
+        data: {
+          postId,
+          slug,
+          title: title.trim(),
+          excerpt: excerpt.trim() || null,
+          content: content.trim(),
+          cover_image_url: cover.trim() || null,
+          cover_image_ai: cover.trim() ? coverAi === "yes" : false,
+          category_id: categoryId || null,
+          is_private: locked ? true : isPrivate,
+        },
+      });
+    } catch (err) {
       setBusy(false);
-      return toast.error(error.message);
+      return toast.error(err instanceof Error ? err.message : "Failed to save changes");
     }
+
+    if (result.blocked) {
+      const reason = result.moderation.flag_reason ?? "Flagged by automated content safety checks.";
+      setLocked(true);
+      setIsPrivate(true);
+      setModerationReason(reason);
+      setBlockedInfo({
+        title: title.trim(),
+        reason,
+        confidence: result.moderation.confidence,
+        postId: result.postId,
+        slug: result.slug,
+      });
+      syncPost(slug);
+      setBusy(false);
+      toast.error("Post held for review — set to private.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
     try {
       localStorage.removeItem(`pixelabs:edit-autosave:${slug}`);
     } catch {
@@ -268,13 +298,6 @@ function EditPost() {
     }
     // Fire-and-forget: refresh the Cloudflare D1 edge cache for this article.
     syncPost(slug);
-    if (wasPrivate && !isPrivate && !locked) {
-      try {
-        await notifyPublishedContent({ data: { kind: "post", id: postId } });
-      } catch (notificationError) {
-        console.warn("Article updated, but its push broadcast failed", notificationError);
-      }
-    }
     setBusy(false);
     setWasPrivate(isPrivate);
     toast.success("Post updated");
@@ -291,6 +314,18 @@ function EditPost() {
         ← Back to post
       </Link>
       <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">Edit post</h1>
+
+      {blockedInfo && (
+        <div className="mt-6">
+          <ModerationBlockedAlert
+            title={blockedInfo.title}
+            reason={blockedInfo.reason}
+            confidence={blockedInfo.confidence}
+            postId={blockedInfo.postId}
+            slug={blockedInfo.slug}
+          />
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-8 space-y-6">
         <div className="space-y-1.5">

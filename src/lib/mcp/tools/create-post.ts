@@ -1,7 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
-import { uniqueSlug } from "@/lib/slug";
+import { createPostWithAiPipeline } from "@/lib/ai-post-pipeline.server";
 
 export default defineTool({
   name: "create_post",
@@ -28,28 +28,56 @@ export default defineTool({
     }
     const supabase = supabaseForUser(ctx);
     const published = publish === true;
-    const { data, error } = await supabase
-      .from("posts")
-      .insert({
-        author_id: userId,
+    try {
+      const outcome = await createPostWithAiPipeline({
+        client: supabase,
+        userId,
         title,
         content,
         excerpt: excerpt ?? null,
-        slug: uniqueSlug(title),
-        published,
-        is_private: !published,
-        published_at: published ? new Date().toISOString() : null,
-      })
-      .select("id, slug, title, published")
-      .single();
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    if (published) {
-      const { broadcastPublishedContent } = await import("@/lib/push-broadcast.server");
-      await broadcastPublishedContent("post", data.id, userId).catch(() => undefined);
+        publish: published,
+      });
+
+      if (outcome.blocked) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                error: "moderation_blocked",
+                flag_reason: outcome.moderation.flag_reason,
+                confidence: outcome.moderation.confidence,
+                post_id: outcome.postId,
+                support_url: outcome.supportUrl,
+              }),
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      return {
+        content: [{ type: "text", text: JSON.stringify(outcome.post) }],
+        structuredContent: {
+          post: outcome.post,
+          ai: {
+            status: outcome.analysis.status,
+            model: outcome.analysis.model,
+            audience_level: outcome.analysis.summary.audience_level,
+            reading_minutes: outcome.analysis.summary.reading_minutes,
+            key_takeaways: outcome.analysis.summary.key_takeaways,
+            tech_entities: outcome.analysis.tech_entities,
+            topic_tags: outcome.analysis.topic_tags,
+          },
+        },
+      };
+    } catch (error) {
+      return {
+        content: [
+          { type: "text", text: error instanceof Error ? error.message : "Failed to create post" },
+        ],
+        isError: true,
+      };
     }
-    return {
-      content: [{ type: "text", text: JSON.stringify(data) }],
-      structuredContent: { post: data },
-    };
   },
 });
