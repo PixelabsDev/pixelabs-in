@@ -422,7 +422,7 @@ export function HtmlEditor({ value, onChange, cover, goal = 2000, rows = 22 }: P
               <img
                 src={cover}
                 alt=""
-                className="mb-6 aspect-[16:9] w-full rounded-lg object-cover"
+                className="mb-6 aspect-video w-full rounded-lg object-cover"
               />
             )}
             <div className="prose-post">

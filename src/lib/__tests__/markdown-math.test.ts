@@ -26,12 +26,14 @@ function renderArticleMarkdown(markdown: string): string {
 describe("markdown-math", () => {
   test("renders inline and block LaTeX math cleanly with KaTeX", () => {
     const html = renderArticleMarkdown(
-      "Inline rate $\\dot{b} = 0.16\\,\\mathrm{yr}^{-1}$ and $i_{\\text{mut}} > 5^\\circ$.\n\n$$\n\\cos i_{\\mathrm{sky}}(t) = \\cos I \\cos i_{\\mathrm{inv}}\n$$",
+      "Inline rate $\\dot{b} = 0.16\\,\\mathrm{yr}^{-1}$, unit $0.16 \\text{ yr}^{-1}$, and variables $P_{\\text{orb}}$, $M_{\\text{Jup}}$, $i_{\\text{sky}}(t)$, $i_{\\text{mut}} > 5^\\circ$, $\\Omega_{\\text{inv}}$, $b_0 < 0$.\n\n$$\n\\cos i_{\\mathrm{sky}}(t) = \\cos I \\cos i_{\\mathrm{inv}}\n$$",
     );
 
     expect(html).toContain('class="katex"');
     expect(html).toContain('class="katex-display"');
     expect(html).toContain("http://www.w3.org/1998/Math/MathML");
+    expect(html).not.toContain("$P_");
+    expect(html).not.toContain("$0.16");
   });
 
   test("preserves currency dollar values and ranges without misparsing as math", () => {

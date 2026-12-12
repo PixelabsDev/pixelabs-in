@@ -216,10 +216,13 @@ export function escapeCurrencyDollars(source: string): string {
           const between = source.slice(tokEnd, nextDollar);
           const charBeforeNext = source[nextDollar - 1];
           const charAfterNext = source[nextDollar + 1];
-          const looksLikeProse = /[A-Za-z]{2,}/.test(between.replace(/\\[A-Za-z]+/g, ""));
+          const hasMathSyntax = /[\\^_{}=<>]/.test(between);
+          const looksLikeProse = /[A-Za-z]{2,}/.test(
+            between.replace(/\\[A-Za-z]+(?:\{[^}]*\})?/g, ""),
+          );
           const nextIsDigit = Boolean(charAfterNext && /\d/.test(charAfterNext));
           const spaceBeforeNext = Boolean(charBeforeNext && /\s/.test(charBeforeNext));
-          if (nextIsDigit || spaceBeforeNext || looksLikeProse) {
+          if (nextIsDigit || spaceBeforeNext || (looksLikeProse && !hasMathSyntax)) {
             treatAsCurrency = true;
           }
         }

@@ -350,7 +350,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
           />
           <p className="mt-1 text-xs text-muted-foreground">
             Supports Markdown: # heading · **bold** · *italic* · ![alt](url) · [link](url) · {">"}{" "}
-            quote · - list · ```code```
+            quote · - list · ```code``` · $math$ · $$block$$
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             By publishing you agree to our{" "}
@@ -366,7 +366,7 @@ export function MarkdownEditor({ value, onChange, cover, goal = 2000, rows = 22 
               <img
                 src={cover}
                 alt=""
-                className="mb-6 aspect-[16:9] w-full rounded-lg object-cover"
+                className="mb-6 aspect-video w-full rounded-lg object-cover"
               />
             )}
             <div className="prose-post">
