@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
+import { CaptionedImage } from "../../components/CaptionedImage";
 import {
   articleRehypePlugins,
   articleRemarkPlugins,
@@ -14,6 +15,9 @@ function renderArticleMarkdown(markdown: string): string {
     createElement(ReactMarkdown, {
       remarkPlugins: articleRemarkPlugins,
       rehypePlugins: articleRehypePlugins,
+      components: {
+        img: (props) => createElement(CaptionedImage, props),
+      },
       children: prepareArticleMarkdown(markdown),
     }),
   );
@@ -73,5 +77,21 @@ describe("markdown-math", () => {
     expect(html).not.toContain("<a ");
     expect(html).not.toContain('href="javascript:');
     expect(html).toContain("#cc0000");
+  });
+
+  test("unwraps captioned figures from paragraph tags to prevent React hydration mismatch", () => {
+    const standalone = renderArticleMarkdown(
+      "![Exoplanet transit geometry](https://example.com/transit.png)",
+    );
+    expect(standalone).toContain("<figure>");
+    expect(standalone).not.toContain("<p><figure>");
+    expect(standalone).not.toContain("<p>");
+
+    const mixed = renderArticleMarkdown(
+      "Inline text before ![Exoplanet transit geometry](https://example.com/transit.png).",
+    );
+    expect(mixed).toContain("<div>");
+    expect(mixed).toContain("<figure>");
+    expect(mixed).not.toContain("<p>");
   });
 });

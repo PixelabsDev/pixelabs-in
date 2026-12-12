@@ -14,6 +14,65 @@ type RehypePlugins = NonNullable<ComponentProps<typeof ReactMarkdown>["rehypePlu
 
 export const articleRemarkPlugins: RemarkPlugins = [remarkGfm, remarkMath];
 
+interface HastNode {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+}
+
+function isImgOrLinkedImg(node: HastNode): boolean {
+  if (node.type !== "element") return false;
+  if (node.tagName === "img") return true;
+  if (node.tagName === "a" && Array.isArray(node.children)) {
+    const significant = node.children.filter((c) => c.type !== "text" || /\S/.test(c.value ?? ""));
+    return significant.length > 0 && significant.every(isImgOrLinkedImg);
+  }
+  return false;
+}
+
+function hasCaptionedImg(nodes: HastNode[]): boolean {
+  return nodes.some((n) => {
+    if (n.type !== "element") return false;
+    if (n.tagName === "img") {
+      const alt = n.properties?.alt;
+      return typeof alt === "string" && alt.trim().length > 0;
+    }
+    return Array.isArray(n.children) ? hasCaptionedImg(n.children) : false;
+  });
+}
+
+function unwrapCaptionedImages(node: HastNode): void {
+  if (!Array.isArray(node.children)) return;
+  const nextChildren: HastNode[] = [];
+  for (const child of node.children) {
+    unwrapCaptionedImages(child);
+    if (child.type === "element" && child.tagName === "p" && Array.isArray(child.children)) {
+      const significant = child.children.filter(
+        (c) => c.type !== "text" || /\S/.test(c.value ?? ""),
+      );
+      if (significant.length > 0 && significant.every(isImgOrLinkedImg)) {
+        nextChildren.push(...significant);
+        continue;
+      }
+      // `<figure>` is flow content and cannot legally nest inside `<p>`, which
+      // causes browser parsers to split the DOM and break React SSR hydration (#418).
+      if (hasCaptionedImg(child.children)) {
+        child.tagName = "div";
+      }
+    }
+    nextChildren.push(child);
+  }
+  node.children = nextChildren;
+}
+
+function rehypeUnwrapCaptionedImages() {
+  return (tree: HastNode) => {
+    unwrapCaptionedImages(tree);
+  };
+}
+
 /**
  * Sanitize raw HTML BEFORE running rehype-katex so KaTeX's generated MathML,
  * SVG paths, and positioning styles render intact while arbitrary HTML/JS XSS
@@ -22,6 +81,7 @@ export const articleRemarkPlugins: RemarkPlugins = [remarkGfm, remarkMath];
 export const articleRehypePlugins: RehypePlugins = [
   [rehypeRaw, { allowDangerousHtml: false }],
   [rehypeSanitize, markdownSchema],
+  rehypeUnwrapCaptionedImages,
   [rehypeKatex, { strict: false, throwOnError: false, trust: false }],
 ];
 
