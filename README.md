@@ -13,7 +13,7 @@ Pixelabs.in — a modern, minimal publishing and social platform built for write
 - **Frontend & Fullstack Server** — React 19 + TanStack Start, Tailwind CSS
 - **Backend & Auth** — Supabase (PostgreSQL, Row Level Security, Session Auth)
 - **Media Storage** — Cloudflare R2 (presigned uploads, CDN-cached at `cdn.pixelabs.in`)
-- **AI & Recommendations** — Cloudflare Workers AI (`bge-m3` embedding for semantic search)
+- **AI & Recommendations** — Cloudflare Workers AI (`bge-m3` embeddings for semantic search)
 - **Edge Security & Routing** — Cloudflare WAF + DNS Proxy (Anycast, HTTP/2, TLS 1.3)
 - **Hosting & Deployment** — Azure Static Web Apps (Automated GitHub Actions CI/CD)
 
