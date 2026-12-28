@@ -1,0 +1,8 @@
+{
+  "name": "supabase-auth-proxy",
+  "main": "index.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "auth.pixelabs.in", "custom_domain": true }]
+}

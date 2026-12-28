@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { authProxyUrl } from "@/integrations/supabase/authProxyUrl";
 import type { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -302,55 +303,27 @@ function AuthPage() {
     }
   }
 
-  async function google() {
+  async function startOAuth(provider: "google" | "github") {
     setBusy(true);
     setDebugError(null);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
+          skipBrowserRedirect: true,
         },
       });
       if (error) {
-        const detail = describeError(error, "google");
+        const detail = describeError(error, provider);
         console.error("[AUTH DEBUG]", detail, error);
         setDebugError(detail);
         toast.error(error.message);
         return;
       }
-      // supabase.auth.signInWithOAuth redirects the browser to Google.
-      // If we get here without error, the redirect is in progress.
+      window.location.assign(authProxyUrl(data.url));
     } catch (err: unknown) {
-      const detail = describeError(err, "google");
-      console.error("[AUTH DEBUG]", detail, err);
-      setDebugError(detail);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function github() {
-    setBusy(true);
-    setDebugError(null);
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "github",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-      if (error) {
-        const detail = describeError(error, "github");
-        console.error("[AUTH DEBUG]", detail, error);
-        setDebugError(detail);
-        toast.error(error.message);
-        return;
-      }
-      // supabase.auth.signInWithOAuth redirects the browser to GitHub.
-      // If we get here without error, the redirect is in progress.
-    } catch (err: unknown) {
-      const detail = describeError(err, "github");
+      const detail = describeError(err, provider);
       console.error("[AUTH DEBUG]", detail, err);
       setDebugError(detail);
     } finally {
@@ -412,8 +385,8 @@ function AuthPage() {
               password={password}
               setPassword={setPassword}
               onSubmit={submit}
-              onGoogle={google}
-              onGithub={github}
+              onGoogle={() => startOAuth("google")}
+              onGithub={() => startOAuth("github")}
               onForgot={() => setMode("forgot")}
               turnstile={turnstile}
               verified={!!tsToken}
@@ -502,8 +475,8 @@ function AuthPage() {
             password={password}
             setPassword={setPassword}
             onSubmit={submit}
-            onGoogle={google}
-            onGithub={github}
+            onGoogle={() => startOAuth("google")}
+            onGithub={() => startOAuth("github")}
             onForgot={() => setMode("forgot")}
             mode={mode}
             name={name}
