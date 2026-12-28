@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { authProxyUrl } from "@/integrations/supabase/authProxyUrl";
+import { startBrandedGoogle, returnPath } from "@/integrations/supabase/googleOAuth";
 import type { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +16,14 @@ import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
-    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; google_error?: 1 } => ({
+    redirect:
+      typeof search.redirect === "string"
+        ? search.redirect
+        : typeof search.next === "string"
+          ? search.next
+          : undefined,
+    google_error: search.google_error === "1" || search.google_error === 1 ? 1 : undefined,
   }),
   head: () => ({
     meta: [
@@ -114,15 +121,7 @@ function AuthPage() {
   }, [resendIn]);
 
   const safeRedirectPath = useCallback(() => {
-    const target = search.redirect;
-    if (!target || !target.startsWith("/") || target.startsWith("//")) return null;
-    try {
-      const url = new URL(target, window.location.origin);
-      if (url.origin !== window.location.origin) return null;
-      return `${url.pathname}${url.search}${url.hash}`;
-    } catch {
-      return null;
-    }
+    return returnPath(search.redirect, window.location.origin);
   }, [search.redirect]);
 
   const postLoginDestination = useCallback(
@@ -307,6 +306,7 @@ function AuthPage() {
     setBusy(true);
     setDebugError(null);
     try {
+      if (provider === "google" && (await startBrandedGoogle(safeRedirectPath()))) return;
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -354,6 +354,12 @@ function AuthPage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
       </div>
+
+      {search.google_error && (
+        <p role="alert" className="mt-4 text-sm">
+          Google sign-in did not finish. Choose Continue with Google to retry.
+        </p>
+      )}
 
       {debugError && (
         <div className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-900">
