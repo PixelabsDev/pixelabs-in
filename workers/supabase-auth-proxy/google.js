@@ -170,8 +170,8 @@ export async function googleOAuth(
   try {
     const response = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
-      redirect: "error",
-      cache: "no-store",
+      redirect: "manual",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code: flow.code,
@@ -179,7 +179,7 @@ export async function googleOAuth(
         client_id: env.GOOGLE_CLIENT_ID,
         client_secret: env.GOOGLE_CLIENT_SECRET,
         redirect_uri: callback,
-      }),
+      }).toString(),
     });
     const result = await response.json().catch(() => null);
     if (response.ok && typeof result?.id_token === "string" && result.id_token)

@@ -50,11 +50,10 @@ describe("branded Google OAuth", () => {
     expect(accepted.headers.get("Location")).toBe(origin + "/google-sign-in?google_state=" + state);
     const fetchMock = spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
       expect(url).toBe("https://oauth2.googleapis.com/token");
-      expect(init.body.get("redirect_uri")).toBe(root + "/callback");
-      expect(init.body.get("code")).toBe("fixture-code");
-      const challenge = Buffer.from(await digest(init.body.get("code_verifier"))).toString(
-        "base64url",
-      );
+      const body = new URLSearchParams(init.body);
+      expect(body.get("redirect_uri")).toBe(root + "/callback");
+      expect(body.get("code")).toBe("fixture-code");
+      const challenge = Buffer.from(await digest(body.get("code_verifier"))).toString("base64url");
       expect(challenge).toBe(google.searchParams.get("code_challenge"));
       return Response.json({ id_token: "fixture-id-token", access_token: "not-returned" });
     });
