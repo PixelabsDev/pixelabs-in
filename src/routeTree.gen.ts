@@ -18,6 +18,7 @@ import { Route as DiagRouteImport } from './routes/diag'
 import { Route as EnvcheckRouteImport } from './routes/envcheck'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
+import { Route as GoogleSignInRouteImport } from './routes/google-sign-in'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -99,6 +100,11 @@ const ExploreRoute = ExploreRouteImport.update({
 const FeedDotxmlRoute = FeedDotxmlRouteImport.update({
   id: '/feed.xml',
   path: '/feed.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GoogleSignInRoute = GoogleSignInRouteImport.update({
+  id: '/google-sign-in',
+  path: '/google-sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuidelinesRoute = GuidelinesRouteImport.update({
@@ -308,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/google-sign-in': typeof GoogleSignInRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
@@ -356,6 +363,7 @@ export interface FileRoutesByTo {
   '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/google-sign-in': typeof GoogleSignInRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
@@ -405,6 +413,7 @@ export interface FileRoutesById {
   '/envcheck': typeof EnvcheckRoute
   '/explore': typeof ExploreRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/google-sign-in': typeof GoogleSignInRoute
   '/guidelines': typeof GuidelinesRoute
   '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
@@ -455,6 +464,7 @@ export interface FileRouteTypes {
     | '/envcheck'
     | '/explore'
     | '/feed.xml'
+    | '/google-sign-in'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/envcheck'
     | '/explore'
     | '/feed.xml'
+    | '/google-sign-in'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
@@ -551,6 +562,7 @@ export interface FileRouteTypes {
     | '/envcheck'
     | '/explore'
     | '/feed.xml'
+    | '/google-sign-in'
     | '/guidelines'
     | '/mcp'
     | '/notifications'
@@ -601,6 +613,7 @@ export interface RootRouteChildren {
   EnvcheckRoute: typeof EnvcheckRoute
   ExploreRoute: typeof ExploreRoute
   FeedDotxmlRoute: typeof FeedDotxmlRoute
+  GoogleSignInRoute: typeof GoogleSignInRoute
   GuidelinesRoute: typeof GuidelinesRoute
   McpRoute: typeof McpRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -694,6 +707,13 @@ declare module '@tanstack/react-router' {
       path: '/feed.xml'
       fullPath: '/feed.xml'
       preLoaderRoute: typeof FeedDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/google-sign-in': {
+      id: '/google-sign-in'
+      path: '/google-sign-in'
+      fullPath: '/google-sign-in'
+      preLoaderRoute: typeof GoogleSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guidelines': {
@@ -1021,6 +1041,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnvcheckRoute: EnvcheckRoute,
   ExploreRoute: ExploreRoute,
   FeedDotxmlRoute: FeedDotxmlRoute,
+  GoogleSignInRoute: GoogleSignInRoute,
   GuidelinesRoute: GuidelinesRoute,
   McpRoute: McpRoute,
   NotificationsRoute: NotificationsRoute,
