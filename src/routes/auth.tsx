@@ -16,16 +16,14 @@ import { TurnstileWidget, type TurnstileHandle } from "@/components/Turnstile";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { redirect?: string; google_error?: boolean } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; google_error?: 1 } => ({
     redirect:
       typeof search.redirect === "string"
         ? search.redirect
         : typeof search.next === "string"
           ? search.next
           : undefined,
-    google_error: search.google_error === "1" || search.google_error === 1,
+    google_error: search.google_error === "1" || search.google_error === 1 ? 1 : undefined,
   }),
   head: () => ({
     meta: [
