@@ -4,5 +4,12 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
   "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": true, "persist": true },
+    "traces": { "enabled": true, "persist": true },
+    "issues": { "enabled": true }
+  },
   "routes": [{ "pattern": "auth.pixelabs.in", "custom_domain": true }]
 }
