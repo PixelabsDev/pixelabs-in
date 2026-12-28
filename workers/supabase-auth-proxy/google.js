@@ -181,12 +181,21 @@ export async function googleOAuth(
         redirect_uri: callback,
       }),
     });
-    if (response.ok) {
-      const { id_token } = await response.json();
-      if (typeof id_token === "string" && id_token) return json({ id_token });
-    }
+    const result = await response.json().catch(() => null);
+    if (response.ok && typeof result?.id_token === "string" && result.id_token)
+      return json({ id_token: result.id_token });
+    // Only log known OAuth error codes. Provider descriptions can contain request data.
+    const knownErrors = [
+      "invalid_client",
+      "invalid_grant",
+      "redirect_uri_mismatch",
+      "unauthorized_client",
+      "invalid_request",
+    ];
+    const reason = knownErrors.includes(result?.error) ? result.error : "unexpected_response";
+    console.error("Google OAuth token exchange failed", { status: response.status, reason });
   } catch {
-    // Do not put the code, upstream response or client secret in telemetry.
+    console.error("Google OAuth token exchange failed", { reason: "network_error" });
   }
   return json({ error: "exchange_failed" }, 502);
 }

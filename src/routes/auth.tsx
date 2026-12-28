@@ -357,8 +357,7 @@ function AuthPage() {
 
       {search.google_error && (
         <p role="alert" className="mt-4 text-sm">
-          Google sign-in did not finish. Choose Continue with Google to retry using the existing
-          login.
+          Google sign-in did not finish. Choose Continue with Google to retry.
         </p>
       )}
 

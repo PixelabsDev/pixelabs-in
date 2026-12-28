@@ -92,7 +92,7 @@ export async function finishBrandedGoogle(): Promise<void> {
     });
     if (error || !data.session) throw new Error();
   } catch {
-    login.searchParams.set("google", "legacy");
+    login.searchParams.set("google", preview ? "preview" : "legacy");
     login.searchParams.set("google_error", "1");
   }
   // The existing login page validates the session and handles role-aware navigation.
