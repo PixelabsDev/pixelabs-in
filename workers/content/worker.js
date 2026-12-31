@@ -175,9 +175,41 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     const token = env.SYNC_TOKEN;
-    const authorized =
-      (!!token && request.headers.get("Authorization") === `Bearer ${token}`) ||
-      (!!token && url.searchParams.get("token") === token);
+    let authorized = false;
+
+    // Sentinel: Use Web Crypto API for timing-safe string comparison to prevent timing attacks.
+    // We hash the expected token and the provided token and compare their ArrayBuffers.
+    if (token) {
+      const authHeader = request.headers.get("Authorization");
+      const queryToken = url.searchParams.get("token");
+
+      const encoder = new TextEncoder();
+      const expectedHash = await crypto.subtle.digest("SHA-256", encoder.encode(token));
+
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        const providedToken = authHeader.substring(7);
+        const providedHash = await crypto.subtle.digest("SHA-256", encoder.encode(providedToken));
+
+        if (expectedHash.byteLength === providedHash.byteLength) {
+          const a = new Uint8Array(expectedHash);
+          const b = new Uint8Array(providedHash);
+          let diff = 0;
+          for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+          if (diff === 0) authorized = true;
+        }
+      }
+
+      if (!authorized && queryToken) {
+        const providedHash = await crypto.subtle.digest("SHA-256", encoder.encode(queryToken));
+        if (expectedHash.byteLength === providedHash.byteLength) {
+          const a = new Uint8Array(expectedHash);
+          const b = new Uint8Array(providedHash);
+          let diff = 0;
+          for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+          if (diff === 0) authorized = true;
+        }
+      }
+    }
 
     try {
       // GET /posts/:slug — one full public article
