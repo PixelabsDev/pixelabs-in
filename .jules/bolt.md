@@ -14,3 +14,8 @@
 
 **Learning:** Pure display components that receive data via props (like the `profile` object in `Avatar.tsx`) are often passed inline object literals by parent components (e.g. `profile={{ display_name: user.email }}`). Standard `React.memo()` performs a shallow comparison, so passing a new inline object on every render defeats memoization and causes unnecessary re-renders.
 **Action:** When wrapping components in `React.memo()` that are likely to receive inline object literals as props, always provide a custom equality function to perform a deep comparison of the object's properties.
+
+## 2026-11-07 - Global Shared State for Auth Hook
+
+**Learning:** The `useAuth` hook previously created a new `supabase.auth.getSession()` call and `onAuthStateChange` listener for every consumer component, leading to an N+1 performance bottleneck across the app.
+**Action:** Refactored `useAuth` to use a singleton pattern with `useSyncExternalStore`, ensuring auth state is fetched and listened to exactly once globally on the client, drastically reducing redundant network requests and event listeners.
