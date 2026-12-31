@@ -127,6 +127,23 @@ async function syncOne(env, slug) {
   };
 }
 
+async function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const encoder = new TextEncoder();
+  const [aHash, bHash] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ]);
+  const aArr = new Uint8Array(aHash);
+  const bArr = new Uint8Array(bHash);
+  if (aArr.length !== bArr.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aArr.length; i++) {
+    diff |= aArr[i] ^ bArr[i];
+  }
+  return diff === 0;
+}
+
 // v4.4: run once per isolate and check the column list first — the old
 // always-attempt ALTER (with a catch) kept succeeding at the JS level but
 // D1 telemetry logged "duplicate column name" errors on every sync, and
@@ -175,9 +192,18 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     const token = env.SYNC_TOKEN;
-    const authorized =
-      (!!token && request.headers.get("Authorization") === `Bearer ${token}`) ||
-      (!!token && url.searchParams.get("token") === token);
+    const bearer = request.headers.get("Authorization") || "";
+    const paramToken = url.searchParams.get("token");
+
+    let authorized = false;
+    if (token) {
+      if (bearer.startsWith("Bearer ")) {
+        authorized = await timingSafeEqual(bearer.slice(7), token);
+      }
+      if (!authorized && paramToken) {
+        authorized = await timingSafeEqual(paramToken, token);
+      }
+    }
 
     try {
       // GET /posts/:slug — one full public article
